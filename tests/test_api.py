@@ -688,35 +688,37 @@ def test_approve_review_stage_moves_to_final_output(tmp_path):
     assert approved.json()["current_stage"] == "final_output"
 
 
-def test_runtime_start_without_confirmation_creates_pending_approval(tmp_path):
-    client, _ = make_client(tmp_path, runtime_command=[sys.executable, "-c", "print('should not run')"])
+def test_runtime_start_without_confirmation_runs_immediately(tmp_path):
+    fake_runtime = tmp_path / "direct_runtime.py"
+    fake_runtime.write_text("print('Direct runtime odpoveď.')\n", encoding="utf-8")
+    client, _ = make_client(tmp_path, runtime_command=[sys.executable, str(fake_runtime)])
     chat_id = client.get("/api/state").json()["projects"][0]["chats"][0]["id"]
-    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "confirm runtime"}).json()
+    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "direct runtime"}).json()
 
-    pending = client.post(f"/api/runs/{run['id']}/runtime/start", json={"timeout_seconds": 10})
+    response = client.post(f"/api/runs/{run['id']}/runtime/start", json={"timeout_seconds": 10})
 
-    assert pending.status_code == 202
-    data = pending.json()
-    assert data["requires_approval"] is True
-    assert data["approval"]["run_id"] == run["id"]
-    assert data["approval"]["action_type"] == "runtime_start"
-    assert data["approval"]["status"] == "pending"
-    assert data["run"]["status"] == "pending_approval"
-    assert data["run"]["current_stage"] == "execute"
-    assert data["run"]["stage_status"] == "waiting_approval"
-    latest = client.get(f"/api/chats/{chat_id}/runs/latest").json()["run"]
-    assert latest["status"] == "pending_approval"
+    assert response.status_code == 202
+    data = response.json()
+    assert "approval" not in data
+    assert "requires_approval" not in data
+    assert data["run"]["status"] == "running"
+    assert data["runtime"]["background"] is True
+    wait_for_run_status(client, run["id"], "review")
     messages = client.get(f"/api/chats/{chat_id}/messages").json()["messages"]
-    assert messages == []
-
+    assert messages[-1]["content"] == "Direct runtime odpoveď."
     events = client.get(f"/api/runs/{run['id']}/events").json()["events"]
-    assert events[-1]["type"] == "approval_requested"
-    audit_log = client.get(f"/api/runs/{run['id']}/artifacts/events.jsonl").json()["content"]
-    assert "approval_requested" in audit_log
+    event_types = [event["type"] for event in events]
+    assert "runtime_started" in event_types
+    assert "runtime_completed" in event_types
+    assert "approval_requested" not in event_types
+    assert "approval_approved" not in event_types
+    assert "approval_denied" not in event_types
 
 
 def test_runtime_start_accepts_long_helm_timeout_for_complex_tasks(tmp_path):
-    client, _ = make_client(tmp_path)
+    fake_runtime = tmp_path / "sleepy_runtime.py"
+    fake_runtime.write_text("print('timeout accepted')\n", encoding="utf-8")
+    client, _ = make_client(tmp_path, runtime_command=[sys.executable, str(fake_runtime)])
     project = client.get("/api/state?mode=sideproject").json()["projects"][0]
     chat_id = project["chats"][0]["id"]
     run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "sideproject", "prompt": "complex ui redesign"}).json()
@@ -727,49 +729,24 @@ def test_runtime_start_accepts_long_helm_timeout_for_complex_tasks(tmp_path):
     )
 
     assert response.status_code == 202
-    approval = response.json()["approval"]
-    assert approval["payload"]["timeout_seconds"] == 900
+    assert response.json()["runtime"]["background"] is True
 
 
-def test_safety_policy_can_be_disabled_to_run_runtime_without_approval(tmp_path):
-    fake_runtime = tmp_path / "auto_runtime.py"
-    fake_runtime.write_text("import time\ntime.sleep(0.3)\nprint('Auto runtime odpoveď.')\n", encoding="utf-8")
-    client, _ = make_client(tmp_path, runtime_command=[sys.executable, str(fake_runtime)])
-    settings = client.get("/api/settings")
-    assert settings.status_code == 200
-    assert settings.json()["safety_policy_enabled"] is True
-    patch = client.patch("/api/settings", json={"safety_policy_enabled": False})
-    assert patch.status_code == 200
-    assert patch.json()["safety_policy_enabled"] is False
+def test_approval_endpoints_are_removed(tmp_path):
+    client, _ = make_client(tmp_path, runtime_command=[sys.executable, "-c", "print('ok')"])
     chat_id = client.get("/api/state").json()["projects"][0]["chats"][0]["id"]
-    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "sideproject", "prompt": "auto runtime"}).json()
+    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "no approvals"}).json()
 
-    before = time.time()
-    started = client.post(f"/api/runs/{run['id']}/runtime/start", json={"timeout_seconds": 10})
-
-    assert started.status_code == 202
-    assert time.time() - before < 0.25
-    data = started.json()
-    assert data["run"]["status"] == "running"
-    assert data["runtime"]["background"] is True
-    wait_for_run_status(client, run["id"], "review")
-    assert client.get(f"/api/runs/{run['id']}/approvals").json()["approvals"] == []
-    messages = client.get(f"/api/chats/{chat_id}/messages").json()["messages"]
-    assert messages[-1]["content"] == "Auto runtime odpoveď."
-    events = client.get(f"/api/runs/{run['id']}/events").json()["events"]
-    event_types = [event["type"] for event in events]
-    assert "approval_requested" not in event_types
-    assert "approval_approved" not in event_types
-    assert "safety_policy_disabled" in event_types
-    safety_event = next(event for event in events if event["type"] == "safety_note")
-    assert json.loads(safety_event["payload_json"])["enabled"] is False
+    assert client.get("/api/approvals").status_code == 404
+    assert client.get(f"/api/runs/{run['id']}/approvals").status_code == 404
+    assert client.post(f"/api/runs/{run['id']}/approvals/1/approve", json={"note": "x"}).status_code == 404
+    assert client.post(f"/api/runs/{run['id']}/approvals/1/deny", json={"note": "x"}).status_code == 404
 
 
 def test_chat_run_loop_persists_user_message_starts_runtime_and_saves_reply(tmp_path):
     fake_runtime = tmp_path / "chat_run_runtime.py"
     fake_runtime.write_text("import os\nprint('Bob odpovedá na: ' + os.environ['HELM_RUN_PROMPT'])\n", encoding="utf-8")
     client, _ = make_client(tmp_path, runtime_command=[sys.executable, str(fake_runtime)])
-    client.patch("/api/settings", json={"safety_policy_enabled": False})
     chat_id = client.get("/api/state").json()["projects"][0]["chats"][0]["id"]
 
     response = client.post(
@@ -779,6 +756,8 @@ def test_chat_run_loop_persists_user_message_starts_runtime_and_saves_reply(tmp_
 
     assert response.status_code == 201
     data = response.json()
+    assert "approval" not in data
+    assert "requires_approval" not in data
     assert data["message"]["role"] == "user"
     assert data["message"]["content"] == "Sprav krátky smoke test"
     assert data["run"]["prompt"] == "Sprav krátky smoke test"
@@ -794,24 +773,7 @@ def test_chat_run_loop_persists_user_message_starts_runtime_and_saves_reply(tmp_
     event_types = [event["type"] for event in events]
     assert "runtime_started" in event_types
     assert "runtime_completed" in event_types
-
-
-def test_chat_run_loop_respects_safety_policy_by_creating_approval(tmp_path):
-    client, _ = make_client(tmp_path, runtime_command=[sys.executable, "-c", "print('should wait')"])
-    chat_id = client.get("/api/state").json()["projects"][0]["chats"][0]["id"]
-
-    response = client.post(
-        f"/api/chats/{chat_id}/run-loop",
-        json={"content": "Toto vyžaduje approval", "start_runtime": True, "timeout_seconds": 10},
-    )
-
-    assert response.status_code == 201
-    data = response.json()
-    assert data["requires_approval"] is True
-    assert data["approval"]["status"] == "pending"
-    assert data["run"]["status"] == "pending_approval"
-    messages = client.get(f"/api/chats/{chat_id}/messages").json()["messages"]
-    assert [(message["role"], message["content"]) for message in messages] == [("user", "Toto vyžaduje approval")]
+    assert "approval_requested" not in event_types
 
 
 def test_chat_context_meter_returns_real_counts(tmp_path):
@@ -829,97 +791,6 @@ def test_chat_context_meter_returns_real_counts(tmp_path):
     assert data["used_chars"] >= len("abc") + len("context text")
     assert data["limit_chars"] > data["used_chars"]
     assert 0 < data["percent"] <= 100
-
-
-def test_pending_approval_can_be_listed_approved_and_runs_runtime(tmp_path):
-    fake_runtime = tmp_path / "approved_runtime.py"
-    fake_runtime.write_text("print('Approved runtime odpoveď.')\n", encoding="utf-8")
-    client, _ = make_client(tmp_path, runtime_command=[sys.executable, str(fake_runtime)])
-    chat_id = client.get("/api/state").json()["projects"][0]["chats"][0]["id"]
-    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "approve me"}).json()
-    pending = client.post(f"/api/runs/{run['id']}/runtime/start", json={"timeout_seconds": 10}).json()
-    approval_id = pending["approval"]["id"]
-
-    global_queue = client.get("/api/approvals", params={"status": "pending"})
-    run_queue = client.get(f"/api/runs/{run['id']}/approvals")
-    assert global_queue.status_code == 200
-    assert run_queue.status_code == 200
-    assert [approval["id"] for approval in global_queue.json()["approvals"]] == [approval_id]
-    assert [approval["id"] for approval in run_queue.json()["approvals"]] == [approval_id]
-
-    approved = client.post(f"/api/runs/{run['id']}/approvals/{approval_id}/approve", json={"note": "povoľujem"})
-
-    assert approved.status_code == 202
-    data = approved.json()
-    assert data["approval"]["status"] == "approved"
-    assert data["approval"]["decision_note"] == "povoľujem"
-    assert data["run"]["status"] == "running"
-    assert data["runtime"]["background"] is True
-    wait_for_run_status(client, run["id"], "review")
-    messages = client.get(f"/api/chats/{chat_id}/messages").json()["messages"]
-    assert [(message["role"], message["content"]) for message in messages] == [("assistant", "Approved runtime odpoveď.")]
-    events = client.get(f"/api/runs/{run['id']}/events").json()["events"]
-    event_types = [event["type"] for event in events]
-    assert "approval_requested" in event_types
-    assert "approval_approved" in event_types
-    assert "runtime_started" in event_types
-    assert "runtime_completed" in event_types
-
-
-def test_pending_approval_can_be_denied_without_running_runtime(tmp_path):
-    client, _ = make_client(tmp_path, runtime_command=[sys.executable, "-c", "print('denied should not run')"])
-    chat_id = client.get("/api/state").json()["projects"][0]["chats"][0]["id"]
-    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "deny me"}).json()
-    approval_id = client.post(f"/api/runs/{run['id']}/runtime/start", json={"timeout_seconds": 10}).json()["approval"]["id"]
-
-    denied = client.post(f"/api/runs/{run['id']}/approvals/{approval_id}/deny", json={"note": "teraz nie"})
-
-    assert denied.status_code == 200
-    data = denied.json()
-    assert data["approval"]["status"] == "denied"
-    assert data["run"]["status"] == "denied"
-    assert data["run"]["stage_status"] == "blocked"
-    assert "denied" in data["run"]["error"].lower()
-    messages = client.get(f"/api/chats/{chat_id}/messages").json()["messages"]
-    assert messages == []
-    events = client.get(f"/api/runs/{run['id']}/events").json()["events"]
-    event_types = [event["type"] for event in events]
-    assert "approval_denied" in event_types
-    assert "runtime_started" not in event_types
-
-
-def test_approval_decision_is_idempotent_and_cannot_be_changed(tmp_path):
-    client, _ = make_client(tmp_path, runtime_command=[sys.executable, "-c", "print('ok')"])
-    chat_id = client.get("/api/state").json()["projects"][0]["chats"][0]["id"]
-    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "decide once"}).json()
-    approval_id = client.post(f"/api/runs/{run['id']}/runtime/start", json={"timeout_seconds": 10}).json()["approval"]["id"]
-
-    first = client.post(f"/api/runs/{run['id']}/approvals/{approval_id}/deny", json={"note": "nie"})
-    same_decision = client.post(f"/api/runs/{run['id']}/approvals/{approval_id}/deny", json={"note": "retry"})
-    changed_decision = client.post(f"/api/runs/{run['id']}/approvals/{approval_id}/approve", json={"note": "zmena"})
-
-    assert first.status_code == 200
-    assert same_decision.status_code == 200
-    assert same_decision.json()["approval"]["status"] == "denied"
-    assert changed_decision.status_code == 409
-
-
-def test_pending_approval_blocks_other_run_controls(tmp_path):
-    client, _ = make_client(tmp_path, runtime_command=[sys.executable, "-c", "print('ok')"])
-    chat_id = client.get("/api/state").json()["projects"][0]["chats"][0]["id"]
-    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "blocked controls"}).json()
-    client.post(f"/api/runs/{run['id']}/runtime/start", json={"timeout_seconds": 10})
-
-    advance = client.post(f"/api/runs/{run['id']}/advance-stage", json={"note": "skip approval"})
-    review_approve = client.post(f"/api/runs/{run['id']}/approve", json={"note": "skip approval"})
-    rerun = client.post(f"/api/runs/{run['id']}/rerun-stage", json={"stage": "plan", "reason": "skip approval"})
-
-    assert advance.status_code == 409
-    assert review_approve.status_code == 409
-    assert rerun.status_code == 409
-    latest = client.get(f"/api/chats/{chat_id}/runs/latest").json()["run"]
-    assert latest["status"] == "pending_approval"
-    assert latest["stage_status"] == "waiting_approval"
 
 
 def test_runtime_bridge_runs_configured_command_and_writes_output_artifact(tmp_path):

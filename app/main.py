@@ -17,7 +17,6 @@ from fastapi.staticfiles import StaticFiles
 from .db import connect, init_db, row_to_dict
 from .schemas import (
     ArtifactUpdate,
-    ApprovalRequest,
     ChatCreate,
     ChatRunCreate,
     DailyPlanItemCreate,
@@ -88,6 +87,18 @@ STAGE_LABELS = {
     "review": "Review",
     "final_output": "Final output",
 }
+DEFAULT_RUNTIME_COMMAND = ("hermes", "-z")
+
+
+def _runtime_command(runtime_command: Sequence[str] | str | None = None) -> tuple[str, ...]:
+    if runtime_command is None:
+        env_command = os.getenv("HELM_RUNTIME_COMMAND", "").strip()
+        if env_command:
+            return tuple(shlex.split(env_command))
+        return DEFAULT_RUNTIME_COMMAND
+    if isinstance(runtime_command, str):
+        return tuple(shlex.split(runtime_command))
+    return tuple(str(part) for part in runtime_command)
 
 
 def create_app(
@@ -922,36 +933,9 @@ def create_app(
             )
             message = row_to_dict(conn.execute("SELECT * FROM messages WHERE id = ?", (cur.lastrowid,)).fetchone())
             run = _create_run_for_chat(conn, chat_id, body.content, explicit_permission=body.explicit_permission)
-            response: dict[str, object] = {"message": message, "run": run, "runtime": None, "requires_approval": False, "approval": None}
+            response: dict[str, object] = {"message": message, "run": run, "runtime": None}
             if not body.start_runtime:
                 return response
-            safety_enabled = _settings_payload(conn)["safety_policy_enabled"]
-            if safety_enabled and not body.confirmed_external_runtime:
-                approval = _create_or_reuse_runtime_approval(conn, run, app.state.runtime_command, body.timeout_seconds)
-                updated = row_to_dict(conn.execute("SELECT * FROM runs WHERE id = ?", (run["id"],)).fetchone())
-                response.update({"run": updated, "approval": approval, "requires_approval": True})
-                return response
-            if safety_enabled:
-                _record_run_event(
-                    conn,
-                    run["id"],
-                    "approval_approved",
-                    {
-                        "action_type": "runtime_start",
-                        "decision": "approved",
-                        "approval_mode": "inline_confirmation",
-                        "note": "confirmed_external_runtime=true",
-                    },
-                    run["artifact_path"],
-                )
-            else:
-                _record_run_event(
-                    conn,
-                    run["id"],
-                    "safety_policy_disabled",
-                    {"action_type": "runtime_start", "approval_mode": "disabled_by_setting"},
-                    run["artifact_path"],
-                )
             runtime = _start_runtime_bridge_background(conn, app.state.db_path, run, app.state.runtime_command, body.timeout_seconds)
             updated = row_to_dict(conn.execute("SELECT * FROM runs WHERE id = ?", (run["id"],)).fetchone())
             response.update({"run": updated, "runtime": runtime})
@@ -1020,30 +1004,6 @@ def create_app(
                 "external_send": "blocked_until_explicit_approval",
             }
 
-    @app.get("/api/approvals")
-    def list_approvals(status: str | None = None):
-        if status and status not in {"pending", "approved", "denied", "cancelled"}:
-            raise HTTPException(status_code=400, detail="Invalid approval status")
-        with get_conn() as conn:
-            query = "SELECT * FROM approvals"
-            params: tuple[str, ...] = ()
-            if status:
-                query += " WHERE status = ?"
-                params = (status,)
-            query += " ORDER BY id"
-            approvals = [_approval_to_dict(row) for row in conn.execute(query, params)]
-        return {"approvals": approvals}
-
-    @app.get("/api/runs/{run_id}/approvals")
-    def list_run_approvals(run_id: int):
-        with get_conn() as conn:
-            _require_run_with_artifacts(conn, run_id)
-            approvals = [
-                _approval_to_dict(row)
-                for row in conn.execute("SELECT * FROM approvals WHERE run_id = ? ORDER BY id", (run_id,))
-            ]
-        return {"approvals": approvals}
-
     @app.get("/api/runs/{run_id}/stages")
     def get_run_stages(run_id: int):
         with get_conn() as conn:
@@ -1054,7 +1014,6 @@ def create_app(
     def advance_stage(run_id: int, body: StageAdvanceRequest = StageAdvanceRequest()):
         with get_conn() as conn:
             run = _require_run_with_artifacts(conn, run_id)
-            _require_no_pending_approvals(conn, run_id)
             current_stage = _validated_stage(run.get("current_stage") or "input")
             current_index = STAGE_SEQUENCE.index(current_stage)
             if current_index == len(STAGE_SEQUENCE) - 1:
@@ -1143,10 +1102,9 @@ def create_app(
         return {"name": path.name, "size": path.stat().st_size, "version_saved": version}
 
     @app.post("/api/runs/{run_id}/approve")
-    def approve_run(run_id: int, body: ApprovalRequest):
+    def approve_run(run_id: int, body: StageAdvanceRequest = StageAdvanceRequest()):
         with get_conn() as conn:
             run = _require_run_with_artifacts(conn, run_id)
-            _require_no_pending_approvals(conn, run_id)
             updates = {"status": "approved"}
             if run.get("current_stage") == "review":
                 updates["current_stage"] = "final_output"
@@ -1179,7 +1137,6 @@ def create_app(
     def rerun_stage(run_id: int, body: RerunStageRequest):
         with get_conn() as conn:
             run = _require_run_with_artifacts(conn, run_id)
-            _require_no_pending_approvals(conn, run_id)
             conn.execute(
                 "UPDATE runs SET status = ?, current_stage = ?, stage_status = ?, error = NULL, finished_at = NULL WHERE id = ?",
                 ("queued", body.stage, "active", run_id),
@@ -1198,98 +1155,10 @@ def create_app(
     def start_runtime(run_id: int, body: RuntimeStartRequest = RuntimeStartRequest()):
         with get_conn() as conn:
             run = _require_run_with_artifacts(conn, run_id)
-            safety_enabled = _settings_payload(conn)["safety_policy_enabled"]
-            if safety_enabled:
-                if not body.confirmed_external_runtime:
-                    approval = _create_or_reuse_runtime_approval(conn, run, app.state.runtime_command, body.timeout_seconds)
-                    row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
-                    updated = row_to_dict(row)
-                    return JSONResponse(
-                        status_code=202,
-                        content={"run": updated, "approval": approval, "requires_approval": True, "stages": _stage_progress(updated)},
-                    )
-                _record_run_event(
-                    conn,
-                    run_id,
-                    "approval_approved",
-                    {
-                        "action_type": "runtime_start",
-                        "decision": "approved",
-                        "approval_mode": "inline_confirmation",
-                        "note": "confirmed_external_runtime=true",
-                    },
-                    run["artifact_path"],
-                )
-            else:
-                _record_run_event(
-                    conn,
-                    run_id,
-                    "safety_policy_disabled",
-                    {
-                        "action_type": "runtime_start",
-                        "approval_mode": "disabled_by_setting",
-                    },
-                    run["artifact_path"],
-                )
             result = _start_runtime_bridge_background(conn, app.state.db_path, run, app.state.runtime_command, body.timeout_seconds)
             row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
             updated = row_to_dict(row)
             return JSONResponse(status_code=202, content={"run": updated, "runtime": result, "stages": _stage_progress(updated)})
-
-    @app.post("/api/runs/{run_id}/approvals/{approval_id}/approve")
-    def approve_runtime_approval(run_id: int, approval_id: int, body: ApprovalRequest):
-        with get_conn() as conn:
-            run = _require_run_with_artifacts(conn, run_id)
-            approval = _require_actionable_approval(conn, run_id, approval_id, "approved")
-            if approval["status"] == "approved":
-                row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
-                updated = row_to_dict(row)
-                return {"run": updated, "approval": approval, "runtime": None, "stages": _stage_progress(updated)}
-            conn.execute(
-                "UPDATE approvals SET status = ?, decided_by = ?, decision_note = ?, decided_at = CURRENT_TIMESTAMP WHERE id = ?",
-                ("approved", "filip", body.note, approval_id),
-            )
-            _record_run_event(
-                conn,
-                run_id,
-                "approval_approved",
-                {"approval_id": approval_id, "action_type": approval["action_type"], "decision": "approved", "note": body.note},
-                run["artifact_path"],
-            )
-            updated_approval = _approval_to_dict(conn.execute("SELECT * FROM approvals WHERE id = ?", (approval_id,)).fetchone())
-            result = _start_runtime_bridge_background(conn, app.state.db_path, run, app.state.runtime_command, _approval_timeout_seconds(approval))
-            row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
-            updated = row_to_dict(row)
-            return JSONResponse(status_code=202, content={"run": updated, "approval": updated_approval, "runtime": result, "stages": _stage_progress(updated)})
-
-    @app.post("/api/runs/{run_id}/approvals/{approval_id}/deny")
-    def deny_runtime_approval(run_id: int, approval_id: int, body: ApprovalRequest):
-        with get_conn() as conn:
-            run = _require_run_with_artifacts(conn, run_id)
-            approval = _require_actionable_approval(conn, run_id, approval_id, "denied")
-            if approval["status"] == "denied":
-                row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
-                updated = row_to_dict(row)
-                return {"run": updated, "approval": approval, "runtime": None, "stages": _stage_progress(updated)}
-            conn.execute(
-                "UPDATE approvals SET status = ?, decided_by = ?, decision_note = ?, decided_at = CURRENT_TIMESTAMP WHERE id = ?",
-                ("denied", "filip", body.note, approval_id),
-            )
-            conn.execute(
-                "UPDATE runs SET status = ?, current_stage = ?, stage_status = ?, error = ? WHERE id = ?",
-                ("denied", "execute", "blocked", "Runtime start denied", run_id),
-            )
-            _record_run_event(
-                conn,
-                run_id,
-                "approval_denied",
-                {"approval_id": approval_id, "action_type": approval["action_type"], "decision": "denied", "note": body.note},
-                run["artifact_path"],
-            )
-            updated_approval = _approval_to_dict(conn.execute("SELECT * FROM approvals WHERE id = ?", (approval_id,)).fetchone())
-            row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
-            updated = row_to_dict(row)
-            return {"run": updated, "approval": updated_approval, "runtime": None, "stages": _stage_progress(updated)}
 
     return app
 
@@ -1977,20 +1846,7 @@ def _recent_runs_context(conn, chat_id: int, limit: int = 5) -> str:
 
 def _safety_context(conn, chat_id: int) -> str:
     safety = _settings_payload(conn)["safety_policy_enabled"]
-    lines = [f"Safety policy: {'ON' if safety else 'OFF'}", "Policy note: Ask before external action."]
-    pending = conn.execute(
-        """
-        SELECT approvals.* FROM approvals
-        JOIN runs ON runs.id = approvals.run_id
-        WHERE runs.chat_id = ? AND approvals.status = 'pending'
-        ORDER BY approvals.id DESC LIMIT 1
-        """,
-        (chat_id,),
-    ).fetchone()
-    if pending:
-        approval = _approval_to_dict(pending)
-        lines.append(f"Pending approval: #{approval['id']} {approval['action_type']} — {approval['summary']}")
-    return "\n".join(lines)
+    return "\n".join([f"Safety policy: {'ON' if safety else 'OFF'}", "Policy note: Ask before external action."])
 
 
 def _pinned_files_context(conn, project_id: int) -> str:
@@ -2037,112 +1893,6 @@ def _validated_stage(stage: str) -> str:
     if stage not in STAGE_SEQUENCE:
         raise HTTPException(status_code=400, detail="Invalid stage")
     return stage
-
-
-def _approval_to_dict(row) -> dict:
-    approval = row_to_dict(row)
-    try:
-        approval["payload"] = json.loads(approval.get("payload_json") or "{}")
-    except json.JSONDecodeError:
-        approval["payload"] = {}
-    return approval
-
-
-def _create_or_reuse_runtime_approval(conn, run: dict, command: Sequence[str], timeout_seconds: int) -> dict:
-    run_id = run["id"]
-    status = str(run.get("status") or "").lower()
-    if status == "running":
-        raise HTTPException(status_code=409, detail="Runtime is already running for this run")
-    if status in {"review", "completed", "approved", "denied"}:
-        raise HTTPException(status_code=409, detail="Run runtime has already completed or the run is finalized")
-    existing = conn.execute(
-        "SELECT * FROM approvals WHERE run_id = ? AND action_type = ? AND status = ? ORDER BY id DESC LIMIT 1",
-        (run_id, "runtime_start", "pending"),
-    ).fetchone()
-    if existing is not None:
-        return _approval_to_dict(existing)
-    payload = {
-        "timeout_seconds": timeout_seconds,
-        "command": command[0],
-        "stage": "execute",
-        "prompt_preview": (run.get("prompt") or "")[:240],
-    }
-    cur = conn.execute(
-        """
-        INSERT INTO approvals(run_id, action_type, risk_level, summary, payload_json, status, requested_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-        """,
-        (
-            run_id,
-            "runtime_start",
-            "external",
-            "Spustiť Bob/Hermes runtime",
-            json.dumps(payload, ensure_ascii=False),
-            "pending",
-            "ui",
-        ),
-    )
-    conn.execute(
-        "UPDATE runs SET status = ?, current_stage = ?, stage_status = ?, error = NULL WHERE id = ?",
-        ("pending_approval", "execute", "waiting_approval", run_id),
-    )
-    approval = _approval_to_dict(conn.execute("SELECT * FROM approvals WHERE id = ?", (cur.lastrowid,)).fetchone())
-    _record_run_event(
-        conn,
-        run_id,
-        "approval_requested",
-        {
-            "approval_id": approval["id"],
-            "action_type": approval["action_type"],
-            "risk_level": approval["risk_level"],
-            "summary": approval["summary"],
-            "timeout_seconds": timeout_seconds,
-            "command": command[0],
-            "stage": "execute",
-        },
-        run["artifact_path"],
-    )
-    return approval
-
-
-def _require_no_pending_approvals(conn, run_id: int) -> None:
-    row = conn.execute("SELECT id FROM approvals WHERE run_id = ? AND status = ? LIMIT 1", (run_id, "pending")).fetchone()
-    if row is not None:
-        raise HTTPException(status_code=409, detail="Run has pending approval")
-
-
-def _require_actionable_approval(conn, run_id: int, approval_id: int, desired_status: str) -> dict:
-    row = conn.execute("SELECT * FROM approvals WHERE id = ? AND run_id = ?", (approval_id, run_id)).fetchone()
-    if row is None:
-        raise HTTPException(status_code=404, detail="Approval not found")
-    approval = _approval_to_dict(row)
-    if approval["status"] == desired_status:
-        return approval
-    if approval["status"] != "pending":
-        raise HTTPException(status_code=409, detail="Approval has already been decided")
-    if approval["action_type"] != "runtime_start":
-        raise HTTPException(status_code=400, detail="Unsupported approval action")
-    return approval
-
-
-def _approval_timeout_seconds(approval: dict) -> int:
-    payload = approval.get("payload") or {}
-    try:
-        return int(payload.get("timeout_seconds") or 60)
-    except (TypeError, ValueError):
-        return 60
-
-
-def _runtime_command(runtime_command: Sequence[str] | str | None) -> list[str]:
-    if runtime_command is None:
-        runtime_command = os.getenv("HELM_RUNTIME_COMMAND", "hermes -z")
-    if isinstance(runtime_command, str):
-        command = shlex.split(runtime_command)
-    else:
-        command = [str(part) for part in runtime_command]
-    if not command:
-        raise ValueError("Runtime command must not be empty")
-    return command
 
 
 def _start_runtime_bridge_background(

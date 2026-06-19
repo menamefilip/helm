@@ -365,10 +365,6 @@ class ArtifactUpdate(BaseModel):
     content: str
 
 
-class ApprovalRequest(BaseModel):
-    note: str = ""
-
-
 class RerunStageRequest(BaseModel):
     stage: str = Field(pattern=STAGE_PATTERN)
     reason: str = ""

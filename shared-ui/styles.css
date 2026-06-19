@@ -1217,27 +1217,6 @@
     }
     .detail-drawer b { color: var(--text); display: block; margin-bottom: 5px; }
     .detail-drawer code { color: #d8e2f0; white-space: pre-wrap; word-break: break-word; }
-    .console-actions,
-    .approval-queue {
-      border-top: 1px solid rgba(255,255,255,.07);
-      padding-top: 10px;
-      display: grid;
-      gap: 8px;
-    }
-    .console-actions .gate-actions { justify-content: stretch; }
-    .console-actions .run-action { width: 100%; padding: 8px 9px; }
-    .approval-card {
-      border: 1px solid rgba(255,189,117,.28);
-      border-radius: 14px;
-      background: rgba(255,189,117,.08);
-      padding: 10px;
-      display: grid;
-      gap: 7px;
-      font-size: 12px;
-    }
-    .approval-card b { color: #ffd2a0; }
-    .approval-card p { color: var(--muted); line-height: 1.35; }
-    .approval-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
     .tag-ok     { color: var(--green); }
     .tag-run    { color: var(--accent1); }
     .tag-queued { color: var(--muted); }

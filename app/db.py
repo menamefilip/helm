@@ -123,24 +123,6 @@ def init_db(db_path: str | Path) -> None:
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
 
-            CREATE TABLE IF NOT EXISTS approvals (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                run_id INTEGER NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
-                action_type TEXT NOT NULL,
-                risk_level TEXT NOT NULL DEFAULT 'external',
-                summary TEXT NOT NULL,
-                payload_json TEXT NOT NULL DEFAULT '{}',
-                status TEXT NOT NULL DEFAULT 'pending',
-                requested_by TEXT NOT NULL DEFAULT 'ui',
-                decided_by TEXT,
-                decision_note TEXT NOT NULL DEFAULT '',
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                decided_at TEXT
-            );
-
-            CREATE UNIQUE INDEX IF NOT EXISTS idx_approvals_one_pending_action
-            ON approvals(run_id, action_type)
-            WHERE status = 'pending';
 
             CREATE TABLE IF NOT EXISTS project_goals (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,

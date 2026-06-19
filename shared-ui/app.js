@@ -32,7 +32,6 @@
   let activeChat = null;
   let activeRun = null;
   let activeMessages = [];
-  let activeApprovals = [];
   let activeArtifacts = [];
   let activeRunStages = [];
   let selectedArtifact = null;
@@ -477,9 +476,7 @@
     activeRun = null;
     activeArtifacts = [];
     activeRunStages = [];
-    activeApprovals = [];
     selectedArtifact = null;
-    renderApprovalQueue([]);
     renderRunEvents([]);
     const panel = document.querySelector('[data-active-run-panel]');
     if (!panel) return;
@@ -514,23 +511,6 @@
     }
 
     children.push(renderArtifactEditor());
-
-    const gate = el('div', '', 'gate');
-    const gateText = el('div', 'Gate: schváliť pokračovanie alebo vrátiť stage na rerun.');
-    const actions = el('div', '', 'gate-actions');
-    const advance = el('button', 'Advance Stage', 'run-action primary');
-    advance.type = 'button';
-    advance.disabled = run.stage_status === 'completed' || run.status === 'completed';
-    advance.addEventListener('click', advanceStage);
-    const approve = el('button', 'Approve', 'run-action');
-    approve.type = 'button';
-    approve.addEventListener('click', approveRun);
-    const rerun = el('button', 'Rerun Stage', 'run-action');
-    rerun.type = 'button';
-    rerun.addEventListener('click', rerunStage);
-    actions.append(advance, approve, rerun);
-    gate.append(gateText, actions);
-    children.push(gate);
 
     panel.replaceChildren(...children);
   }
@@ -674,24 +654,9 @@
     }
   }
 
-  async function advanceStage() {
-    if (window.location.protocol === 'file:' || !activeRun) return;
-    await gateAction(`/api/runs/${activeRun.id}/advance-stage`, { note: 'Advanced from Helm UI' });
-  }
-
-  async function approveRun() {
-    if (window.location.protocol === 'file:' || !activeRun) return;
-    await gateAction(`/api/runs/${activeRun.id}/approve`, { note: 'Approved from Helm UI' });
-  }
-
-  async function rerunStage() {
-    if (window.location.protocol === 'file:' || !activeRun) return;
-    await gateAction(`/api/runs/${activeRun.id}/rerun-stage`, { stage: 'plan', reason: 'UI request' });
-  }
-
   function isRuntimeTerminalStatus(run) {
     const status = String(run?.status || '').toLowerCase();
-    return ['review', 'completed', 'failed', 'approved', 'denied', 'pending_approval'].includes(status);
+    return ['review', 'completed', 'failed', 'approved', 'denied'].includes(status);
   }
 
   function formatElapsed(ms) {
@@ -731,7 +696,6 @@
         if (run && isRuntimeTerminalStatus(run)) {
           stopRuntimePolling();
           setRuntimeProgress(`Bob hotový · ${run.status || 'done'} · ${elapsed}`);
-          updateConsoleActions(run);
           await refreshMessages().catch(() => {});
           await refreshProjectWorkspace().catch(() => {});
           await refreshContextMeter().catch(() => {});
@@ -744,71 +708,6 @@
 
     tick();
     runtimePollTimer = setInterval(tick, 2000);
-  }
-
-  function runBobRuntime() {
-    if (window.location.protocol === 'file:' || !activeRun || runtimeStartInFlight) return;
-    const runId = activeRun.id;
-    runtimeStartInFlight = true;
-    const button = document.querySelector('[data-console-run-bob]');
-    if (button) {
-      button.disabled = true;
-      button.textContent = 'Bob starting…';
-    }
-    setRuntimeProgress('Bob štartuje… 0s');
-    startRuntimePolling(runId);
-    apiFetch(`/api/runs/${runId}/runtime/start`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ timeout_seconds: 900, confirmed_external_runtime: !safetyPolicyEnabled })
-    })
-      .then(async data => {
-        if (data?.requires_approval) {
-          stopRuntimePolling();
-          setRuntimeProgress('Čaká sa na approval…');
-        } else {
-          setRuntimeProgress('Runtime request prijatý · polling beží');
-          startRuntimePolling(runId);
-        }
-        await refreshLatestRun();
-        await refreshMessages().catch(() => {});
-      })
-      .catch(error => {
-        stopRuntimePolling();
-        setRuntimeProgress(`Start Bob zlyhal: ${error.message || 'API error'}`);
-      })
-      .finally(async () => {
-        runtimeStartInFlight = false;
-        await refreshLatestRun().catch(() => {});
-        await refreshMessages().catch(() => {});
-        await refreshProjectWorkspace().catch(() => {});
-      });
-  }
-
-  async function approveAction(approvalId) {
-    if (window.location.protocol === 'file:' || !activeRun) return;
-    const runId = activeRun.id;
-    await gateAction(`/api/runs/${runId}/approvals/${approvalId}/approve`, { note: 'Approved from Helm UI' });
-    startRuntimePolling(runId);
-    await refreshMessages();
-  }
-
-  async function denyAction(approvalId) {
-    if (window.location.protocol === 'file:' || !activeRun) return;
-    await gateAction(`/api/runs/${activeRun.id}/approvals/${approvalId}/deny`, { note: 'Denied from Helm UI' });
-  }
-
-  async function gateAction(url, body) {
-    try {
-      await apiFetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
-      await refreshLatestRun();
-    } catch (error) {
-      setEditorStatus(error.message || 'Gate action zlyhala.');
-    }
   }
 
   function setEditorStatus(message) {
@@ -844,47 +743,9 @@
     } catch (_) {
       renderRunEvents([], latest.run);
     }
-    try {
-      const approvalsResponse = await apiFetch(`/api/runs/${latest.run.id}/approvals`);
-      activeApprovals = approvalsResponse.approvals || [];
-      renderApprovalQueue(activeApprovals);
-    } catch (_) {
-      activeApprovals = [];
-      renderApprovalQueue([]);
-    }
     renderActiveRun(latest.run, artifacts);
     refreshTelegramSyncPanel().catch(() => {});
     return latest.run;
-  }
-
-  function renderApprovalQueue(approvals = []) {
-    const queue = document.querySelector('[data-approval-queue]');
-    if (!queue) return;
-    const title = el('div', 'Approvals', 'section-title');
-    const pending = (Array.isArray(approvals) ? approvals : []).filter(item => item.status === 'pending');
-    if (!pending.length) {
-      const row = el('div', '', 'tool');
-      row.append(el('span', 'žiadne pending akcie'), el('span', 'SAFE', 'tag-ok'));
-      queue.replaceChildren(title, row);
-      return;
-    }
-    const cards = pending.map(approval => {
-      const card = el('div', '', 'approval-card');
-      card.dataset.approvalId = approval.id || '';
-      const payload = approval.payload || safeParsePayload(approval.payload_json);
-      const details = [approval.risk_level || 'external', payload.command ? `cmd: ${payload.command}` : '', payload.timeout_seconds ? `${payload.timeout_seconds}s` : ''].filter(Boolean).join(' · ');
-      const actions = el('div', '', 'approval-actions');
-      const approve = el('button', 'Approve Action', 'run-action primary');
-      approve.type = 'button';
-      approve.addEventListener('click', () => approveAction(approval.id));
-      const deny = el('button', 'Deny', 'run-action');
-      deny.type = 'button';
-      deny.addEventListener('click', () => denyAction(approval.id));
-      actions.append(approve, deny);
-      card.append(el('b', approval.summary || 'Action approval'), el('p', details || approval.action_type || 'pending'), actions);
-      return card;
-    });
-    queue.replaceChildren(title, ...cards);
   }
 
   function renderRunEvents(events, run = null) {
@@ -962,25 +823,6 @@
       const runtimePart = runtimePollRunId === run?.id ? ` · ${formatElapsed(Date.now() - runtimePollStartedAt)}` : '';
       subline.textContent = `${status.label}${runtimePart} · ${run?.mode || currentApiMode() || 'SOLO'} · ${tools} actions`;
     }
-    updateConsoleActions(run);
-  }
-
-  function updateConsoleActions(run) {
-    const disabled = !run || run.stage_status === 'completed' || run.status === 'completed';
-    document.querySelectorAll('[data-console-run-bob], [data-console-advance], [data-console-approve], [data-console-rerun]').forEach(button => {
-      button.disabled = !run;
-    });
-    const status = String(run?.status || '').toLowerCase();
-    const isPollingThisRun = Boolean(runtimePollRunId && run?.id === runtimePollRunId);
-    const runtime = document.querySelector('[data-console-run-bob]');
-    if (runtime) {
-      runtime.disabled = disabled || runtimeStartInFlight || isPollingThisRun || ['running', 'review', 'completed', 'approved', 'denied'].includes(status);
-      runtime.textContent = runtimeStartInFlight || isPollingThisRun
-        ? 'Bob running…'
-        : (status === 'pending_approval' ? 'Approval pending' : (['queued', 'input'].includes(status) ? 'Start Bob' : 'Request Bob'));
-    }
-    const advance = document.querySelector('[data-console-advance]');
-    if (advance) advance.disabled = disabled || isPollingThisRun;
   }
 
   function renderRunTimeline(events, run) {
@@ -1134,10 +976,7 @@
       run_contract_initialized: 'Run contract initialized',
       workflow_policy_loaded: 'Workflow policy loaded',
       tool_activity: 'Tool activity',
-      approval_requested: 'Approval requested',
-      approval_approved: 'Action approved',
       safety_policy_disabled: 'Safety vypnutá',
-      approval_denied: 'Action denied',
       run_finalized: 'Run finalizovaný'
     };
     return titles[type] || String(type || 'Event');
@@ -1158,10 +997,6 @@
     if (event?.type === 'run_contract_initialized') return payload.artifact || 'run-contract.md';
     if (event?.type === 'workflow_policy_loaded') return shortenPath(payload.path || payload.name || 'policy');
     if (event?.type === 'runtime_failed') return payload.timed_out ? 'timeout' : `exit ${payload.exit_code ?? '?'}`;
-    if (event?.type === 'approval_requested') return [payload.summary || payload.action_type, payload.risk_level, payload.command].filter(Boolean).join(' · ');
-    if (event?.type === 'approval_approved') return payload.note ? `approved · ${payload.note}` : 'approved';
-    if (event?.type === 'safety_policy_disabled') return 'runtime bez approval kroku';
-    if (event?.type === 'approval_denied') return payload.note ? `denied · ${payload.note}` : 'denied';
     if (event?.type === 'run_finalized') return payload.note ? `final · ${payload.note}` : 'final output completed';
     if (event?.type === 'approved') return payload.note ? `note: ${payload.note}` : 'approved';
     if (event?.type === 'safety_note') return payload.message || payload.note || payload.raw || 'policy active';
@@ -1178,18 +1013,18 @@
   }
 
   function isResultEvent(event) {
-    return ['verification', 'result', 'runtime_completed', 'runtime_failed', 'run_finalized', 'approved', 'approval_denied'].includes(event?.type);
+    return ['verification', 'result', 'runtime_completed', 'runtime_failed', 'run_finalized', 'approved'].includes(event?.type);
   }
 
   function isToolishEvent(event) {
-    return ['tool_call', 'tool_activity', 'artifact_updated', 'approval_requested', 'approval_approved', 'safety_policy_disabled', 'rerun_stage_requested', 'artifacts_initialized', 'run_contract_initialized', 'workflow_policy_loaded', 'runtime_contract_loaded', 'stage_started', 'stage_advanced', 'runtime_started', 'runtime_completed', 'runtime_failed', 'run_finalized'].includes(event?.type);
+    return ['tool_call', 'tool_activity', 'artifact_updated', 'safety_policy_disabled', 'rerun_stage_requested', 'artifacts_initialized', 'run_contract_initialized', 'workflow_policy_loaded', 'runtime_contract_loaded', 'stage_started', 'stage_advanced', 'runtime_started', 'runtime_completed', 'runtime_failed', 'run_finalized'].includes(event?.type);
   }
 
   function toolIcon(event) {
     const payload = event?.payload || {};
     if (payload.icon) return payload.icon;
     const name = toolName(event);
-    const icons = { skill_view: '📚', session_search: '🔍', search_files: '🔎', read_file: '📖', todo: '📋', terminal: '💻', write_file: '✍️', patch: '🔧', memory: '🧠', verify: '✅', runtime_start: '▶️', runtime_contract_loaded: '📜', run_contract_initialized: '📋', workflow_policy_loaded: '📎', runtime_completed: '✅', runtime_failed: '⚠️', approval: '🟡', artifact_updated: '📄' };
+    const icons = { skill_view: '📚', session_search: '🔍', search_files: '🔎', read_file: '📖', todo: '📋', terminal: '💻', write_file: '✍️', patch: '🔧', memory: '🧠', verify: '✅', runtime_start: '▶️', runtime_contract_loaded: '📜', run_contract_initialized: '📋', workflow_policy_loaded: '📎', runtime_completed: '✅', runtime_failed: '⚠️', artifact_updated: '📄' };
     return icons[name] || '•';
   }
 
@@ -1203,7 +1038,6 @@
     if (event?.type === 'runtime_contract_loaded') return 'runtime_contract_loaded';
     if (event?.type === 'run_contract_initialized') return 'run_contract_initialized';
     if (event?.type === 'workflow_policy_loaded') return 'workflow_policy_loaded';
-    if (event?.type === 'approval_requested') return 'approval';
     if (event?.type === 'runtime_completed') return 'runtime_completed';
     if (event?.type === 'runtime_failed') return 'runtime_failed';
     if (event?.type === 'run_finalized') return 'run_finalized';
@@ -1236,10 +1070,7 @@
     if (event?.type === 'runtime_contract_loaded') return 'LOAD';
     if (event?.type === 'run_contract_initialized') return 'CONTRACT';
     if (event?.type === 'workflow_policy_loaded') return 'POLICY';
-    if (event?.type === 'approval_requested') return 'WAIT';
-    if (event?.type === 'approval_approved') return 'OK';
     if (event?.type === 'safety_policy_disabled') return 'OFF';
-    if (event?.type === 'approval_denied') return 'DENY';
     if (event?.type === 'runtime_completed') return 'OK';
     if (event?.type === 'runtime_failed') return 'FAIL';
     if (event?.type === 'stage_started') return 'ACTIVE';
@@ -1252,7 +1083,6 @@
 
   function normalizedRunStatus(run, events = []) {
     const status = String(run?.status || '').toLowerCase();
-    if (status === 'pending_approval') return { label: 'Waiting for approval', className: 'waiting' };
     if (status === 'failed' || events.some(event => event.type === 'runtime_failed')) return { label: 'Failed', className: 'failed' };
     if (status === 'queued' || status === 'running') return { label: 'Running', className: 'running' };
     if (status === 'completed' || status === 'approved' || status === 'review') return { label: status === 'review' ? 'Review' : 'Done', className: '' };
@@ -1272,7 +1102,7 @@
   }
 
   function eventTagClass(event, run) {
-    if (event?.type === 'runtime_failed' || event?.type === 'approval_requested' || event?.type === 'approval_denied') return 'tag-orange';
+    if (event?.type === 'runtime_failed') return 'tag-orange';
     if (event?.type === 'stage_started' || event?.type === 'stage_advanced' || event?.type === 'runtime_started' || event?.type === 'runtime_contract_loaded') return 'tag-run';
     if (event?.type === 'runtime_completed' || event?.type === 'run_finalized' || event?.type === 'tool_call' || event?.type === 'tool_activity' || event?.type === 'verification' || event?.type === 'result') return 'tag-ok';
     if (['queued', 'running'].includes(String(run?.status || '').toLowerCase())) return 'tag-run';
@@ -1307,11 +1137,8 @@
       const run = data.run;
       const summary = document.querySelector('[data-bob-summary]');
       if (summary && run) {
-        summary.textContent = data.requires_approval
-          ? `Run #${run.id} čaká na approval v Agent Console.`
-          : `Run #${run.id} beží. Agent Console ukazuje reálny priebeh.`;
+        summary.textContent = `Run #${run.id} beží. Agent Console ukazuje reálny priebeh.`;
       }
-      if (data.requires_approval) setRuntimeProgress('Čaká sa na approval pred spustením Bob runtime.');
       await refreshMessages().catch(() => {});
       await refreshLatestRun();
       if (run && data.runtime?.started) startRuntimePolling(run.id);
@@ -1348,8 +1175,8 @@
     button.textContent = safetyPolicyEnabled ? 'Safety ON' : 'Safety OFF';
     button.setAttribute('aria-pressed', String(safetyPolicyEnabled));
     button.title = safetyPolicyEnabled
-      ? 'Safety policy zapnutá: runtime štart vyžaduje approval.'
-      : 'Safety policy vypnutá: bežné runy štartujú bez approval kroku.';
+      ? 'Safety policy zapnutá: pred externou akciou sa pýtaj.'
+      : 'Safety policy vypnutá.';
   }
 
   function applyTheme(themeId = 'helm-default') {
@@ -1739,14 +1566,6 @@
     if (sendButton) sendButton.addEventListener('click', createMessageAndRun);
     const packetButton = document.querySelector('[data-refresh-context-packet]');
     if (packetButton) packetButton.addEventListener('click', () => refreshContextPacket().catch(() => renderContextPacket(null)));
-    const runtimeButton = document.querySelector('[data-console-run-bob]');
-    if (runtimeButton) runtimeButton.addEventListener('click', runBobRuntime);
-    const advanceButton = document.querySelector('[data-console-advance]');
-    if (advanceButton) advanceButton.addEventListener('click', advanceStage);
-    const approveButton = document.querySelector('[data-console-approve]');
-    if (approveButton) approveButton.addEventListener('click', approveRun);
-    const rerunButton = document.querySelector('[data-console-rerun]');
-    if (rerunButton) rerunButton.addEventListener('click', rerunStage);
     document.querySelectorAll('[data-console-mode]').forEach(button => {
       button.addEventListener('click', () => setConsoleMode(button.dataset.consoleMode));
     });
@@ -1772,7 +1591,7 @@
     if (mapExpand) mapExpand.addEventListener('click', () => renderNoActiveRun('MAP preview je pripravený. Funkčný codebase map explorer bude ďalší krok.'));
     const rescanMap = document.querySelector('[data-rescan-map]');
     if (rescanMap) rescanMap.addEventListener('click', () => renderNoActiveRun('Rescan Map je zatiaľ placeholder. Backend scanner bude ďalší krok.'));
-    updateConsoleActions(null);
+    applyConsoleMode();
     initLayoutControls();
     const promptInput = document.querySelector('[data-prompt-input]');
     if (promptInput) {

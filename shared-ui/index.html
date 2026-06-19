@@ -204,7 +204,7 @@
         <button data-console-mode="basic" class="is-active" type="button" aria-selected="true">Basic</button>
         <button data-console-mode="expert" type="button" aria-selected="false">Expert</button>
       </div>
-      <button class="safety-toggle is-on" data-safety-toggle type="button" aria-pressed="true" title="Zapne/vypne approval safety policy">Safety ON</button>
+      <button class="safety-toggle is-on" data-safety-toggle data-console-expert-only type="button" aria-pressed="true" title="Zapne/vypne approval safety policy">Safety ON</button>
       <button class="mini-action collapse-toggle" data-toggle-agent-console type="button" aria-expanded="true">›</button>
     </div>
 
@@ -215,7 +215,7 @@
         <p>Vyber chat alebo napíš Bobovi úlohu.</p>
       </div>
 
-      <div class="console-section" data-context-packet-panel data-console-basic-only>
+      <div class="console-section" data-context-packet-panel data-console-expert-only>
         <div class="console-section-title"><span>Context Packet</span><button class="mini-action" data-refresh-context-packet type="button">refresh</button></div>
         <div class="context-packet-box" data-context-packet-box><div>Vyber chat pre zobrazenie presného context packetu pred runtime.</div></div>
       </div>
@@ -237,7 +237,7 @@
         </div>
       </div>
 
-      <div class="detail-drawer" data-event-detail>
+      <div class="detail-drawer" data-event-detail data-console-expert-only>
         <b>Detail</b>
         <code>Klikni na tool event pre payload, cestu, čas a stav.</code>
       </div>
@@ -253,7 +253,7 @@
         </div>
       </div>
 
-      <div class="console-section active-run-panel" data-active-run-panel data-console-basic-only>
+      <div class="console-section active-run-panel" data-active-run-panel data-console-expert-only>
         <h3>Active run · artifacts</h3>
         <div class="run-row"><span>Status</span><b>none</b></div>
         <div class="gate">Run artifacts sa zobrazia po prepare kroku.</div>

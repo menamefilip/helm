@@ -1141,9 +1141,19 @@
     .thinking-row small { display: block; color: var(--muted); margin-bottom: 3px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
     .console-body {
       min-height: 0;
-      display: grid;
-      grid-template-rows: auto auto auto minmax(0,1fr) auto auto auto;
+      display: flex;
+      flex-direction: column;
       gap: 10px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding-right: 4px;
+    }
+    .console-body::-webkit-scrollbar { width: 9px; }
+    .console-body::-webkit-scrollbar-track { background: rgba(255,255,255,.035); }
+    .console-body::-webkit-scrollbar-thumb {
+      background: color-mix(in srgb, var(--accent1) 45%, rgba(255,255,255,.16));
+      border-radius: 999px;
+      border: 2px solid rgba(0,0,0,.35);
     }
     .live-badge { display: none; }
     .console-section {
@@ -1179,6 +1189,10 @@
     .task b { display: block; margin-top: 7px; font-size: 13px; line-height: 1.25; }
     .task p { color: var(--muted); font-size: 11px; margin-top: 7px; line-height: 1.35; }
     .toolbox { min-height: 0; overflow: auto; }
+    .right.is-console-basic .console-body { gap: 8px; }
+    .right.is-console-basic .console-section { padding: 9px; }
+    .right.is-console-basic .toolbox { max-height: 34vh; }
+    .right.is-console-basic .timeline { flex: 0 0 auto; }
     .activity-feed { display: grid; gap: 5px; }
     .tool,
     .activity-row {
@@ -1583,6 +1597,7 @@
     .msg.user { margin-left:auto; border-color:var(--rpg-yellow); }
     .msg.assistant { margin-right:auto; }
     .msg .role { color:var(--rpg-yellow); text-transform:uppercase; font-size:11px; letter-spacing:1px; margin-bottom:5px; font-weight:900; }
+    .msg .msg-body { white-space:pre-wrap; overflow-wrap:anywhere; }
     .bubble { border-radius:0 !important; }
     .map-preview { border:2px solid var(--rpg-line-soft) !important; border-radius:0 !important; background:radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--rpg-yellow) 8%, transparent), transparent 34%),#020303 !important; }
     .map-node { border-radius:0 !important; background:#050505 !important; border-color:var(--rpg-line-soft) !important; }
@@ -1594,11 +1609,13 @@
     .btn-send { width:110px !important; height:48px !important; font-size:14px !important; }
 
     .console-resizer { background:transparent !important; }
-    .right { overflow:hidden !important; }
+    .right { overflow:hidden !important; min-height:0 !important; }
     .right .console-head { display:block !important; border-bottom:2px solid var(--rpg-line-soft) !important; padding-bottom:10px !important; margin-bottom:10px !important; }
     .right .console-title h3 { text-transform:uppercase; letter-spacing:4px; font-size:15px !important; margin:0 0 4px !important; }
     .right .console-title h3 .status-dot { display:none !important; }
     .console-subline, .mini-status-strip, .safety-toggle, [data-toggle-agent-console] { display:none !important; }
+    .console-body { overflow-y:auto !important; min-height:0 !important; padding-right:4px !important; }
+    .right.is-console-basic .console-section { padding:7px !important; }
     .rpg-console-name { display:flex; align-items:center; gap:8px; color:var(--rpg-muted); font-size:12px; text-transform:uppercase; }
     .rpg-console-name .status-dot { width:11px; height:11px; background:#5ef08c !important; box-shadow:0 0 12px #5ef08c; display:inline-block; border-radius:50%; }
 

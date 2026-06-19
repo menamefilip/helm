@@ -444,16 +444,29 @@
       );
     }
     thread.replaceChildren(...rows);
-    thread.scrollTop = thread.scrollHeight;
+    scrollChatThreadAfterRender(thread);
+  }
+
+  function scrollChatThreadAfterRender(thread) {
+    const latest = thread?.lastElementChild;
+    if (!thread || !latest) return;
+    const isAssistant = latest.classList.contains('assistant');
+    const isTallAssistant = isAssistant && latest.scrollHeight > thread.clientHeight * 0.72;
+    if (!isTallAssistant) {
+      thread.scrollTop = thread.scrollHeight;
+      return;
+    }
+    const threadTop = thread.getBoundingClientRect().top;
+    const latestTop = latest.getBoundingClientRect().top;
+    thread.scrollTop += latestTop - threadTop - 12;
   }
 
   function renderMessageBubble(message) {
     const role = message?.role === 'assistant' ? 'assistant' : 'user';
     const bubble = el('div', '', `msg ${role}`);
     const label = el('div', role === 'assistant' ? 'BOB' : 'FILIP', 'role');
-    const raw = String(message?.content || '');
-    const content = raw.length > 220 ? `${raw.slice(0, 220).trim()}…` : raw;
-    const body = el('div', content);
+    const content = String(message?.content || '');
+    const body = el('div', content, 'msg-body');
     bubble.append(label, body);
     return bubble;
   }
@@ -765,6 +778,11 @@
 
   function applyConsoleMode() {
     const mode = consoleMode === 'expert' ? 'expert' : 'basic';
+    const panel = document.querySelector('[data-agent-console]');
+    if (panel) {
+      panel.classList.toggle('is-console-basic', mode === 'basic');
+      panel.classList.toggle('is-console-expert', mode === 'expert');
+    }
     document.querySelectorAll('[data-console-mode]').forEach(button => {
       const active = button.dataset.consoleMode === mode;
       button.classList.toggle('is-active', active);
@@ -773,7 +791,7 @@
     document.querySelectorAll('[data-console-basic-only]').forEach(node => node.classList.toggle('is-hidden', mode !== 'basic'));
     document.querySelectorAll('[data-console-expert-only]').forEach(node => node.classList.toggle('is-hidden', mode !== 'expert'));
     const title = document.querySelector('[data-toolbox] .console-section-title span:first-child');
-    if (title) title.textContent = mode === 'expert' ? 'Tool Calls' : 'Tool Activity';
+    if (title) title.textContent = mode === 'expert' ? 'Tool Calls' : 'Actions';
   }
 
   function setConsoleMode(mode) {
@@ -859,7 +877,7 @@
     const count = document.querySelector('[data-tool-count]');
     if (!toolbox || !feed) return;
     const toolEvents = events.filter(isToolishEvent);
-    const groups = groupToolEvents(toolEvents).slice(-18);
+    const groups = groupToolEvents(toolEvents).slice(consoleMode === 'expert' ? -18 : -8);
     if (count) count.textContent = String(toolEvents.length);
     if (!groups.length) {
       const row = el('button', '', 'activity-row is-active');

@@ -284,9 +284,13 @@ def test_run_creation_loads_workflow_governance_into_input_contract_and_events(t
     assert "system/policies/milestone-context-reset.md" in input_md
     assert "system/policies/autonomy-lanes.md" in input_md
     assert "system/policies/knowledge-routing.md" in input_md
+    assert "system/policies/ui-architecture.md" in input_md
     assert "system/failure-patterns.md" in input_md
     assert "Green lane" in input_md
     assert "Memory ukladaj iba pre stabilné fakty" in input_md
+    assert "Center workspace panel contains the user-facing text chat" in input_md
+    assert "Right Agent Console is for agent observability" in input_md
+    assert "Do not duplicate the text chat inside Agent Console" in input_md
 
     run_contract = client.get(f"/api/runs/{run['id']}/artifacts/run-contract.md").json()["content"]
     assert "# Run Contract" in run_contract
@@ -305,6 +309,7 @@ def test_run_creation_loads_workflow_governance_into_input_contract_and_events(t
         "system/policies/milestone-context-reset.md",
         "system/policies/autonomy-lanes.md",
         "system/policies/knowledge-routing.md",
+        "system/policies/ui-architecture.md",
         "system/failure-patterns.md",
     }
 

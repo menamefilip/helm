@@ -21,6 +21,7 @@ POLICY_FILES = {
     "system/policies/communication.md": "# Communication Policy\n\n- Komunikuj stručne po slovensky.\n- Buď priamy, vecný a ne-pleasing.\n",
     "system/policies/adaptive-router.md": "# Adaptive Router\n\n- 0–4: SOLO.\n- 5–7: SOLO+CRITIC.\n- 8–10: TEAM.\n- MODE používaj len pri technických alebo väčších úlohách.\n",
     "system/policies/dox-lite.md": "# DOX-lite for Helm Changes\n\n- Pred Helm zmenou nájdi najbližší owning contract alebo index (`AGENTS.md`, policy, stage contract).\n- Edituj najmenší owning dokument; neduplikuj globálne pravidlá.\n- Runtime/UX zmeny musia mať test alebo smoke verifikáciu a krátky audit event.\n- Po väčšom milestone aktualizuj kompaktný context/handoff namiesto ukladania chat histórie.\n",
+    "system/policies/ui-architecture.md": "# Helm UI Architecture Policy\n\n- Center workspace panel contains the user-facing text chat plus Quest/Map/Chat workspace views. Do not duplicate the text chat inside Agent Console.\n- Right Agent Console is for agent observability: current run state, runtime/tool activity, context packet, thinking/events, artifacts, verification and debugging details.\n- Basic Agent Console should be minimal but still about tools/context/run status. Minimal does not mean blank, and it does not mean adding a second chat input/output area.\n- Expert Agent Console may expose deeper event feeds, artifacts, context packet details and diagnostics.\n- When Filip asks to simplify Agent Console, preserve this separation unless he explicitly asks to redesign the whole Helm layout.\n",
     "system/policies/run-contract.md": "# Run Contract Policy\n\nPred väčším Helm taskom vytvor a používaj `run-contract.md` ako pracovnú zmluvu runu. Musí obsahovať Goal, Non-goals, Scope, Verification, Stop Conditions a Next Milestone Link. Runtime sa neriadi iba chatom; run-contract je editovateľný artifact a zdroj pravdy pre plánovanie.\n",
     "system/policies/milestone-context-reset.md": "# Milestone Context Reset Policy\n\nPo každom väčšom Helm milestone obnov kompaktný kontext pred ďalším milestone: `docs/HELM_CONTEXT.md`, `docs/FILE_INDEX.md`, `docs/API_INDEX.md`, roadmap/brief, verification status a after-snapshot. Nevstupuj do ďalšieho milestone so zastaranými indexmi.\n",
     "system/policies/autonomy-lanes.md": "# Autonomy Lanes Policy\n\nGreen lane: lokálne čítanie, testy, snapshoty, localhost smoke a bezpečné úpravy v schválenom scope bez otázky. Yellow lane: väčšie lokálne zmeny, dev DB migrácie, runtime pravidlá a mazanie mock/test dát konať s jasným audit/reportom. Red lane: externé odoslanie, publikovanie, reálne účty/služby, finančné/školské/oficiálne výstupy, mazanie user dát a zmeny identity/user-profile vždy vyžadujú Filipov approval.\n",
@@ -116,6 +117,7 @@ WORKFLOW_POLICY_PATHS = [
     "system/policies/autonomy-lanes.md",
     "system/policies/knowledge-routing.md",
     "system/policies/dox-lite.md",
+    "system/policies/ui-architecture.md",
     "system/failure-patterns.md",
 ]
 

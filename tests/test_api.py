@@ -48,6 +48,9 @@ def test_index_serves_shared_helm_ui(tmp_path):
     assert "Helm" in response.text
     assert 'href="styles.css"' in response.text
     assert 'src="app.js"' in response.text
+    assert 'data-resize-agent-console role="separator"' in response.text
+    assert 'tabindex="0"' in response.text
+    assert 'aria-orientation="vertical"' in response.text
 
 
 def test_shared_ui_split_css_and_js_are_served(tmp_path):

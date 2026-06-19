@@ -1576,6 +1576,11 @@
     button.setAttribute('aria-expanded', String(!collapsed));
     if (collapsed) app.style.setProperty('--right-panel-width', '0px');
     else if ((getComputedStyle(app).getPropertyValue('--right-panel-width') || '').trim() === '0px') app.style.setProperty('--right-panel-width', '430px');
+    const resizer = document.querySelector('[data-resize-agent-console]');
+    if (resizer) {
+      const width = parseInt(getComputedStyle(app).getPropertyValue('--right-panel-width'), 10) || 0;
+      resizer.setAttribute('aria-valuenow', String(width));
+    }
     try {
       localStorage.setItem('helm.agentConsoleCollapsed', collapsed ? '1' : '0');
       localStorage.setItem('helm.agentConsoleWidth', collapsed ? '0' : String(parseInt(getComputedStyle(app).getPropertyValue('--right-panel-width'), 10) || 430));
@@ -1637,21 +1642,42 @@
 
     if (resizer) {
       let dragging = false;
-      const updateWidth = event => {
-        if (!dragging) return;
-        const rawWidth = window.innerWidth - event.clientX - 26;
-        const nextWidth = Math.max(0, Math.min(620, rawWidth));
+      const applyConsoleWidth = nextWidth => {
         if (nextWidth <= 24) {
           app.style.setProperty('--right-panel-width', '0px');
           setAgentConsoleCollapsed(true);
+          resizer.setAttribute('aria-valuenow', '0');
           try { localStorage.setItem('helm.agentConsoleWidth', '0'); } catch (_) {}
           return;
         }
         if (app.classList.contains('console-collapsed')) setAgentConsoleCollapsed(false);
-        const visibleWidth = Math.max(260, nextWidth);
+        const visibleWidth = Math.max(260, Math.min(620, nextWidth));
         app.style.setProperty('--right-panel-width', `${visibleWidth}px`);
+        resizer.setAttribute('aria-valuenow', String(visibleWidth));
         try { localStorage.setItem('helm.agentConsoleWidth', String(visibleWidth)); } catch (_) {}
       };
+      const updateWidth = event => {
+        if (!dragging) return;
+        applyConsoleWidth(window.innerWidth - event.clientX - 26);
+      };
+      const currentWidth = () => parseInt(getComputedStyle(app).getPropertyValue('--right-panel-width'), 10) || 0;
+      resizer.setAttribute('aria-valuenow', String(currentWidth()));
+      resizer.addEventListener('keydown', event => {
+        const step = event.shiftKey ? 48 : 24;
+        if (event.key === 'ArrowLeft') {
+          applyConsoleWidth(currentWidth() + step);
+          event.preventDefault();
+        } else if (event.key === 'ArrowRight') {
+          applyConsoleWidth(currentWidth() - step);
+          event.preventDefault();
+        } else if (event.key === 'Home') {
+          applyConsoleWidth(0);
+          event.preventDefault();
+        } else if (event.key === 'End') {
+          applyConsoleWidth(430);
+          event.preventDefault();
+        }
+      });
       resizer.addEventListener('pointerdown', event => {
         dragging = true;
         resizer.classList.add('is-dragging');

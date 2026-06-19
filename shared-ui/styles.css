@@ -996,11 +996,23 @@
       border: 1px solid rgba(94,194,255,.12);
       align-self: stretch;
       min-height: 0;
+      outline: none;
+      position: relative;
+    }
+    .console-resizer::after {
+      content: "";
+      position: absolute;
+      inset: 45% 2px;
+      border-radius: 999px;
+      background: rgba(234,246,255,.34);
+      opacity: .35;
     }
     .console-resizer:hover,
+    .console-resizer:focus-visible,
     .console-resizer.is-dragging {
       background: rgba(94,194,255,.34);
       border-color: rgba(94,194,255,.45);
+      box-shadow: 0 0 0 2px rgba(94,194,255,.22), 0 0 18px rgba(94,194,255,.25);
     }
     .right.is-collapsed {
       padding: 10px 8px;

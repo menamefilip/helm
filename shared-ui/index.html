@@ -1,0 +1,3699 @@
+<!doctype html>
+<html lang="sk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Helm — Command Center</title>
+  <style>
+
+    /* ============================================================
+       GLOBÁLNE NASTAVENIA
+       ============================================================ */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      /* --- FARBY --- zmeň tu, zmení sa všade */
+      --bg:       #070b12;   /* pozadie celej stránky */
+      --panel:    #0d1320;   /* pozadie panelov */
+      --stroke:   #223047;   /* okraje / borders */
+      --text:     #e7edf7;   /* hlavný text */
+      --muted:    #8b9bb3;   /* tlmený/sivý text */
+      --blue:     #5ec2ff;   /* hlavná akcentová modrá (Bob, aktívne prvky) */
+      --purple:   #a78bfa;   /* fialová (gradient spolu s modrou) */
+      --green:    #6dffb3;   /* zelená (live, status, WORK badge) */
+      --orange:   #ffbd75;   /* oranžová (tool call tagy) */
+      --red:      #ff6b88;   /* červená (chyby, ak treba) */
+    }
+
+    html, body {
+      height: 100%;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      background: radial-gradient(circle at 50% 0%, #16233b 0, #070b12 45%, #05070b 100%);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    /* ============================================================
+       HLAVNÝ LAYOUT — 3 stĺpce
+       zmeň px hodnoty ak chceš širší/užší ľavý alebo pravý panel
+       ============================================================ */
+    .app {
+      height: 100%;
+      display: grid;
+      --right-panel-width: 430px;
+      grid-template-columns:
+        260px          /* ← šírka ĽAVÉHO panela (projekty) */
+        minmax(500px, 1fr) /* ← stredný panel (hlavný chat) */
+        8px            /* ← VS Code resize handle */
+        var(--right-panel-width); /* ← nastaviteľný PRAVÝ panel */
+      gap: 12px;
+      padding: 14px;
+    }
+    .app.console-collapsed {
+      grid-template-columns: 260px minmax(500px, 1fr) 8px 0;
+    }
+    .app.console-collapsed [data-agent-console] {
+      display: none;
+    }
+
+    /* ============================================================
+       ŠTÝL PANELOV (platí pre všetky tri)
+       ============================================================ */
+    .panel {
+      background: linear-gradient(180deg, rgba(16,24,39,.92), rgba(10,15,25,.92));
+      border: 1px solid var(--stroke);
+      border-radius: 24px;
+      box-shadow: 0 24px 80px rgba(0,0,0,.45);
+      overflow: hidden;
+    }
+
+
+    /* ============================================================
+       ĽAVÝ PANEL — projekty + história chatov
+       ============================================================ */
+    .left {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* --- Logo a názov aplikácie --- */
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255,255,255,.07);
+    }
+
+    .logo {
+      /* Zmeň písmeno/text vo .logo div nižšie v HTML */
+      width: 72px;
+      height: 72px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, var(--blue), var(--purple));
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 18px;
+      color: #06111f;
+      box-shadow: 0 0 30px rgba(94,194,255,.35);
+      flex-shrink: 0;
+    }
+
+    .brand h1 { font-size: 18px; }
+    .brand p  { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* --- Nadpis sekcie (PROJEKTY, CHATY V PROJEKTE...) --- */
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .16em;
+      color: #6f7f98;
+      margin: 8px 0;
+    }
+    .section-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 8px 0;
+    }
+    .section-title-row .section-title { margin: 0; }
+    .mini-action {
+      border: 1px solid rgba(255,255,255,.1);
+      border-radius: 10px;
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      padding: 5px 8px;
+      cursor: pointer;
+      font-weight: 800;
+      font-size: 11px;
+    }
+    .mini-action:hover { border-color: var(--accent1); background: rgba(94,194,255,.08); }
+
+    /* --- Karta projektu --- */
+    .project {
+      padding: 12px;
+      border: 1px solid rgba(255,255,255,.07);
+      border-radius: 16px;
+      background: rgba(255,255,255,.03);
+      margin-bottom: 9px;
+      cursor: pointer;
+      transition: .18s;
+    }
+    .project:hover {
+      border-color: rgba(94,194,255,.5);
+      background: rgba(94,194,255,.08);
+    }
+    .project.active {
+      background: linear-gradient(135deg, rgba(94,194,255,.18), rgba(167,139,250,.12));
+      border-color: rgba(94,194,255,.65);
+    }
+    .project .name { font-weight: 700; font-size: 14px; }
+    .project .meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* --- História chatov dole v ľavom paneli --- */
+    .history { margin-top: auto; }
+    .folder-card {
+      border: 1px solid rgba(255,255,255,.07);
+      border-radius: 16px;
+      background: rgba(255,255,255,.028);
+      padding: 10px;
+      display: grid;
+      gap: 7px;
+    }
+    .folder-path {
+      color: var(--blue);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .folder-tree {
+      display: grid;
+      gap: 4px;
+      color: #b8c5d8;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      line-height: 1.25;
+    }
+    .folder-tree span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .chat-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 8px;
+      border-radius: 12px;
+      color: #b8c5d8;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .chat-row:hover { background: rgba(255,255,255,.05); }
+    .chat-row.active { background: rgba(94,194,255,.10); color: var(--text); }
+
+    /* bodka pri chatovacom riadku — farbu zmeň inline v HTML */
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--green); /* default zelená, prepiš inline pre iné farby */
+      flex-shrink: 0;
+    }
+
+
+    /* ============================================================
+       STREDNÝ PANEL — hlavný workspace / chat
+       ============================================================ */
+    .main {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      min-height: 0;
+    }
+
+    /* --- Horná lišta (topbar) --- */
+    .topbar {
+      height: 72px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      align-items: center;
+      padding: 0 22px;
+      border-bottom: 1px solid rgba(255,255,255,.07);
+      background: rgba(7,11,18,.35);
+      gap: 16px;
+    }
+    .workspace-tabs {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 6px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.04);
+    }
+    .workspace-tab {
+      border: 0;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--muted);
+      padding: 9px 16px;
+      font-weight: 900;
+      font-size: 12px;
+      letter-spacing: .08em;
+      cursor: pointer;
+    }
+    .workspace-tab.active {
+      background: linear-gradient(135deg, var(--blue), var(--purple));
+      color: #07111e;
+    }
+    .settings-gear {
+      width: 44px;
+      height: 44px;
+      border-radius: 16px;
+      border: 1px solid color-mix(in srgb, var(--accent1) 42%, rgba(255,255,255,.12));
+      background: color-mix(in srgb, var(--accent1) 12%, rgba(255,255,255,.05));
+      color: var(--text);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+      font-weight: 900;
+      box-shadow: 0 0 28px color-mix(in srgb, var(--accent1) 18%, transparent);
+    }
+    .settings-gear:hover { border-color: var(--accent1); background: rgba(94,194,255,.08); }
+
+    /* --- Prepínač módov (Učenie / Práca / Sideprojekt) --- */
+    .modes {
+      display: flex;
+      gap: 8px;
+      background: rgba(255,255,255,.04);
+      padding: 6px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.06);
+    }
+    .mode {
+      border: 0;
+      color: var(--muted);
+      background: transparent;
+      border-radius: 12px;
+      padding: 9px 14px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .mode.active {
+      background: linear-gradient(135deg, var(--blue), var(--purple));
+      color: #07111e;
+    }
+    .rpg-mode-strip { justify-content: space-between; }
+    .rpg-mode-strip .mode { flex: 1; padding-left: 8px; padding-right: 8px; }
+    .panel-toggles {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .panel-toggle {
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 14px;
+      background: rgba(255,255,255,.05);
+      color: var(--muted);
+      padding: 8px 11px;
+      cursor: pointer;
+      font-weight: 800;
+      font-size: 12px;
+    }
+    .panel-toggle.active {
+      color: #06111f;
+      border-color: transparent;
+      background: linear-gradient(135deg, var(--blue), var(--green));
+    }
+
+    /* --- Context meter (42%) --- */
+    .context-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #c9d5e8;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .meter {
+      width: 110px;
+      height: 8px;
+      border-radius: 999px;
+      background: #1b2535;
+      overflow: hidden;
+    }
+    .meter span {
+      display: block;
+      height: 100%;
+      width: 42%; /* ← percento naplnenia context metra */
+      background: linear-gradient(90deg, var(--green), var(--blue));
+    }
+
+    /* --- Stredná sekcia (avatar + správa) --- */
+    .stage {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      text-align: left;
+      padding: 18px 24px;
+      min-height: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      gap: 14px;
+    }
+
+    /* Avatar / ikona Boba */
+    .avatar {
+      width: 120px;
+      height: 120px;
+      border-radius: 40px;
+      background: #ffffff; overflow: hidden;
+      display: grid;
+      place-items: center;
+      font-size: 58px;
+      box-shadow: 0 0 80px rgba(94,194,255,.28);
+      position: relative;
+    }
+    /* korunka bola tu — avatar obrázok už korunka obsahuje, takže ::before je vymazaný */
+    /* ak chceš emoji korunka vrátiť, odkomentuj:
+    .avatar::before {
+      content: '♛';
+      position: absolute;
+      top: -38px;
+      font-size: 46px;
+      color: #ffd56a;
+      text-shadow: 0 0 30px rgba(255,213,106,.55);
+    }
+    */
+
+    .stage h2 { font-size: 34px; margin: 22px 0 8px; }
+    .stage p  { color: var(--muted); max-width: 520px; line-height: 1.5; font-size: 14px; }
+    .stage-view {
+      display: none;
+      min-height: 0;
+      flex: 1 1 auto;
+    }
+    .stage-view.active {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .stage-view[data-view="quest"].active { overflow: auto; }
+    .map-preview {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 360px;
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 22px;
+      background:
+        linear-gradient(transparent 31px, rgba(255,255,255,.025) 32px),
+        linear-gradient(90deg, transparent 31px, rgba(255,255,255,.025) 32px),
+        radial-gradient(circle at 50% 45%, rgba(94,194,255,.12), transparent 34%),
+        rgba(5,8,14,.36);
+      background-size: 32px 32px, 32px 32px, auto, auto;
+      overflow: hidden;
+    }
+    .map-title {
+      position: absolute;
+      left: 16px;
+      top: 14px;
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .16em;
+      font-weight: 900;
+      z-index: 2;
+    }
+    .map-expand {
+      position: absolute;
+      right: 14px;
+      top: 12px;
+      width: 34px;
+      height: 34px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.05);
+      color: var(--text);
+      cursor: pointer;
+      z-index: 2;
+    }
+    .map-node {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      border: 1px solid rgba(94,194,255,.32);
+      border-radius: 999px;
+      background: rgba(5,8,14,.82);
+      color: var(--text);
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 900;
+      box-shadow: 0 0 34px rgba(94,194,255,.08);
+      white-space: nowrap;
+    }
+    .map-node.core {
+      border-color: var(--accent1);
+      color: #07111e;
+      background: linear-gradient(135deg, var(--blue), var(--purple));
+    }
+    .map-line {
+      position: absolute;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent1) 45%, transparent), transparent);
+      transform-origin: left center;
+      opacity: .8;
+    }
+    .map-note {
+      position: absolute;
+      left: 16px;
+      bottom: 14px;
+      color: var(--muted);
+      font-size: 12px;
+      max-width: 420px;
+      line-height: 1.4;
+    }
+
+    .chat-header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding-bottom: 2px;
+      border-bottom: 0;
+    }
+    .chat-title-block {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .chat-title-block .avatar {
+      width: 54px;
+      height: 54px;
+      border-radius: 18px;
+      flex: 0 0 auto;
+      box-shadow: 0 0 40px rgba(94,194,255,.18);
+    }
+    .chat-title-block h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+    .chat-title-block p {
+      margin: 3px 0 0;
+      max-width: none;
+      font-size: 12px;
+    }
+    .chat-title-block.logo-only {
+      justify-content: center;
+      width: 100%;
+    }
+    .chat-title-block.logo-only .avatar {
+      width: 58px;
+      height: 58px;
+    }
+    .chat-thread {
+      flex: 1 0 180px;
+      min-height: 0;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 4px 4px 10px;
+    }
+    .chat-empty {
+      margin: auto;
+      max-width: 520px;
+      text-align: center;
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 14px;
+    }
+    .message-row {
+      display: flex;
+      width: 100%;
+    }
+    .message-row.user { justify-content: flex-end; }
+    .message-row.assistant { justify-content: flex-start; }
+    .message-bubble {
+      max-width: min(680px, 78%);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      line-height: 1.45;
+      font-size: 14px;
+      padding: 12px 14px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.045);
+      color: #edf4ff;
+    }
+    .message-row.user .message-bubble {
+      background: linear-gradient(135deg, rgba(94,194,255,.24), rgba(124,92,255,.16));
+      border-color: rgba(94,194,255,.34);
+    }
+    .message-row.assistant .message-bubble {
+      background: rgba(255,255,255,.055);
+    }
+    .message-meta {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 10px;
+    }
+    .typing {
+      opacity: .72;
+      font-style: italic;
+    }
+
+    /* --- Status karty (Current task / Context / Report) --- */
+    .status-card {
+      margin-top: 22px;
+      width: min(600px, 100%);
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr; /* 3 rovnaké stĺpce, zmeň počet ak treba */
+      gap: 9px;
+    }
+    .stat {
+      background: rgba(255,255,255,.04);
+      border: 1px solid rgba(255,255,255,.07);
+      border-radius: 16px;
+      padding: 12px;
+      text-align: left;
+    }
+    .stat b    { font-size: 12px; }
+    .stat span { display: block; color: var(--muted); font-size: 11px; margin-top: 5px; }
+
+    .run-panel {
+      margin-top: 16px;
+      width: min(600px, 100%);
+      max-height: min(46vh, 520px);
+      overflow: auto;
+      border: 1px solid rgba(94,194,255,.18);
+      border-radius: 18px;
+      background: rgba(255,255,255,.035);
+      padding: 12px;
+      text-align: left;
+    }
+    .run-panel h3 { font-size: 13px; margin-bottom: 9px; }
+    .run-row, .artifact-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 0;
+      color: #b7c7dc;
+      font-size: 12px;
+      border-top: 1px solid rgba(255,255,255,.06);
+    }
+    .run-row:first-of-type { border-top: 0; }
+    .artifact-row code { color: var(--blue); }
+    button.artifact-row {
+      width: 100%;
+      background: transparent;
+      border-left: 0;
+      border-right: 0;
+      border-bottom: 0;
+      border-color: rgba(255,255,255,.06);
+      cursor: pointer;
+      text-align: left;
+      font: inherit;
+    }
+    button.artifact-row:hover,
+    button.artifact-row.active {
+      background: rgba(94,194,255,.08);
+      border-radius: 10px;
+      padding-left: 8px;
+      padding-right: 8px;
+    }
+    .artifact-editor {
+      margin-top: 10px;
+      display: grid;
+      gap: 8px;
+      border-top: 1px solid rgba(255,255,255,.06);
+      padding-top: 10px;
+    }
+    .artifact-editor-head,
+    .gate-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .artifact-editor-head code { color: var(--blue); font-size: 12px; }
+    .artifact-editor textarea {
+      width: 100%;
+      min-height: 170px;
+      resize: vertical;
+      border: 1px solid rgba(94,194,255,.2);
+      border-radius: 12px;
+      padding: 10px;
+      background: rgba(5,8,14,.76);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      outline: 0;
+    }
+    .everyday-workspace {
+      border: 1px solid rgba(109,255,179,.18);
+      border-radius: 18px;
+      background: rgba(109,255,179,.045);
+      padding: 12px;
+      display: grid;
+      gap: 10px;
+    }
+    .everyday-workspace.is-hidden { display: none; }
+    .everyday-top {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: center;
+    }
+    .next-action {
+      color: #dfffee;
+      font-weight: 800;
+      font-size: 14px;
+    }
+    .quick-capture {
+      display: grid;
+      grid-template-columns: 1fr 110px auto;
+      gap: 8px;
+    }
+    .daily-focus-form,
+    .goal-capture {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+    .goal-capture {
+      grid-template-columns: 1fr 105px auto;
+      margin-bottom: 8px;
+    }
+    .quick-capture input,
+    .quick-capture select,
+    .daily-focus-form input,
+    .goal-capture input,
+    .goal-capture select {
+      border: 1px solid rgba(109,255,179,.18);
+      border-radius: 12px;
+      background: rgba(5,8,14,.76);
+      color: var(--text);
+      padding: 9px 10px;
+      min-width: 0;
+      outline: 0;
+    }
+    .everyday-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .everyday-card {
+      border: 1px solid rgba(255,255,255,.07);
+      border-radius: 14px;
+      background: rgba(5,8,14,.36);
+      padding: 9px;
+      min-width: 0;
+    }
+    .everyday-card b { display:block; font-size:12px; margin-bottom:5px; }
+    .everyday-card p { font-size: 11px; max-width: none; margin: 2px 0; }
+
+    .telegram-sync-panel {
+      border: 1px solid rgba(94,194,255,.18);
+      border-radius: 16px;
+      background: rgba(94,194,255,.055);
+      padding: 10px;
+      display: grid;
+      gap: 8px;
+    }
+    .telegram-sync-head {
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:8px;
+    }
+    .telegram-sync-grid {
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:8px;
+    }
+    .telegram-card {
+      border:1px solid rgba(255,255,255,.07);
+      border-radius:12px;
+      background:rgba(5,8,14,.34);
+      padding:8px;
+      min-width:0;
+    }
+    .telegram-card b { display:block; font-size:12px; margin-bottom:5px; }
+    .telegram-row {
+      display:flex;
+      justify-content:space-between;
+      gap:8px;
+      font-size:11px;
+      color:#c9d5e8;
+      padding:3px 0;
+      border-top:1px solid rgba(255,255,255,.04);
+    }
+    .telegram-row:first-of-type { border-top:0; }
+    .telegram-row span:first-child { overflow:hidden; text-overflow:ellipsis; }
+    .telegram-chip {
+      border-radius:999px;
+      border:1px solid rgba(94,194,255,.24);
+      color:var(--blue);
+      background:rgba(94,194,255,.08);
+      padding:2px 6px;
+      white-space:nowrap;
+      font-size:10px;
+    }
+    .telegram-capture {
+      display:grid;
+      grid-template-columns:1fr auto auto;
+      gap:8px;
+      align-items:center;
+    }
+    .telegram-capture input {
+      border:1px solid rgba(94,194,255,.18);
+      border-radius:12px;
+      background:rgba(5,8,14,.76);
+      color:var(--text);
+      padding:9px 10px;
+      min-width:0;
+      outline:0;
+    }
+    @media (max-width: 980px) {
+      .telegram-sync-grid, .telegram-capture { grid-template-columns:1fr; }
+    }
+    .daily-focus-card {
+      border-color: rgba(109,255,179,.22);
+      background: rgba(109,255,179,.06);
+    }
+    .daily-focus-text {
+      color: #dfffee;
+      font-weight: 900;
+      font-size: 13px;
+      margin-bottom: 7px;
+    }
+    .daily-plan-items { margin-top: 7px; }
+    .everyday-item-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+      color: #c9d5e8;
+      padding: 2px 0;
+    }
+    .done-chip {
+      border: 0;
+      border-radius: 8px;
+      background: rgba(109,255,179,.12);
+      color: var(--green);
+      cursor: pointer;
+      padding: 2px 6px;
+      font-size: 10px;
+    }
+    .project-workspace {
+      border: 1px solid rgba(94,194,255,.16);
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(94,194,255,.055), rgba(255,255,255,.025));
+      padding: 12px;
+      display: grid;
+      gap: 12px;
+      max-height: none;
+      overflow: visible;
+    }
+    .project-workspace.is-hidden { display: none; }
+    .project-workspace.is-collapsed {
+      max-height: 48px;
+      overflow: hidden;
+    }
+    .project-workspace.is-collapsed .project-workspace-body {
+      display: none;
+    }
+    .collapse-toggle {
+      min-width: 34px;
+    }
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: minmax(220px, 1.4fr) repeat(2, minmax(120px, .8fr));
+      gap: 10px;
+      align-items: stretch;
+    }
+    .workspace-card {
+      border: 1px solid rgba(255,255,255,.07);
+      border-radius: 16px;
+      background: rgba(5,8,14,.32);
+      padding: 10px;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .workspace-card b { display: block; font-size: 12px; margin-bottom: 5px; }
+    .workspace-card p { font-size: 11px; max-width: none; margin: 2px 0; }
+    .goal-row {
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 10px;
+      padding: 6px 7px;
+      margin: 5px 0;
+      background: rgba(255,255,255,.03);
+      font-size: 11px;
+    }
+    .goal-row strong { display:block; font-size:12px; color:#eff6ff; }
+    .goal-meta { color: var(--muted); font-size:10px; margin-top:2px; }
+    .project-context-editor {
+      width: 100%;
+      min-height: 94px;
+      max-height: 160px;
+      resize: vertical;
+      border: 1px solid rgba(94,194,255,.2);
+      border-radius: 14px;
+      padding: 10px;
+      background: rgba(5,8,14,.66);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      outline: 0;
+      overflow: auto;
+    }
+    .run-action {
+      border: 1px solid rgba(255,255,255,.1);
+      border-radius: 11px;
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      padding: 7px 10px;
+      cursor: pointer;
+      font-weight: 800;
+      font-size: 12px;
+    }
+    .run-action.primary {
+      background: linear-gradient(135deg, var(--blue), var(--purple));
+      color: #06111f;
+    }
+    .run-action:disabled { opacity: .55; cursor: not-allowed; }
+    .editor-status { color: var(--muted); font-size: 11px; min-height: 14px; }
+    .gate {
+      margin-top: 10px;
+      padding: 9px;
+      border-radius: 13px;
+      background: rgba(255,189,117,.08);
+      color: #ffd2a0;
+      font-size: 12px;
+    }
+    .stage-progress {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+      margin: 10px 0;
+    }
+    .stage-chip {
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 12px;
+      padding: 7px 6px;
+      text-align: center;
+      color: var(--muted);
+      background: rgba(255,255,255,.035);
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .stage-chip.completed { color: var(--green); background: rgba(109,255,179,.08); }
+    .stage-chip.active { color: var(--blue); border-color: rgba(94,194,255,.4); background: rgba(94,194,255,.1); }
+    .stage-chip.pending { opacity: .72; }
+
+    /* --- Input / composer dole --- */
+    .composer {
+      padding: 16px 24px 20px;
+      border-top: 1px solid rgba(255,255,255,.07);
+      background: rgba(7,11,18,.52);
+      position: relative;
+      z-index: 2;
+    }
+    .input-bar {
+      height: 64px;
+      border-radius: 22px;
+      border: 1px solid rgba(94,194,255,.35);
+      background: rgba(5,8,14,.78);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 12px 0 18px;
+      box-shadow: 0 0 50px rgba(94,194,255,.12);
+    }
+
+    .btn-plus, .btn-send {
+      width: 42px;
+      height: 42px;
+      border-radius: 15px;
+      border: 1px solid rgba(255,255,255,.1);
+      background: rgba(255,255,255,.05);
+      color: var(--text);
+      font-weight: 900;
+      font-size: 18px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .btn-send {
+      background: linear-gradient(135deg, var(--blue), var(--purple));
+      color: #06111f;
+    }
+
+    .placeholder   { flex: 1; color: #708099; font-size: 14px; }
+    input.placeholder {
+      border: 0;
+      outline: 0;
+      background: transparent;
+      min-width: 0;
+      color: var(--text);
+    }
+    input.placeholder::placeholder { color: #708099; }
+    .chat-row.active { background: rgba(94,194,255,.10); color: var(--text); }
+    .context-inline {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 132px;
+      color: #c9d5e8;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .context-inline .meter { width: 70px; height: 7px; }
+    .context-inline.is-warn { color: var(--orange); }
+    .context-inline.is-hot { color: var(--red); }
+    .context-packet-box { display: grid; gap: 8px; color: var(--muted); font-size: 11px; }
+    .context-packet-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+    .context-packet-head b { color: var(--text); }
+    .context-section-row { border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 7px; background: rgba(255,255,255,.035); }
+    .context-section-row b { display: block; color: var(--blue); margin-bottom: 3px; }
+    .context-section-row code { display: block; white-space: pre-wrap; max-height: 72px; overflow: auto; color: #d7e4f5; font-size: 10px; }
+    .mode-badge {
+      font-size: 12px;
+      color: #06111f;
+      background: var(--green);
+      border-radius: 999px;
+      padding: 7px 10px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+
+    /* ============================================================
+       PRAVÝ PANEL — Agent Console
+       ============================================================ */
+    .right {
+      display: grid;
+      grid-template-rows: auto minmax(0,1fr);
+      padding: 18px;
+      gap: 12px;
+      min-height: 0;
+    }
+    .console-resizer {
+      cursor: col-resize;
+      border-radius: 999px;
+      background: rgba(94,194,255,.12);
+      border: 1px solid rgba(94,194,255,.12);
+      align-self: stretch;
+      min-height: 0;
+    }
+    .console-resizer:hover,
+    .console-resizer.is-dragging {
+      background: rgba(94,194,255,.34);
+      border-color: rgba(94,194,255,.45);
+    }
+    .right.is-collapsed {
+      padding: 10px 8px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .right.is-collapsed .console-body,
+    .right.is-collapsed .live-badge,
+    .right.is-collapsed .console-head h3,
+    .right.is-collapsed .mini-status-strip {
+      display: none;
+    }
+    .right.is-collapsed .console-head {
+      justify-content: center;
+    }
+
+    /* --- Minimal Agent Console --- */
+    .console-head {
+      display: grid;
+      grid-template-columns: minmax(0,1fr) auto auto auto;
+      align-items: start;
+      gap: 10px;
+    }
+    .console-title h3 { font-size: 17px; letter-spacing: -.01em; }
+    .console-subline {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 11px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .mini-status-strip {
+      margin-top: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      min-width: 0;
+    }
+    .mini-status-chip {
+      border: 1px solid rgba(94,194,255,.18);
+      border-radius: 999px;
+      background: rgba(94,194,255,.065);
+      color: #bfe9ff;
+      padding: 2px 6px;
+      font-size: 10px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      display: inline-block;
+      margin-right: 7px;
+      background: var(--green);
+      box-shadow: 0 0 16px color-mix(in srgb, var(--green) 60%, transparent);
+    }
+    .status-dot.idle { background: var(--muted); box-shadow: none; }
+    .status-dot.running { background: var(--accent1); box-shadow: 0 0 16px color-mix(in srgb, var(--accent1) 65%, transparent); }
+    .status-dot.waiting { background: var(--orange); box-shadow: 0 0 16px rgba(255,189,117,.45); }
+    .status-dot.failed { background: var(--red); box-shadow: 0 0 16px rgba(255,107,136,.45); }
+    .safety-toggle {
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: 999px;
+      background: rgba(255,255,255,.05);
+      color: var(--muted);
+      padding: 6px 9px;
+      cursor: pointer;
+      font-size: 10px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+    .theme-select {
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 14px;
+      background: rgba(255,255,255,.05);
+      color: var(--text);
+      padding: 8px 10px;
+      cursor: pointer;
+      font-weight: 800;
+      font-size: 12px;
+      outline: 0;
+    }
+    .theme-select option { background: #0d1320; color: var(--text); }
+    .safety-toggle.is-on { color: #111827; background: var(--orange); }
+    .safety-toggle.is-off { color: #07111e; background: var(--green); }
+    .console-mode-toggle {
+      display: inline-flex;
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: 999px;
+      padding: 2px;
+      background: rgba(255,255,255,.04);
+      gap: 2px;
+    }
+    .console-mode-toggle button {
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 7px;
+      cursor: pointer;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: .04em;
+    }
+    .console-mode-toggle button.is-active {
+      background: color-mix(in srgb, var(--accent1) 28%, rgba(255,255,255,.08));
+      color: var(--text);
+    }
+    [data-console-basic-only].is-hidden,
+    [data-console-expert-only].is-hidden { display: none !important; }
+    .thinking-feed { display: grid; gap: 6px; }
+    .thinking-row {
+      border-left: 2px solid color-mix(in srgb, var(--accent1) 55%, transparent);
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: rgba(255,255,255,.035);
+      color: #d8e2f0;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+    .thinking-row small { display: block; color: var(--muted); margin-bottom: 3px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .console-body {
+      min-height: 0;
+      display: grid;
+      grid-template-rows: auto auto auto minmax(0,1fr) auto auto auto;
+      gap: 10px;
+    }
+    .live-badge { display: none; }
+    .console-section {
+      border: 1px solid rgba(255,255,255,.075);
+      background: rgba(2,6,12,.28);
+      border-radius: 16px;
+      padding: 11px;
+      min-width: 0;
+    }
+    .console-section-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      color: #71819a;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .14em;
+      margin-bottom: 8px;
+      font-weight: 900;
+    }
+    .task {
+      border-color: color-mix(in srgb, var(--accent1) 30%, transparent);
+      background: color-mix(in srgb, var(--accent1) 7%, transparent);
+    }
+    .task small {
+      color: var(--accent1);
+      text-transform: uppercase;
+      letter-spacing: .12em;
+      font-size: 10px;
+      font-weight: 900;
+    }
+    .task b { display: block; margin-top: 7px; font-size: 13px; line-height: 1.25; }
+    .task p { color: var(--muted); font-size: 11px; margin-top: 7px; line-height: 1.35; }
+    .toolbox { min-height: 0; overflow: auto; }
+    .activity-feed { display: grid; gap: 5px; }
+    .tool,
+    .activity-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 24px minmax(86px,.62fr) minmax(0,1fr) auto;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 7px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      background: transparent;
+      color: #b7c7dc;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .activity-row:hover { background: rgba(255,255,255,.045); border-color: rgba(255,255,255,.08); }
+    .activity-row.is-active { background: color-mix(in srgb, var(--accent1) 10%, transparent); border-color: color-mix(in srgb, var(--accent1) 25%, transparent); }
+    .activity-icon { font-family: inherit; font-size: 14px; text-align: center; }
+    .activity-name { color: #d8e2f0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .activity-target { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .activity-count { color: var(--orange); font-weight: 900; }
+    .tool span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tool span:last-child { flex-shrink: 0; }
+    .detail-drawer {
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 14px;
+      padding: 10px;
+      background: rgba(255,255,255,.035);
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.4;
+      min-height: 78px;
+    }
+    .detail-drawer b { color: var(--text); display: block; margin-bottom: 5px; }
+    .detail-drawer code { color: #d8e2f0; white-space: pre-wrap; word-break: break-word; }
+    .console-actions,
+    .approval-queue {
+      border-top: 1px solid rgba(255,255,255,.07);
+      padding-top: 10px;
+      display: grid;
+      gap: 8px;
+    }
+    .console-actions .gate-actions { justify-content: stretch; }
+    .console-actions .run-action { width: 100%; padding: 8px 9px; }
+    .approval-card {
+      border: 1px solid rgba(255,189,117,.28);
+      border-radius: 14px;
+      background: rgba(255,189,117,.08);
+      padding: 10px;
+      display: grid;
+      gap: 7px;
+      font-size: 12px;
+    }
+    .approval-card b { color: #ffd2a0; }
+    .approval-card p { color: var(--muted); line-height: 1.35; }
+    .approval-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .tag-ok     { color: var(--green); }
+    .tag-run    { color: var(--accent1); }
+    .tag-queued { color: var(--muted); }
+    .tag-orange { color: var(--orange); }
+
+
+    /* ============================================================
+       TÉMY PODĽA MÓDU — menia sa automaticky pri kliknutí
+       ============================================================ */
+
+    /* Práca — cyber dark (default) */
+    body.mode-praca {
+      --accent1: #5ec2ff;
+      --accent2: #a78bfa;
+      --green:   #6dffb3;
+      --panel-bg1: rgba(16,24,39,.92);
+      --panel-bg2: rgba(10,15,25,.92);
+      --body-bg1: #16233b;
+      --body-bg2: #070b12;
+      --body-bg3: #05070b;
+      --avatar-bg: #fff;
+    }
+
+    /* Učenie — morský štýl */
+    body.mode-ucenie {
+      --accent1: #00e5ff;
+      --accent2: #0077b6;
+      --green:   #48cae4;
+      --panel-bg1: rgba(0,30,52,.97);
+      --panel-bg2: rgba(0,14,30,.97);
+      --body-bg1: #001d3d;
+      --body-bg2: #000d1a;
+      --body-bg3: #000508;
+      --avatar-bg: #e8f4f8;
+    }
+
+    /* Sideprojekt — pirate vintage */
+    body.mode-sideprojekt {
+      --accent1: #d4a843;
+      --accent2: #8b4513;
+      --green:   #c8a45a;
+      --panel-bg1: rgba(28,20,12,.95);
+      --panel-bg2: rgba(18,12,6,.95);
+      --body-bg1: #2a1a08;
+      --body-bg2: #120c04;
+      --body-bg3: #0a0602;
+      --avatar-bg: #f0e6c8;
+    }
+
+    /* Aplikuj témy na panely a pozadie */
+    body { background: radial-gradient(circle at 50% 0%, var(--body-bg1) 0, var(--body-bg2) 45%, var(--body-bg3) 100%) !important; }
+    .panel { background: linear-gradient(180deg, var(--panel-bg1), var(--panel-bg2)) !important; }
+    .mode.active { background: linear-gradient(135deg, var(--accent1), var(--accent2)) !important; }
+    .project.active { background: color-mix(in srgb, var(--accent1) 16%, transparent) !important; border-color: var(--accent1) !important; }
+    .project:hover { border-color: var(--accent1) !important; }
+    .input-bar { border-color: color-mix(in srgb, var(--accent1) 35%, transparent) !important; }
+    .btn-send { background: linear-gradient(135deg, var(--accent1), var(--accent2)) !important; }
+    .logo { background: linear-gradient(135deg, var(--accent1), var(--accent2)) !important; }
+    .task { border-color: color-mix(in srgb, var(--accent1) 35%, transparent) !important; background: color-mix(in srgb, var(--accent1) 8%, transparent) !important; }
+    .task small { color: var(--accent1) !important; }
+    .live-badge { background: var(--green) !important; }
+    .mode-badge { background: var(--green) !important; }
+    .meter span { background: linear-gradient(90deg, var(--green), var(--accent1)) !important; }
+    .tag-ok { color: var(--green) !important; }
+    .tag-run { color: var(--accent1) !important; }
+    .step.done .step-num { background: color-mix(in srgb, var(--green) 18%, transparent) !important; color: var(--green) !important; }
+    .step.run .step-num  { background: color-mix(in srgb, var(--accent1) 18%, transparent) !important; color: var(--accent1) !important; }
+    .dot { background: var(--green) !important; }
+    .avatar { background: var(--avatar-bg) !important; }
+
+    /* ============================================================
+       HELM APPEARANCE THEMES — prepína sa v Settings/Appearance
+       ============================================================ */
+    body.theme-helm-default {
+      --theme-label: "Helm Default";
+    }
+    body.theme-helm-rpg {
+      --bg: #030303;
+      --panel: #050505;
+      --stroke: #f4f4f4;
+      --text: #f7f7f7;
+      --muted: #9a9a9a;
+      --blue: #f4d35e;
+      --purple: #f4d35e;
+      --green: #79e68a;
+      --orange: #f4d35e;
+      --red: #ff5a66;
+      --accent1: #f4d35e;
+      --accent2: #f4d35e;
+      --panel-bg1: rgba(0,0,0,.94);
+      --panel-bg2: rgba(3,3,3,.94);
+      --body-bg1: #151515;
+      --body-bg2: #070707;
+      --body-bg3: #020202;
+      --avatar-bg: #ffffff;
+      font-family: "Courier New", Courier, monospace;
+    }
+    body.theme-helm-rpg .panel {
+      border: 2px solid #f4f4f4;
+      border-radius: 0;
+      box-shadow: 0 0 0 2px #000, 0 0 18px rgba(255,255,255,.045);
+    }
+    body.theme-helm-rpg .topbar,
+    body.theme-helm-rpg .brand,
+    body.theme-helm-rpg .console-head,
+    body.theme-helm-rpg .composer {
+      border-color: #333;
+    }
+    body.theme-helm-rpg .logo,
+    body.theme-helm-rpg .mode.active,
+    body.theme-helm-rpg .btn-send,
+    body.theme-helm-rpg .panel-toggle.active {
+      background: #f4d35e !important;
+      color: #000 !important;
+      box-shadow: none !important;
+    }
+    body.theme-helm-rpg .project,
+    body.theme-helm-rpg .chat-row,
+    body.theme-helm-rpg .console-section,
+    body.theme-helm-rpg .workspace-card,
+    body.theme-helm-rpg .message-bubble,
+    body.theme-helm-rpg .input-bar,
+    body.theme-helm-rpg .theme-select,
+    body.theme-helm-rpg .panel-toggle,
+    body.theme-helm-rpg .mini-action {
+      border-radius: 0;
+      border-color: #333;
+      background: #050505;
+    }
+    body.theme-helm-rpg .project.active,
+    body.theme-helm-rpg .chat-row.active,
+    body.theme-helm-rpg .message-row.user .message-bubble {
+      background: #090805 !important;
+      border-color: #f4d35e !important;
+    }
+    body.theme-helm-rpg .stage {
+      background: linear-gradient(transparent 31px,rgba(255,255,255,.022) 32px),linear-gradient(90deg,transparent 31px,rgba(255,255,255,.022) 32px);
+      background-size: 32px 32px;
+    }
+    body.theme-helm-rpg .theme-select option { background: #050505; }
+    body.theme-helm-rpg .workspace-tab.active,
+    body.theme-helm-rpg .map-node.core {
+      background: #f4d35e !important;
+      color: #000 !important;
+      box-shadow: none !important;
+    }
+    body.theme-helm-rpg .workspace-tabs,
+    body.theme-helm-rpg .settings-gear,
+    body.theme-helm-rpg .folder-card,
+    body.theme-helm-rpg .map-preview,
+    body.theme-helm-rpg .map-expand,
+    body.theme-helm-rpg .settings-card {
+      border-radius: 0;
+      border-color: #333;
+      background-color: #050505;
+    }
+
+    .settings-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      align-items: flex-start;
+      justify-content: flex-end;
+      padding: 22px;
+      background: rgba(0,0,0,.34);
+      backdrop-filter: blur(6px);
+    }
+    .settings-overlay.open { display: flex; }
+    .settings-card {
+      width: min(360px, calc(100vw - 44px));
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 22px;
+      background: linear-gradient(180deg, var(--panel-bg1), var(--panel-bg2));
+      box-shadow: 0 26px 90px rgba(0,0,0,.48);
+      padding: 16px;
+      display: grid;
+      gap: 14px;
+    }
+    .settings-card header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+    .settings-card h2 { font-size: 15px; letter-spacing: .08em; text-transform: uppercase; }
+    .settings-close {
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 12px;
+      background: rgba(255,255,255,.05);
+      color: var(--text);
+      width: 32px;
+      height: 32px;
+      cursor: pointer;
+    }
+    .settings-field { display: grid; gap: 7px; }
+    .settings-field label {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .14em;
+      font-weight: 900;
+    }
+    .settings-field p { color: var(--muted); font-size: 12px; line-height: 1.4; }
+
+    @media (max-width: 1380px) {
+      .topbar {
+        height: auto;
+        min-height: 72px;
+        grid-template-columns: minmax(220px, 1fr) auto auto;
+        padding: 10px 16px;
+      }
+      .workspace-tabs { order: 2; }
+      .settings-gear { order: 3; }
+    }
+
+    @media (max-width: 1240px) {
+      html, body { height: auto; min-height: 100%; overflow: auto; }
+      .app {
+        min-height: 100vh;
+        height: auto;
+        grid-template-columns: 240px minmax(0, 1fr);
+        grid-template-areas:
+          "left main"
+          "right right";
+      }
+      .left { grid-area: left; }
+      .main { grid-area: main; min-width: 0; }
+      .console-resizer { display: none; }
+      .right { grid-area: right; min-height: 420px; }
+      .timeline { max-height: 360px; }
+    }
+
+    @media (max-width: 760px) {
+      .app {
+        display: flex;
+        flex-direction: column;
+        padding: 8px;
+        gap: 8px;
+      }
+      .panel { border-radius: 18px; }
+      .left, .right { padding: 14px; }
+      .topbar { grid-template-columns: 1fr auto; gap: 10px; }
+      .workspace-tabs { grid-column: 1 / -1; width: 100%; justify-content: space-between; }
+      .workspace-tab { flex: 1; padding: 9px 8px; }
+      .modes { width: 100%; justify-content: space-between; }
+      .context-pill { display: none; }
+      .quick-capture { grid-template-columns: 1fr; }
+      .everyday-grid { grid-template-columns: 1fr; }
+      .workspace-grid { grid-template-columns: 1fr; }
+      .stage { padding: 18px 14px; }
+      .avatar { width: min(260px, 74vw); height: min(260px, 74vw); }
+      .run-panel { width: 100%; max-height: none; }
+      .composer { padding: 12px; }
+      .input-bar { height: auto; min-height: 58px; flex-wrap: wrap; padding: 10px; }
+      input.placeholder { flex-basis: 100%; order: -1; }
+      .timeline { max-height: none; overflow: visible; }
+    }
+
+
+    /* ============================================================
+       FILIP LOCKED RPG SHELL — matches 05-clean-rpg-shell.html
+       Shared layout for both themes; themes only recolor tokens.
+       ============================================================ */
+    :root {
+      --rpg-line: rgba(255,255,255,.88);
+      --rpg-line-soft: rgba(255,255,255,.22);
+      --rpg-yellow: #f4d35e;
+      --rpg-bg: #030303;
+      --rpg-panel: rgba(0,0,0,.94);
+      --rpg-muted: #858585;
+      --rpg-text: #f7f7f7;
+    }
+    body.theme-helm-default {
+      --rpg-line: rgba(221,235,255,.9);
+      --rpg-line-soft: rgba(130,165,210,.28);
+      --rpg-yellow: #5ec2ff;
+      --rpg-bg: #07111e;
+      --rpg-panel: rgba(10,18,31,.94);
+      --rpg-muted: #8aa0bd;
+      --rpg-text: #edf6ff;
+    }
+    body.theme-helm-rpg {
+      --rpg-line: rgba(255,255,255,.88);
+      --rpg-line-soft: rgba(255,255,255,.22);
+      --rpg-yellow: #f4d35e;
+      --rpg-bg: #030303;
+      --rpg-panel: rgba(0,0,0,.94);
+      --rpg-muted: #858585;
+      --rpg-text: #f7f7f7;
+    }
+    html, body { background: var(--rpg-bg) !important; }
+    body { font-family: "Courier New", Courier, ui-monospace, monospace !important; color: var(--rpg-text); }
+    .app {
+      padding: 14px !important;
+      gap: 12px !important;
+      grid-template-columns: 280px minmax(420px, 1fr) 8px min(360px, var(--right-panel-width)) !important;
+      background: radial-gradient(circle at 50% -10%, color-mix(in srgb, var(--rpg-yellow) 7%, transparent), transparent 45%), var(--rpg-bg) !important;
+    }
+    .panel {
+      border: 2px solid var(--rpg-line) !important;
+      border-radius: 0 !important;
+      background: var(--rpg-panel) !important;
+      box-shadow: 0 0 0 2px #000, 0 0 18px rgba(255,255,255,.045) !important;
+    }
+    .left { padding: 11px !important; }
+    .right { padding: 8px !important; }
+    .brand { border-bottom: 2px solid var(--rpg-line-soft); padding-bottom: 8px; margin-bottom: 8px; display:block !important; }
+    .brand .logo, .brand p { display:none !important; }
+    .brand h1 { text-transform: uppercase; font-size:25px !important; letter-spacing:4px !important; margin:0 !important; line-height:1; color:var(--rpg-text); }
+    .rpg-mode-strip { display:grid !important; grid-template-columns:repeat(3,1fr); gap:6px; margin:8px 0 11px; }
+    .mode, .workspace-tab, .btn-send, .map-expand, .settings-gear, .mini-action {
+      border: 2px solid var(--rpg-line) !important;
+      border-radius: 0 !important;
+      background: #000 !important;
+      color: var(--rpg-text) !important;
+      text-transform: uppercase;
+      font-weight: 900 !important;
+      letter-spacing: .04em;
+      box-shadow: none !important;
+    }
+    body.theme-helm-default .mode, body.theme-helm-default .workspace-tab, body.theme-helm-default .btn-send, body.theme-helm-default .map-expand, body.theme-helm-default .settings-gear, body.theme-helm-default .mini-action { background: #07111e !important; }
+    .mode.active, .workspace-tab.active, .btn-send { background: var(--rpg-yellow) !important; color:#000 !important; border-color: var(--rpg-yellow) !important; }
+    .section-title, .section-title-row .section-title { color: var(--rpg-muted) !important; font-size: 11px !important; letter-spacing: 1px !important; text-transform: uppercase; margin: 9px 0 5px; }
+    .section-title-row { display:block !important; }
+    [data-new-project], [data-new-chat] { display:none !important; }
+    .project { border: 2px dashed color-mix(in srgb, var(--rpg-line) 35%, transparent) !important; border-radius:0 !important; background:#060606 !important; padding:8px 10px !important; margin:5px 0 !important; box-shadow:none !important; }
+    body.theme-helm-default .project { background:#091421 !important; }
+    .project.active { border-style:solid !important; border-color:var(--rpg-yellow) !important; box-shadow: inset 4px 0 0 var(--rpg-yellow) !important; }
+    .project .name { font-size:16px; font-weight:700; color:var(--rpg-text); }
+    .project .name::before { content:'⚔ '; color:var(--rpg-yellow); }
+    .project .meta { display:none !important; }
+    .folder-card { border:2px solid var(--rpg-line-soft) !important; border-radius:0 !important; background:#050505 !important; padding:7px !important; margin-top:5px !important; }
+    body.theme-helm-default .folder-card { background:#08101b !important; }
+    .folder-path { color:var(--rpg-yellow) !important; font-size:10px !important; margin-bottom:5px; }
+    .folder-tree { font-size:11px !important; line-height:1.28 !important; color:#cfcfcf !important; }
+    .folder-tree span { display:block; }
+    [data-rescan-map] { display:block !important; width:100%; margin-top:7px; padding:6px 8px !important; font-size:10px !important; }
+    .history { margin-top: 8px !important; }
+    .chat-row { border:0 !important; background:transparent !important; padding:1px 0 !important; font-size:11px !important; min-height:0 !important; color:#aaa !important; }
+    .chat-row.active { color:var(--rpg-yellow) !important; }
+    .chat-row .dot { width:auto; height:auto; background:transparent !important; box-shadow:none !important; }
+    .chat-row .dot::before { content:'▶'; color:var(--rpg-yellow); font-size:11px; }
+
+    .main { display:grid !important; grid-template-rows:62px minmax(0,1fr) 74px !important; overflow:hidden !important; }
+    .topbar { height:62px !important; display:flex !important; align-items:center !important; justify-content:center !important; border-bottom:2px solid var(--rpg-line-soft) !important; background:transparent !important; padding:0 !important; position:relative; }
+    .topbar-project { display:none !important; }
+    .workspace-tabs { border:0 !important; background:transparent !important; border-radius:0 !important; padding:0 !important; gap:10px !important; }
+    .workspace-tab { min-width:120px; padding:10px 18px !important; font-size:14px !important; }
+    .settings-gear { position:absolute; right:10px; top:12px; width:38px !important; height:38px !important; font-size:18px !important; border-color:var(--rpg-line-soft) !important; }
+    .stage { padding:12px 14px 10px !important; min-height:0; overflow:hidden; display:flex; }
+    .stage-view { width:100%; min-height:0; }
+    .stage-view.active { gap:0 !important; }
+    .project-workspace { border:2px solid var(--rpg-line-soft) !important; border-radius:0 !important; background:linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), #020202 !important; background-size:18px 18px !important; }
+    .chat-title-block, .avatar, .chat-header { display:none !important; }
+    .chat-head { display:flex !important; justify-content:space-between; align-items:center; border:2px solid var(--rpg-line-soft); border-bottom:0; padding:9px 12px; text-transform:uppercase; letter-spacing:2px; font-size:12px; }
+    .chat-head span { color:var(--rpg-yellow); font-size:12px; }
+    .chat-thread { flex:1; min-height:0; border:2px solid var(--rpg-line-soft); border-radius:0 !important; background:linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), #020202 !important; background-size:18px 18px !important; padding:36px 18px 18px !important; overflow:auto; }
+    body.theme-helm-default .chat-thread, body.theme-helm-default .project-workspace { background-color:#07111e !important; }
+    .chat-empty { display:none !important; }
+    .msg { max-width:76%; margin:0 0 12px; border:2px solid var(--rpg-line-soft); border-radius:0 !important; background:rgba(0,0,0,.78); padding:10px 12px; color:var(--rpg-text); font-size:13px; line-height:1.45; }
+    .msg.user { margin-left:auto; border-color:var(--rpg-yellow); }
+    .msg.assistant { margin-right:auto; }
+    .msg .role { color:var(--rpg-yellow); text-transform:uppercase; font-size:11px; letter-spacing:1px; margin-bottom:5px; font-weight:900; }
+    .bubble { border-radius:0 !important; }
+    .map-preview { border:2px solid var(--rpg-line-soft) !important; border-radius:0 !important; background:radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--rpg-yellow) 8%, transparent), transparent 34%),#020303 !important; }
+    .map-node { border-radius:0 !important; background:#050505 !important; border-color:var(--rpg-line-soft) !important; }
+    .map-node.core { background:var(--rpg-yellow) !important; color:#000 !important; border-color:var(--rpg-yellow) !important; }
+    .composer { padding:12px 14px !important; border-top:2px solid var(--rpg-line-soft) !important; background:transparent !important; }
+    .input-bar { height:48px !important; display:grid !important; grid-template-columns:minmax(0,1fr) 110px !important; gap:10px !important; border:0 !important; background:transparent !important; padding:0 !important; }
+    .btn-plus, .context-inline { display:none !important; }
+    input.placeholder { height:48px !important; border:2px solid var(--rpg-line) !important; border-radius:0 !important; background:#000 !important; color:var(--rpg-text) !important; padding:0 12px !important; font-size:16px !important; }
+    .btn-send { width:110px !important; height:48px !important; font-size:14px !important; }
+
+    .console-resizer { background:transparent !important; }
+    .right { overflow:hidden !important; }
+    .right .console-head { display:block !important; border-bottom:2px solid var(--rpg-line-soft) !important; padding-bottom:10px !important; margin-bottom:10px !important; }
+    .right .console-title h3 { text-transform:uppercase; letter-spacing:4px; font-size:15px !important; margin:0 0 4px !important; }
+    .right .console-title h3 .status-dot { display:none !important; }
+    .console-subline, .mini-status-strip, .safety-toggle, [data-toggle-agent-console] { display:none !important; }
+    .rpg-console-name { display:flex; align-items:center; gap:8px; color:var(--rpg-muted); font-size:12px; text-transform:uppercase; }
+    .rpg-console-name .status-dot { width:11px; height:11px; background:#5ef08c !important; box-shadow:0 0 12px #5ef08c; display:inline-block; border-radius:50%; }
+
+    .mode.active, .workspace-tab.active, .btn-send,
+    body.theme-helm-default .mode.active, body.theme-helm-default .workspace-tab.active, body.theme-helm-default .btn-send,
+    body.theme-helm-rpg .mode.active, body.theme-helm-rpg .workspace-tab.active, body.theme-helm-rpg .btn-send {
+      background: var(--rpg-yellow) !important;
+      border-color: var(--rpg-yellow) !important;
+      color: #000 !important;
+    }
+
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ============================================================
+       ĽAVÝ PANEL — Projekty
+       ============================================================ -->
+  <aside class="panel left">
+
+    <!-- Logo + názov -->
+    <div class="brand">
+      <div class="logo" style="background:none; box-shadow:none; overflow:hidden; padding:2px;"><img src="assets/helm-logo.png" alt="Helm logo" style="width:100%; height:100%; object-fit:contain;"></div>
+      <div>
+        <h1>HELM</h1>
+        <p>lokálny osobný AI agent</p>
+      </div>
+    </div>
+
+    <div class="modes rpg-mode-strip" aria-label="Workspace mode">
+      <button class="mode">LEARN</button>
+      <button class="mode">WORK</button>
+      <button class="mode active">SIDE</button>
+    </div>
+
+    <!-- Zoznam projektov -->
+    <div data-project-list>
+      <div class="section-title-row"><div class="section-title">Projekty</div><button class="mini-action" data-new-project type="button">+ folder</button></div>
+
+      <!-- Pridaj/odober .project bloky podľa potreby -->
+      <!-- .active = vybraný projekt -->
+
+      <div class="project active">
+        <div class="name">Helm</div>
+        <div class="meta"><span>Sideprojekt</span><span>Main</span></div>
+      </div>
+    </div>
+
+    <div class="folder-card" data-folder-card>
+      <div class="section-title-row"><div class="section-title">Open folder</div><button class="mini-action" data-rescan-map type="button">rescan map</button></div>
+      <div class="folder-path" data-folder-path>~/bob-workspace</div>
+      <div class="folder-tree" data-folder-tree>
+        <span>▾ app</span>
+        <span>  ▸ main.py</span>
+        <span>  ▸ db.py</span>
+        <span>▾ Bob-File-Share</span>
+        <span>  ▸ index.html</span>
+        <span>▸ tests</span>
+        <span>▸ scripts</span>
+      </div>
+    </div>
+
+    <!-- História chatov (dole v paneli) -->
+    <div class="history">
+      <div class="section-title-row"><div class="section-title">Chaty v projekte</div><button class="mini-action" data-new-chat type="button">+ chat</button></div>
+
+      <div data-chat-list>
+      <!-- bodka: default farba je --green, prepiš style="background:#farba" -->
+      <div class="chat-row active">
+        <span class="dot"></span>
+        Main
+      </div>
+      </div>
+    </div>
+
+  </aside>
+
+
+  <!-- ============================================================
+       STREDNÝ PANEL — Hlavný workspace
+       ============================================================ -->
+  <main class="panel main">
+
+    <!-- Topbar -->
+    <div class="topbar">
+
+      <!-- Názov projektu + cesta -->
+      <div class="topbar-project">
+        <b data-active-project-name>Helm</b>
+        <div data-active-project-path style="font-size:12px; color:var(--muted); margin-top:3px">
+          Aktívny workspace · /home/filip/helm
+        </div>
+      </div>
+
+      <div class="workspace-tabs" role="tablist" aria-label="Workspace layout">
+        <button class="workspace-tab active" data-workspace-tab="quest" type="button">QUEST</button>
+        <button class="workspace-tab" data-workspace-tab="map" type="button">MAP</button>
+        <button class="workspace-tab" data-workspace-tab="chat" type="button">CHAT</button>
+      </div>
+
+      <button class="settings-gear" data-settings-open type="button" aria-label="Settings">⚙</button>
+
+    </div>
+
+    <!-- Stredná sekcia — dynamický plain-text chat -->
+    <section class="stage">
+      <div class="stage-view active" data-view="quest">
+        <div class="chat-header">
+          <div class="chat-title-block logo-only" aria-label="Bob">
+            <div class="avatar"><img src="assets/bob-praca.png" alt="Bob avatar" style="width:100%; height:100%; object-fit:contain; object-position: center 70%; border-radius:18px; background:#fff;"></div>
+          </div>
+        </div>
+
+        <div class="project-workspace" data-project-workspace>
+        <div class="section-title-row">
+          <div class="section-title">Project workspace</div>
+          <div class="gate-actions">
+            <button class="mini-action" data-save-project-context type="button">save context</button>
+            <button class="mini-action collapse-toggle" data-toggle-project-workspace type="button" aria-expanded="true">−</button>
+          </div>
+        </div>
+        <div class="project-workspace-body">
+          <textarea class="project-context-editor" data-project-context placeholder="Project CONTEXT.md"></textarea>
+          <div class="workspace-grid">
+            <div class="workspace-card"><b>Goals</b>
+              <div class="goal-capture">
+                <input data-new-goal-title type="text" placeholder="Nový goal…" />
+                <select data-new-goal-horizon>
+                  <option value="outcome">Outcome</option>
+                  <option value="week">Week</option>
+                  <option value="month">Month</option>
+                  <option value="quarter">Quarter</option>
+                </select>
+                <button class="mini-action" data-create-project-goal type="button">add</button>
+              </div>
+              <div data-project-goals><p>Načítavam…</p></div>
+            </div>
+            <div class="workspace-card"><b>Active tasks</b><div data-project-tasks><p>Načítavam…</p></div></div>
+            <div class="workspace-card"><b>Run history</b><div data-project-run-history><p>Načítavam…</p></div></div>
+            <div class="workspace-card"><b>Pinned files</b><div data-project-files><p>Načítavam…</p></div></div>
+            <div class="workspace-card"><b>Notes</b><div data-project-notes><p>Načítavam…</p></div></div>
+            <div class="workspace-card"><b>Stage defaults</b><div data-project-stage-defaults><p>Načítavam…</p></div></div>
+          </div>
+        </div>
+      </div>
+
+      </div>
+
+      <div class="stage-view" data-view="map">
+        <div class="map-preview" data-map-preview>
+          <div class="map-title">MIND MAP · preview</div>
+          <button class="map-expand" data-map-expand type="button" title="Full map bude ďalší krok">⛶</button>
+          <div class="map-line" style="left:48%; top:48%; width:190px; transform:rotate(-24deg)"></div>
+          <div class="map-line" style="left:48%; top:50%; width:170px; transform:rotate(28deg)"></div>
+          <div class="map-line" style="left:48%; top:50%; width:160px; transform:rotate(150deg)"></div>
+          <div class="map-line" style="left:48%; top:50%; width:145px; transform:rotate(205deg)"></div>
+          <div class="map-node core" style="left:50%; top:50%">HELM</div>
+          <div class="map-node" style="left:70%; top:34%">app/main.py</div>
+          <div class="map-node" style="left:72%; top:66%">settings API</div>
+          <div class="map-node" style="left:28%; top:38%">index.html</div>
+          <div class="map-node" style="left:31%; top:66%">Agent Console</div>
+          <div class="map-note">Zatiaľ preview layoutu. Funkčná codebase mapa, skenovanie a fullscreen explorer prídu v ďalšom kroku.</div>
+        </div>
+      </div>
+
+      <div class="stage-view" data-view="chat">
+        <div class="chat-head"><strong>CHAT</strong><span>BOB ONLINE</span></div>
+        <div class="chat-thread" data-chat-thread>
+          <div class="msg user"><div class="role">FILIP</div>Nechajme to takto a hore pridaj Chat.</div>
+          <div class="msg assistant"><div class="role">BOB</div>Jasné. Quest, Map a Chat budú tri hlavné režimy stredného panelu.</div>
+          <div class="msg user"><div class="role">FILIP</div>Bob, vysvetli planner.ts</div>
+          <div class="msg assistant"><div class="role">BOB</div>planner.ts rieši plánovanie úloh, priority a XP. Viem z neho rovno vytvoriť refactor quest.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Input bar dole -->
+    <div class="composer">
+      <div class="input-bar">
+        <button class="btn-plus">+</button>
+        <input class="placeholder" data-prompt-input type="text" placeholder="Bob, vysvetli planner.ts" autocomplete="off" />
+        <span class="context-inline" data-context-inline title="Reálny context usage">
+          <span data-context-label>Context 0%</span>
+          <span class="meter"><span data-context-meter style="width:0%"></span></span>
+        </span>
+        <button class="btn-send" data-send-run>SEND</button>
+      </div>
+    </div>
+
+  </main>
+
+
+  <!-- ============================================================
+       PRAVÝ PANEL — Agent Console
+       ============================================================ -->
+  <div class="console-resizer" data-resize-agent-console title="Ťahaj pre zmenu šírky Agent Console"></div>
+  <aside class="panel right" data-agent-console>
+
+    <!-- Hlavička -->
+    <div class="console-head">
+      <div class="console-title">
+        <h3><span class="status-dot idle" data-console-status-dot></span>AGENT CONSOLE</h3>
+        <div class="rpg-console-name"><span>BOB</span><span class="status-dot" title="Bob active"></span></div>
+        <div class="console-subline" data-console-subline>Idle · SOLO · 0 actions</div>
+        <div class="mini-status-strip" data-agent-status-strip><span class="mini-status-chip" data-status-telegram>TG sync —</span><span class="mini-status-chip" data-status-memory>MEM local</span><span class="mini-status-chip" data-status-team>TEAM idle</span></div>
+      </div>
+      <div class="console-mode-toggle" role="tablist" aria-label="Agent Console mode">
+        <button data-console-mode="basic" class="is-active" type="button" aria-selected="true">Basic</button>
+        <button data-console-mode="expert" type="button" aria-selected="false">Expert</button>
+      </div>
+      <button class="safety-toggle is-on" data-safety-toggle type="button" aria-pressed="true" title="Zapne/vypne approval safety policy">Safety ON</button>
+      <button class="mini-action collapse-toggle" data-toggle-agent-console type="button" aria-expanded="true">›</button>
+    </div>
+
+    <div class="console-body">
+      <div class="task console-section" data-console-task data-console-basic-only>
+        <small>Current</small>
+        <b>Žiadny aktívny run</b>
+        <p>Vyber chat alebo napíš Bobovi úlohu.</p>
+      </div>
+
+      <div class="console-section" data-context-packet-panel data-console-basic-only>
+        <div class="console-section-title"><span>Context Packet</span><button class="mini-action" data-refresh-context-packet type="button">refresh</button></div>
+        <div class="context-packet-box" data-context-packet-box><div>Vyber chat pre zobrazenie presného context packetu pred runtime.</div></div>
+      </div>
+
+      <div class="console-section" data-thinking-panel data-console-expert-only>
+        <div class="console-section-title"><span>Thinking</span><span data-thinking-count>0</span></div>
+        <div class="thinking-feed" data-thinking-feed><div class="thinking-row"><small>idle</small>Bez thinking summary eventov.</div></div>
+      </div>
+
+      <div class="toolbox console-section" data-toolbox>
+        <div class="console-section-title"><span>Tool Activity</span><span data-tool-count>0</span></div>
+        <div class="activity-feed" data-activity-feed>
+          <button class="activity-row is-active" type="button">
+            <span class="activity-icon">·</span>
+            <span class="activity-name">idle</span>
+            <span class="activity-target">no active events</span>
+            <span class="activity-count">—</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="detail-drawer" data-event-detail>
+        <b>Detail</b>
+        <code>Klikni na tool event pre payload, cestu, čas a stav.</code>
+      </div>
+
+      <div class="timeline console-section" data-run-timeline>
+        <div class="console-section-title"><span>Verification / Result</span><span data-result-count>0</span></div>
+        <div class="step">
+          <div class="step-num">–</div>
+          <div>
+            <h4>Žiadne run eventy</h4>
+            <p>Agent Console sa naplní pri reálnom rune.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="console-section active-run-panel" data-active-run-panel data-console-basic-only>
+        <h3>Active run · artifacts</h3>
+        <div class="run-row"><span>Status</span><b>none</b></div>
+        <div class="gate">Run artifacts sa zobrazia po prepare kroku.</div>
+      </div>
+
+      <div class="approval-queue" data-approval-queue>
+        <div class="section-title">Approvals</div>
+        <div class="tool"><span>žiadne pending akcie</span><span class="tag-ok">SAFE</span></div>
+      </div>
+
+      <div class="console-actions">
+        <div class="section-title">Run controls</div>
+        <div class="gate-actions">
+          <button class="run-action primary" data-console-run-bob type="button">Request Bob</button>
+          <button class="run-action" data-console-advance type="button">Advance</button>
+          <button class="run-action" data-console-approve type="button">Approve Review</button>
+          <button class="run-action" data-console-rerun type="button">Rerun</button>
+        </div>
+        <div class="editor-status" data-runtime-progress>Runtime idle.</div>
+      </div>
+    </div>
+
+  </aside>
+
+</div>
+
+<div class="settings-overlay" data-settings-overlay aria-hidden="true">
+  <div class="settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <header>
+      <h2 id="settings-title">Settings</h2>
+      <button class="settings-close" data-settings-close type="button" aria-label="Close settings">×</button>
+    </header>
+    <div class="settings-field">
+      <label for="theme-select">Appearance theme</label>
+      <select id="theme-select" class="theme-select" data-theme-select aria-label="Appearance theme">
+        <option value="helm-default">Helm Default</option>
+        <option value="helm-rpg">Helm RPG</option>
+      </select>
+      <p>Layout je spoločný RPG shell. Theme teraz mení iba farby a feeling prvkov.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  const AVATARS = {
+    praca:       'assets/bob-praca.png',
+    ucenie:      'assets/bob-ucenie.png',
+    sideprojekt: 'assets/bob-sideprojekt.png'
+  };
+
+  const MODE_LABELS = {
+    praca:       'WORK',
+    ucenie:      'STUDY',
+    sideprojekt: 'SIDE'
+  };
+
+  const MODE_NAMES = {
+    praca:       'Práca',
+    ucenie:      'Učenie',
+    sideprojekt: 'Sideprojekt'
+  };
+
+  const API_MODE_TO_UI = {
+    work: 'praca',
+    learning: 'ucenie',
+    sideproject: 'sideprojekt'
+  };
+
+  const UI_MODE_TO_API = {
+    praca: 'work',
+    ucenie: 'learning',
+    sideprojekt: 'sideproject'
+  };
+
+  let activeProject = null;
+  let activeChat = null;
+  let activeRun = null;
+  let activeMessages = [];
+  let activeApprovals = [];
+  let activeArtifacts = [];
+  let activeRunStages = [];
+  let selectedArtifact = null;
+  let workspaceRoot = '';
+  let currentUiMode = 'praca';
+  let safetyPolicyEnabled = true;
+  let currentThemeId = 'helm-default';
+  let currentDailyPlan = null;
+  let selectedConsoleEventKey = '';
+  let consoleMode = localStorage.getItem('helm-console-mode') || 'basic';
+  let runtimePollTimer = null;
+  let runtimePollStartedAt = 0;
+  let runtimePollRunId = null;
+  let runtimeStartInFlight = false;
+  let telegramSyncState = null;
+  const DEMO_CONSOLE_EVENTS = [
+    { id: 'd1', type: 'thought_summary', created_at: new Date().toISOString(), payload: { message: 'Load Hermes + router context before touching Bob behavior.' } },
+    { id: 'd2', type: 'thought_summary', created_at: new Date().toISOString(), payload: { message: 'Read nearest vault contracts, then backup before editing.' } },
+    { id: 'd3', type: 'tool_call', created_at: new Date().toISOString(), payload: { name: 'skill_view', icon: '📚', target: '"hermes-agent"', status: 'ok' } },
+    { id: 'd4', type: 'tool_call', created_at: new Date().toISOString(), payload: { name: 'session_search', icon: '🔍', target: 'recall: "halucinovat halucináciam ..."', status: 'ok' } },
+    { id: 'd5', type: 'tool_call', created_at: new Date().toISOString(), payload: { name: 'skill_view', icon: '📚', target: '"filip-adaptive-router"', status: 'ok' } },
+    { id: 'd6', type: 'tool_call', created_at: new Date().toISOString(), payload: { name: 'search_files', icon: '🔎', target: '"*"', count: 2, status: 'ok' } },
+    { id: 'd7', type: 'tool_call', created_at: new Date().toISOString(), payload: { name: 'read_file', icon: '📖', target: '/home/filip/ObsidianVault/Agents/AGENTS.md', status: 'ok' } },
+    { id: 'd8', type: 'tool_call', created_at: new Date().toISOString(), payload: { name: 'read_file', icon: '📖', target: '/home/filip/ObsidianVault/Agents/Bob/SOUL.md', status: 'ok' } },
+    { id: 'd9', type: 'tool_call', created_at: new Date().toISOString(), payload: { name: 'todo', icon: '📋', target: 'planning 4 task(s)', status: 'ok' } },
+    { id: 'd10', type: 'tool_call', created_at: new Date().toISOString(), payload: { name: 'terminal', icon: '💻', target: 'mkdir -p /home/filip/ObsidianVault/Ag...', status: 'ok' } },
+    { id: 'd11', type: 'tool_call', created_at: new Date().toISOString(), payload: { name: 'write_file', icon: '✍️', target: '/home/filip/ObsidianVault/Agent-Share...', status: 'ok' } },
+    { id: 'd12', type: 'tool_call', created_at: new Date().toISOString(), payload: { name: 'patch', icon: '🔧', target: '/home/filip/ObsidianVault/Agent-Share...', status: 'ok' } },
+    { id: 'd13', type: 'tool_call', created_at: new Date().toISOString(), payload: { name: 'memory', icon: '🧠', target: '~user: "Filip má 17; volá as"', count: 2, status: 'ok' } },
+    { id: 'd14', type: 'verification', created_at: new Date().toISOString(), payload: { name: 'verify', icon: '✅', message: 'backups-ok', status: 'ok' } },
+    { id: 'd15', type: 'result', created_at: new Date().toISOString(), payload: { message: 'Created session-health protocol, handoff template, and verified files.' } },
+  ];
+  function localIsoDate(date = new Date()) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+  const todayIsoDate = localIsoDate();
+  const EDITABLE_ARTIFACTS = new Set(['input.md', 'run-contract.md', 'plan.md', 'output.md', 'review.md']);
+
+  function normalizeMode(mode) {
+    return API_MODE_TO_UI[mode] || mode || 'praca';
+  }
+
+  function projectMode(project) {
+    return project?.mode_default || project?.mode || 'work';
+  }
+
+  function projectWorkspacePath(project) {
+    if (project?.root_path) return project.root_path;
+    const root = workspaceRoot || '/home/filip/helm';
+    const mode = projectMode(project);
+    const domain = mode === 'learning' ? 'school' : 'ai-it';
+    return `${root}/domains/${domain}/active/${project?.slug || 'project'}`;
+  }
+
+  function setMode(mode) {
+    mode = normalizeMode(mode);
+    currentUiMode = mode;
+
+    // Odstran vsetky mode triedy
+    document.body.classList.remove('mode-praca', 'mode-ucenie', 'mode-sideprojekt');
+    document.body.classList.add('mode-' + mode);
+
+    // Aktualizuj avatar
+    const avatarImg = document.querySelector('.avatar img');
+    if (avatarImg) avatarImg.src = AVATARS[mode];
+
+    // Aktualizuj mode badge
+    document.querySelectorAll('.mode-badge').forEach(badge => {
+      badge.textContent = MODE_LABELS[mode];
+    });
+
+    // Aktualizuj aktivny button
+    document.querySelectorAll('.mode').forEach(btn => btn.classList.remove('active'));
+    const modeMap = { 'Učenie': 'ucenie', 'Práca': 'praca', 'Sideprojekt': 'sideprojekt', 'LEARN': 'ucenie', 'WORK': 'praca', 'SIDE': 'sideprojekt' };
+    document.querySelectorAll('.mode').forEach(btn => {
+      if (modeMap[btn.textContent.trim()] === mode) btn.classList.add('active');
+    });
+  }
+
+  function renderProject(project, activeSlug) {
+    const card = document.createElement('div');
+    card.className = 'project' + (project.slug === activeSlug ? ' active' : '');
+    card.dataset.projectSlug = project.slug || '';
+
+    const name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = project.name || project.slug || 'Projekt';
+
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const mode = document.createElement('span');
+    mode.textContent = MODE_NAMES[normalizeMode(projectMode(project))] || projectMode(project) || 'Projekt';
+    const detail = document.createElement('span');
+    detail.textContent = `${(project.chats || []).length} chaty`;
+    meta.append(mode, detail);
+
+    card.append(name, meta);
+    card.addEventListener('click', () => selectProject(project));
+    return card;
+  }
+
+  function renderChats(project) {
+    const chatList = document.querySelector('[data-chat-list]');
+    if (!chatList || !project || !Array.isArray(project.chats)) return;
+    if (!project.chats.length) {
+      const row = document.createElement('div');
+      row.className = 'chat-row';
+      row.append(document.createTextNode('Žiadne chaty · klikni + chat'));
+      chatList.replaceChildren(row);
+      return;
+    }
+    chatList.replaceChildren(...project.chats.map(chat => {
+      const row = document.createElement('div');
+      row.className = 'chat-row' + (activeChat && activeChat.id === chat.id ? ' active' : '');
+      row.dataset.chatId = chat.id;
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      row.append(dot, document.createTextNode(chat.title || `Chat ${chat.id}`));
+      row.addEventListener('click', () => selectChat(chat));
+      return row;
+    }));
+  }
+
+  function selectProject(project) {
+    stopRuntimePolling();
+    activeProject = project;
+    activeChat = (project.chats || [])[0] || null;
+    document.querySelectorAll('.project').forEach(card => {
+      card.classList.toggle('active', card.dataset.projectSlug === project.slug);
+    });
+
+    const activeName = document.querySelector('[data-active-project-name]');
+    if (activeName) activeName.textContent = project.name || project.slug || 'Projekt';
+
+    const activePath = document.querySelector('[data-active-project-path]');
+    if (activePath) activePath.textContent = `Aktívny workspace · ${projectWorkspacePath(project)}`;
+
+    const summary = document.querySelector('[data-bob-summary]');
+    if (summary) {
+      summary.textContent = `Som pripravený v projekte ${project.name || project.slug || 'Projekt'}. Vyber chat alebo napíš ďalšiu úlohu.`;
+    }
+
+    setMode(projectMode(project));
+    renderChats(project);
+    updateChatHeader();
+    refreshMessages().catch(() => renderChatMessages([], 'Správy sa nepodarilo načítať.'));
+    refreshLatestRun().catch(() => renderNoActiveRun('Active run API nedostupné.'));
+    refreshProjectWorkspace().catch(() => renderProjectWorkspace(null));
+    refreshContextMeter().catch(() => renderContextMeter(null));
+    refreshContextPacket().catch(() => renderContextPacket(null));
+  }
+
+  function selectChat(chat) {
+    stopRuntimePolling();
+    activeChat = chat;
+    if (chat?.mode) setMode(chat.mode);
+    renderChats(activeProject);
+    updateChatHeader();
+    refreshMessages().catch(() => renderChatMessages([], 'Správy sa nepodarilo načítať.'));
+    refreshLatestRun().catch(() => renderNoActiveRun('Active run API nedostupné.'));
+    refreshContextMeter().catch(() => renderContextMeter(null));
+    refreshContextPacket().catch(() => renderContextPacket(null));
+  }
+
+  function updateChatHeader() {
+    const title = document.querySelector('[data-chat-title]');
+    if (title) title.textContent = activeChat?.title || 'Chat s Bobom';
+    const summary = document.querySelector('[data-bob-summary]');
+    if (summary) {
+      const projectName = activeProject?.name || activeProject?.slug || 'projekt';
+      summary.textContent = activeChat
+        ? `${projectName} · plain text chat. Agent Console vpravo je debug/run pohľad.`
+        : 'Vyber chat alebo vytvor nový cez + chat.';
+    }
+  }
+
+  async function refreshContextMeter() {
+    if (window.location.protocol === 'file:' || !activeChat) return renderContextMeter(null);
+    const data = await apiFetch(`/api/chats/${activeChat.id}/context-meter`);
+    renderContextMeter(data);
+  }
+
+  async function refreshContextPacket() {
+    if (window.location.protocol === 'file:' || !activeChat) return renderContextPacket(null);
+    const packet = await apiFetch(`/api/chats/${activeChat.id}/context-packet?max_chars=12000`);
+    renderContextPacket(packet);
+  }
+
+  function renderContextPacket(packet) {
+    const box = document.querySelector('[data-context-packet-box]');
+    if (!box) return;
+    if (!packet) {
+      box.replaceChildren(el('div', 'Vyber chat pre zobrazenie presného context packetu pred runtime.'));
+      return;
+    }
+    const head = el('div', '', 'context-packet-head');
+    head.append(el('b', `${packet.char_count || 0}/${packet.max_chars || 0} chars`), el('span', `${(packet.sections || []).length} sections`));
+    const rows = (packet.sections || []).map(section => {
+      const row = el('div', '', 'context-section-row');
+      const preview = String(section.content || '').slice(0, 260) || '—';
+      row.append(el('b', `${section.key || 'section'} · ${section.title || ''}`), el('code', preview));
+      return row;
+    });
+    box.replaceChildren(head, ...rows);
+  }
+
+  function renderContextMeter(data) {
+    const percent = Math.max(0, Math.min(100, Number(data?.percent || 0)));
+    const label = document.querySelector('[data-context-label]');
+    const meter = document.querySelector('[data-context-meter]');
+    const wrap = document.querySelector('[data-context-inline]');
+    if (label) label.textContent = `Context ${percent}%`;
+    if (meter) meter.style.width = `${percent}%`;
+    if (wrap) {
+      wrap.classList.toggle('is-warn', percent >= 50 && percent < 75);
+      wrap.classList.toggle('is-hot', percent >= 75);
+      if (data) wrap.title = `${data.used_chars || 0}/${data.limit_chars || 0} chars · ${data.message_count || 0} messages · ${data.project_context_chars || 0} project context chars`;
+    }
+  }
+
+  async function refreshEverydayWorkspace() {
+    // Today UI is intentionally removed; keep this shim so older handlers stay harmless.
+    await refreshTelegramSyncPanel().catch(() => renderTelegramSyncPanel(null));
+  }
+
+  async function refreshTelegramSyncPanel() {
+    if (window.location.protocol === 'file:') return renderTelegramSyncPanel(null);
+    const data = await apiFetch('/api/telegram/sync');
+    telegramSyncState = data;
+    renderTelegramSyncPanel(data);
+  }
+
+  function renderTelegramSyncPanel(data) {
+    const status = document.querySelector('[data-telegram-latest-sync]');
+    const inline = document.querySelector('[data-telegram-sync-status]');
+    const inboxCount = data?.counts?.inbox_new || 0;
+    const outboxCount = data?.counts?.outbox_draft || 0;
+    if (status) status.textContent = data ? `Auto-read · inbox new ${inboxCount} · outbox drafts ${outboxCount}` : 'Auto-read preview · API nedostupné';
+    if (inline) inline.textContent = 'Practical Autonomy: Telegram read/sync beží, auto-send je stále blokovaný.';
+    const tgChip = document.querySelector('[data-status-telegram]');
+    if (tgChip) {
+      const enabled = data?.auto_sync?.enabled;
+      const last = data?.auto_sync?.last_sync_status || 'idle';
+      tgChip.textContent = data ? `TG ${enabled ? 'auto' : 'off'} · ${last} · ${inboxCount} new` : 'TG sync —';
+    }
+    const memChip = document.querySelector('[data-status-memory]');
+    if (memChip) memChip.textContent = 'MEM persistent';
+    renderTelegramList('[data-telegram-inbox]', data?.inbox || [], item => ({
+      title: item.content || 'Telegram item',
+      chip: item.status || 'new',
+      meta: [item.sender_name || item.sender_username || item.source || 'telegram', item.created_at || ''].filter(Boolean).join(' · ')
+    }));
+    renderTelegramList('[data-telegram-outbox]', data?.outbox || [], item => ({
+      title: item.kind === 'run_report' ? `Run report · ${(item.content || '').split('\n')[1] || 'draft'}` : (item.content || 'Draft'),
+      chip: item.status || 'draft',
+      meta: item.target_label || 'Telegram target unresolved'
+    }));
+  }
+
+  function renderTelegramList(selector, items, mapItem) {
+    const node = document.querySelector(selector);
+    if (!node) return;
+    const rows = (items || []).slice(0, 5).map(item => {
+      const mapped = mapItem(item);
+      const row = el('div', '', 'telegram-row');
+      const text = el('span', `${String(mapped.title || '').slice(0, 90)}${mapped.meta ? ` · ${mapped.meta}` : ''}`);
+      row.append(text, el('span', mapped.chip || 'draft', 'telegram-chip'));
+      return row;
+    });
+    node.replaceChildren(...(rows.length ? rows : [el('p', '—')]));
+  }
+
+  async function simulateTelegramIngestFromUi() {
+    if (window.location.protocol === 'file:') return;
+    const input = document.querySelector('[data-telegram-capture-input]');
+    const status = document.querySelector('[data-telegram-sync-status]');
+    const content = (input?.value || '').trim();
+    if (!content) return;
+    if (status) status.textContent = 'Ukladám Telegram item lokálne…';
+    try {
+      await apiFetch('/api/telegram/inbox', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content, source: 'helm_ui_simulation', sender_name: 'Telegram local simulation', chat_id: activeChat?.id || null, metadata: { local_only: true, dry_run: true } })
+      });
+      if (input) input.value = '';
+      if (status) status.textContent = 'Zachytené lokálne. Nič nebolo odoslané.';
+      await refreshTelegramSyncPanel();
+    } catch (error) {
+      if (status) status.textContent = `Telegram capture zlyhal: ${error.message || 'API error'}`;
+      throw error;
+    }
+  }
+
+  async function prepareTelegramReportOutboxFromUi() {
+    if (window.location.protocol === 'file:' || !activeRun) return;
+    const status = document.querySelector('[data-telegram-sync-status]');
+    if (status) status.textContent = 'Pripravujem lokálny Telegram report draft…';
+    try {
+      await apiFetch(`/api/runs/${activeRun.id}/telegram-report`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ target_label: 'Telegram Home (draft)', include_artifact_path: true })
+      });
+      if (status) status.textContent = 'Report draft pripravený lokálne. External send stále blokovaný.';
+      await refreshTelegramSyncPanel();
+      await refreshMessages().catch(() => {});
+      await refreshLatestRun().catch(() => {});
+    } catch (error) {
+      if (status) status.textContent = `Report draft zlyhal: ${error.message || 'API error'}`;
+      throw error;
+    }
+  }
+
+  async function refreshProjectWorkspace() {
+    if (window.location.protocol === 'file:' || !activeProject) return renderProjectWorkspace(null);
+    const projectId = activeProject.id;
+    const data = await apiFetch(`/api/projects/${projectId}/workspace`);
+    if (!activeProject || activeProject.id !== projectId) return;
+    renderProjectWorkspace(data);
+  }
+
+  function renderProjectWorkspace(data) {
+    const wrap = document.querySelector('[data-project-workspace]');
+    if (!wrap) return;
+    const context = document.querySelector('[data-project-context]');
+    if (context) context.value = data?.context?.content || '';
+    renderProjectGoals(data?.goals || []);
+    renderWorkspaceList('[data-project-tasks]', (data?.tasks || []).filter(item => item.status !== 'done').slice(0, 5), item => `${item.title || 'task'} · P${item.priority || 2}`);
+    renderWorkspaceList('[data-project-files]', (data?.files || []).filter(item => item.pinned !== false).slice(0, 5), item => `${item.label || item.path || 'file'}`);
+    renderWorkspaceList('[data-project-notes]', (data?.notes || []).slice(-5), item => `${item.title || 'note'}`);
+    renderWorkspaceList('[data-project-run-history]', (data?.run_history || []).slice(0, 5), item => `#${item.id} · ${item.status || 'run'} · ${(item.prompt || '').slice(0, 28)}`);
+    renderWorkspaceList('[data-project-stage-defaults]', (data?.stage_defaults || []).filter(item => item.instructions || item.artifact_template), item => `${stageLabel(item.stage)} · custom`);
+  }
+
+  function renderWorkspaceList(selector, items, labelFn) {
+    const node = document.querySelector(selector);
+    if (!node) return;
+    const rows = (items || []).map(item => el('p', labelFn(item)));
+    node.replaceChildren(...(rows.length ? rows : [el('p', '—')]));
+  }
+
+  function renderProjectGoals(goals) {
+    const node = document.querySelector('[data-project-goals]');
+    if (!node) return;
+    const rows = (goals || []).map(goal => {
+      const row = el('div', '', 'goal-row');
+      row.append(el('strong', goal.title || 'goal'));
+      const meta = [
+        goal.horizon || 'outcome',
+        goal.status || 'active',
+        goal.vision_title ? `vision: ${goal.vision_title}` : '',
+        goal.parent_goal_title ? `parent: ${goal.parent_goal_title}` : ''
+      ].filter(Boolean).join(' · ');
+      row.append(el('div', meta, 'goal-meta'));
+      return row;
+    });
+    node.replaceChildren(...(rows.length ? rows : [el('p', '—')]));
+  }
+
+  async function createProjectGoalFromUi() {
+    if (window.location.protocol === 'file:' || !activeProject) return;
+    const input = document.querySelector('[data-new-goal-title]');
+    const horizon = document.querySelector('[data-new-goal-horizon]')?.value || 'outcome';
+    const title = (input?.value || '').trim();
+    if (!title) return;
+    await apiFetch(`/api/projects/${activeProject.id}/goals`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, horizon })
+    });
+    if (input) input.value = '';
+    await refreshProjectWorkspace();
+  }
+
+  async function saveProjectContext() {
+    if (window.location.protocol === 'file:' || !activeProject) return;
+    const textarea = document.querySelector('[data-project-context]');
+    const content = textarea?.value || '';
+    await apiFetch(`/api/projects/${activeProject.id}/context`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content })
+    });
+    await refreshProjectWorkspace();
+  }
+
+  async function refreshMessages() {
+    if (window.location.protocol === 'file:' || !activeChat) return renderChatMessages([], 'Vyber chat alebo napíš správu dole.');
+    const chatId = activeChat.id;
+    const response = await apiFetch(`/api/chats/${chatId}/messages`);
+    if (!activeChat || activeChat.id !== chatId) return null;
+    activeMessages = response.messages || [];
+    renderChatMessages(activeMessages);
+  }
+
+  function renderChatMessages(messages = activeMessages, emptyText = '') {
+    const thread = document.querySelector('[data-chat-thread]');
+    if (!thread) return;
+    const rows = (Array.isArray(messages) ? messages : []).slice(-4).map(message => renderMessageBubble(message));
+    if (!rows.length) {
+      rows.push(
+        renderMessageBubble({ role: 'user', content: 'Nechajme to takto a hore pridaj Chat.' }),
+        renderMessageBubble({ role: 'assistant', content: 'Jasné. Quest, Map a Chat budú tri hlavné režimy stredného panelu.' }),
+        renderMessageBubble({ role: 'user', content: 'Bob, vysvetli planner.ts' }),
+        renderMessageBubble({ role: 'assistant', content: 'planner.ts rieši plánovanie úloh, priority a XP. Viem z neho rovno vytvoriť refactor quest.' })
+      );
+    }
+    thread.replaceChildren(...rows);
+    thread.scrollTop = thread.scrollHeight;
+  }
+
+  function renderMessageBubble(message) {
+    const role = message?.role === 'assistant' ? 'assistant' : 'user';
+    const bubble = el('div', '', `msg ${role}`);
+    const label = el('div', role === 'assistant' ? 'BOB' : 'FILIP', 'role');
+    const raw = String(message?.content || '');
+    const content = raw.length > 220 ? `${raw.slice(0, 220).trim()}…` : raw;
+    const body = el('div', content);
+    bubble.append(label, body);
+    return bubble;
+  }
+
+  function renderTypingBubble(text = 'Bob píše…') {
+    renderChatMessages([
+      ...activeMessages,
+      { role: 'assistant', content: text, created_at: '', pending: true }
+    ]);
+    const latest = document.querySelector('.msg.assistant:last-child > div:not(.role)');
+    if (latest) latest.classList.add('typing');
+  }
+
+  function appendLocalMessage(role, content) {
+    activeMessages = [...activeMessages, { role, content, created_at: new Date().toISOString() }];
+    renderChatMessages(activeMessages);
+  }
+
+  function renderNoActiveRun(message = 'Žiadny aktívny run pre vybraný chat.') {
+    activeRun = null;
+    activeArtifacts = [];
+    activeRunStages = [];
+    activeApprovals = [];
+    selectedArtifact = null;
+    renderApprovalQueue([]);
+    renderRunEvents([]);
+    const panel = document.querySelector('[data-active-run-panel]');
+    if (!panel) return;
+    panel.replaceChildren(
+      el('h3', 'Active run · artifacts'),
+      runRow('Status', 'none', 'b'),
+      runRow('Chat', activeChat?.title || 'nevybraný', 'code'),
+      el('div', message, 'gate')
+    );
+  }
+
+  function renderActiveRun(run, artifacts = []) {
+    activeRun = run;
+    activeArtifacts = artifacts;
+    if (!artifacts.some(item => item.name === selectedArtifact?.name)) selectedArtifact = null;
+    if (!run) return renderNoActiveRun();
+    const panel = document.querySelector('[data-active-run-panel]');
+    if (!panel) return;
+    const children = [
+      el('h3', `Active run #${run.id} · stages + artifacts`),
+      runRow('Status', `${run.status || 'unknown'} · ${stageLabel(run.current_stage)}`, 'b'),
+      renderStageProgress(activeRunStages, run),
+      runRow('Mode', run.mode || '', 'code'),
+      runRow('Workspace', run.artifact_path || (workspaceRoot ? workspaceRoot + '/runs/...' : ''), 'code'),
+      runRow('Prompt', (run.prompt || '').slice(0, 80), 'span')
+    ];
+
+    if (artifacts.length) {
+      artifacts.forEach(item => children.push(artifactButton(item)));
+    } else {
+      children.push(runRow('artifacts', 'nenačítané', 'span', 'artifact-row'));
+    }
+
+    children.push(renderArtifactEditor());
+
+    const gate = el('div', '', 'gate');
+    const gateText = el('div', 'Gate: schváliť pokračovanie alebo vrátiť stage na rerun.');
+    const actions = el('div', '', 'gate-actions');
+    const advance = el('button', 'Advance Stage', 'run-action primary');
+    advance.type = 'button';
+    advance.disabled = run.stage_status === 'completed' || run.status === 'completed';
+    advance.addEventListener('click', advanceStage);
+    const approve = el('button', 'Approve', 'run-action');
+    approve.type = 'button';
+    approve.addEventListener('click', approveRun);
+    const rerun = el('button', 'Rerun Stage', 'run-action');
+    rerun.type = 'button';
+    rerun.addEventListener('click', rerunStage);
+    actions.append(advance, approve, rerun);
+    gate.append(gateText, actions);
+    children.push(gate);
+
+    panel.replaceChildren(...children);
+  }
+
+  function el(tag, text = '', className = '') {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.textContent = text;
+    return node;
+  }
+
+  function runRow(label, value, valueTag = 'span', className = 'run-row') {
+    const row = el('div', '', className);
+    row.append(el('span', label), el(valueTag, value));
+    return row;
+  }
+
+  function renderStageProgress(stages = [], run = null) {
+    const fallback = ['input', 'plan', 'execute', 'review', 'final_output'].map(name => ({
+      name,
+      label: stageLabel(name),
+      status: name === (run?.current_stage || 'input') ? (run?.stage_status || 'active') : 'pending'
+    }));
+    const source = Array.isArray(stages) && stages.length ? stages : fallback;
+    const wrap = el('div', '', 'stage-progress');
+    source.forEach(stage => {
+      const chip = el('div', stage.label || stageLabel(stage.name), `stage-chip ${stage.status || 'pending'}`);
+      chip.dataset.stage = stage.name || '';
+      chip.title = `${stage.name || ''}: ${stage.status || 'pending'}`;
+      wrap.append(chip);
+    });
+    return wrap;
+  }
+
+  function stageLabel(stage) {
+    const labels = { input: 'Input', plan: 'Plan', execute: 'Execute', review: 'Review', final_output: 'Final output' };
+    return labels[stage] || stage || 'Stage';
+  }
+
+  function artifactButton(item) {
+    const row = el('button', '', 'artifact-row' + (selectedArtifact?.name === item.name ? ' active' : ''));
+    row.type = 'button';
+    row.dataset.artifactName = item.name || '';
+    row.append(el('code', item.name || 'artifact'), el('span', formatBytes(item.size)));
+    row.addEventListener('click', () => loadArtifact(item.name));
+    return row;
+  }
+
+  function renderArtifactEditor(status = '') {
+    const wrap = el('div', '', 'artifact-editor');
+    const head = el('div', '', 'artifact-editor-head');
+    const name = el('code', selectedArtifact?.name || 'Vyber artifact');
+    const save = el('button', 'Save', 'run-action primary');
+    save.type = 'button';
+    const editable = Boolean(selectedArtifact && EDITABLE_ARTIFACTS.has(selectedArtifact.name));
+    save.disabled = !editable;
+    save.title = editable ? 'Uložiť markdown artifact' : 'Read-only artifact';
+    save.addEventListener('click', saveArtifact);
+    head.append(name, save);
+
+    const textarea = document.createElement('textarea');
+    textarea.dataset.artifactEditor = 'true';
+    textarea.value = selectedArtifact?.content || '';
+    textarea.placeholder = 'Klikni na artifact pre načítanie obsahu…';
+    textarea.readOnly = !editable;
+
+    const statusText = status || artifactEditorStatusText(editable);
+    const versions = renderArtifactVersions();
+    wrap.append(head, textarea, el('div', statusText, 'editor-status'));
+    if (versions) wrap.append(versions);
+    return wrap;
+  }
+
+  function artifactEditorStatusText(editable) {
+    if (!selectedArtifact) return 'Read-only alebo zatiaľ nič nevybrané.';
+    const count = Array.isArray(selectedArtifact.versions) ? selectedArtifact.versions.length : 0;
+    const suffix = count === 1 ? '1 backup verzia' : `${count} backup verzií`;
+    return `${editable ? 'Editable markdown artifact' : 'Read-only artifact'} · ${suffix}.`;
+  }
+
+  function renderArtifactVersions() {
+    if (!selectedArtifact || !Array.isArray(selectedArtifact.versions)) return null;
+    const wrap = el('div', '', 'editor-status');
+    if (!selectedArtifact.versions.length) {
+      wrap.textContent = 'Verzie: zatiaľ žiadne backupy.';
+      return wrap;
+    }
+    const recent = selectedArtifact.versions.slice(-3).reverse();
+    wrap.textContent = `Verzie (${selectedArtifact.versions.length}): ${recent.map(version => `${version.timestamp || version.id} · ${formatBytes(version.size)}`).join(' | ')}`;
+    return wrap;
+  }
+
+  function artifactUrl(runId, artifactName) {
+    return `/api/runs/${runId}/artifacts/${String(artifactName).split('/').map(encodeURIComponent).join('/')}`;
+  }
+
+  function artifactVersionsUrl(runId, artifactName) {
+    return `/api/runs/${runId}/artifact-versions/${String(artifactName).split('/').map(encodeURIComponent).join('/')}`;
+  }
+
+  async function loadArtifact(name) {
+    if (window.location.protocol === 'file:' || !activeRun || !name) return;
+    selectedArtifact = { name, content: 'Načítavam…' };
+    renderActiveRun(activeRun, activeArtifacts);
+    try {
+      const artifact = await apiFetch(artifactUrl(activeRun.id, name));
+      selectedArtifact = { name: artifact.name || name, content: artifact.content || '', versions: [] };
+      if (EDITABLE_ARTIFACTS.has(selectedArtifact.name)) {
+        try {
+          const versionResponse = await apiFetch(artifactVersionsUrl(activeRun.id, selectedArtifact.name));
+          selectedArtifact.versions = versionResponse.versions || [];
+        } catch (_) {
+          selectedArtifact.versions = [];
+        }
+      }
+      renderActiveRun(activeRun, activeArtifacts);
+    } catch (error) {
+      selectedArtifact = { name, content: '' };
+      renderActiveRun(activeRun, activeArtifacts);
+      setEditorStatus(error.message || 'Artifact sa nepodarilo načítať.');
+    }
+  }
+
+  async function saveArtifact() {
+    if (window.location.protocol === 'file:' || !activeRun || !selectedArtifact) return;
+    if (!EDITABLE_ARTIFACTS.has(selectedArtifact.name)) return setEditorStatus('Tento artifact je read-only.');
+    const textarea = document.querySelector('[data-artifact-editor]');
+    const content = textarea?.value || '';
+    try {
+      await apiFetch(artifactUrl(activeRun.id, selectedArtifact.name), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content })
+      });
+      const versionResponse = await apiFetch(artifactVersionsUrl(activeRun.id, selectedArtifact.name)).catch(() => ({ versions: selectedArtifact.versions || [] }));
+      selectedArtifact = { name: selectedArtifact.name, content, versions: versionResponse.versions || [] };
+      setEditorStatus(`Uložené · ${selectedArtifact.versions.length} backup verzií.`);
+      await refreshLatestRun();
+    } catch (error) {
+      setEditorStatus(error.message || 'Uloženie zlyhalo.');
+    }
+  }
+
+  async function advanceStage() {
+    if (window.location.protocol === 'file:' || !activeRun) return;
+    await gateAction(`/api/runs/${activeRun.id}/advance-stage`, { note: 'Advanced from Helm UI' });
+  }
+
+  async function approveRun() {
+    if (window.location.protocol === 'file:' || !activeRun) return;
+    await gateAction(`/api/runs/${activeRun.id}/approve`, { note: 'Approved from Helm UI' });
+  }
+
+  async function rerunStage() {
+    if (window.location.protocol === 'file:' || !activeRun) return;
+    await gateAction(`/api/runs/${activeRun.id}/rerun-stage`, { stage: 'plan', reason: 'UI request' });
+  }
+
+  function isRuntimeTerminalStatus(run) {
+    const status = String(run?.status || '').toLowerCase();
+    return ['review', 'completed', 'failed', 'approved', 'denied', 'pending_approval'].includes(status);
+  }
+
+  function formatElapsed(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const minutes = Math.floor(total / 60);
+    const seconds = String(total % 60).padStart(2, '0');
+    return minutes ? `${minutes}:${seconds}` : `${total}s`;
+  }
+
+  function setRuntimeProgress(message) {
+    const progress = document.querySelector('[data-runtime-progress]');
+    if (progress) progress.textContent = message;
+  }
+
+  function stopRuntimePolling() {
+    if (runtimePollTimer) clearInterval(runtimePollTimer);
+    runtimePollTimer = null;
+    runtimePollRunId = null;
+    runtimePollStartedAt = 0;
+  }
+
+  function startRuntimePolling(runId) {
+    stopRuntimePolling();
+    runtimePollRunId = runId;
+    runtimePollStartedAt = Date.now();
+
+    const tick = async () => {
+      if (!activeRun || activeRun.id !== runId) {
+        stopRuntimePolling();
+        return;
+      }
+      const elapsed = formatElapsed(Date.now() - runtimePollStartedAt);
+      setRuntimeProgress(`Bob beží… ${elapsed} · obnovujem status`);
+      try {
+        const run = await refreshLatestRun();
+        await refreshMessages().catch(() => {});
+        if (run && isRuntimeTerminalStatus(run)) {
+          stopRuntimePolling();
+          setRuntimeProgress(`Bob hotový · ${run.status || 'done'} · ${elapsed}`);
+          updateConsoleActions(run);
+          await refreshMessages().catch(() => {});
+          await refreshProjectWorkspace().catch(() => {});
+          await refreshContextMeter().catch(() => {});
+          await refreshContextPacket().catch(() => {});
+        }
+      } catch (error) {
+        setRuntimeProgress(`Polling zlyhal: ${error.message || 'API error'}`);
+      }
+    };
+
+    tick();
+    runtimePollTimer = setInterval(tick, 2000);
+  }
+
+  function runBobRuntime() {
+    if (window.location.protocol === 'file:' || !activeRun || runtimeStartInFlight) return;
+    const runId = activeRun.id;
+    runtimeStartInFlight = true;
+    const button = document.querySelector('[data-console-run-bob]');
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'Bob starting…';
+    }
+    setRuntimeProgress('Bob štartuje… 0s');
+    startRuntimePolling(runId);
+    apiFetch(`/api/runs/${runId}/runtime/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ timeout_seconds: 900, confirmed_external_runtime: !safetyPolicyEnabled })
+    })
+      .then(async data => {
+        if (data?.requires_approval) {
+          stopRuntimePolling();
+          setRuntimeProgress('Čaká sa na approval…');
+        } else {
+          setRuntimeProgress('Runtime request prijatý · polling beží');
+          startRuntimePolling(runId);
+        }
+        await refreshLatestRun();
+        await refreshMessages().catch(() => {});
+      })
+      .catch(error => {
+        stopRuntimePolling();
+        setRuntimeProgress(`Start Bob zlyhal: ${error.message || 'API error'}`);
+      })
+      .finally(async () => {
+        runtimeStartInFlight = false;
+        await refreshLatestRun().catch(() => {});
+        await refreshMessages().catch(() => {});
+        await refreshProjectWorkspace().catch(() => {});
+      });
+  }
+
+  async function approveAction(approvalId) {
+    if (window.location.protocol === 'file:' || !activeRun) return;
+    const runId = activeRun.id;
+    await gateAction(`/api/runs/${runId}/approvals/${approvalId}/approve`, { note: 'Approved from Helm UI' });
+    startRuntimePolling(runId);
+    await refreshMessages();
+  }
+
+  async function denyAction(approvalId) {
+    if (window.location.protocol === 'file:' || !activeRun) return;
+    await gateAction(`/api/runs/${activeRun.id}/approvals/${approvalId}/deny`, { note: 'Denied from Helm UI' });
+  }
+
+  async function gateAction(url, body) {
+    try {
+      await apiFetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      await refreshLatestRun();
+    } catch (error) {
+      setEditorStatus(error.message || 'Gate action zlyhala.');
+    }
+  }
+
+  function setEditorStatus(message) {
+    const status = document.querySelector('.editor-status');
+    if (status) status.textContent = message;
+  }
+
+  async function refreshLatestRun() {
+    if (window.location.protocol === 'file:' || !activeChat) return renderNoActiveRun();
+    const chatId = activeChat.id;
+    const latest = await apiFetch(`/api/chats/${chatId}/runs/latest`);
+    if (!activeChat || activeChat.id !== chatId) return;
+    if (!latest.run) {
+      renderNoActiveRun();
+      return null;
+    }
+    let artifacts = [];
+    let stages = [];
+    try {
+      const artifactResponse = await apiFetch(`/api/runs/${latest.run.id}/artifacts`);
+      artifacts = artifactResponse.artifacts || [];
+    } catch (_) {}
+    try {
+      const stageResponse = await apiFetch(`/api/runs/${latest.run.id}/stages`);
+      stages = stageResponse.stages || [];
+      if (stageResponse.run) latest.run = stageResponse.run;
+    } catch (_) {}
+    activeRunStages = stages;
+    if (!activeChat || activeChat.id !== chatId) return null;
+    try {
+      const eventResponse = await apiFetch(`/api/runs/${latest.run.id}/events`);
+      renderRunEvents(eventResponse.events || [], latest.run);
+    } catch (_) {
+      renderRunEvents([], latest.run);
+    }
+    try {
+      const approvalsResponse = await apiFetch(`/api/runs/${latest.run.id}/approvals`);
+      activeApprovals = approvalsResponse.approvals || [];
+      renderApprovalQueue(activeApprovals);
+    } catch (_) {
+      activeApprovals = [];
+      renderApprovalQueue([]);
+    }
+    renderActiveRun(latest.run, artifacts);
+    refreshTelegramSyncPanel().catch(() => {});
+    return latest.run;
+  }
+
+  function renderApprovalQueue(approvals = []) {
+    const queue = document.querySelector('[data-approval-queue]');
+    if (!queue) return;
+    const title = el('div', 'Approvals', 'section-title');
+    const pending = (Array.isArray(approvals) ? approvals : []).filter(item => item.status === 'pending');
+    if (!pending.length) {
+      const row = el('div', '', 'tool');
+      row.append(el('span', 'žiadne pending akcie'), el('span', 'SAFE', 'tag-ok'));
+      queue.replaceChildren(title, row);
+      return;
+    }
+    const cards = pending.map(approval => {
+      const card = el('div', '', 'approval-card');
+      card.dataset.approvalId = approval.id || '';
+      const payload = approval.payload || safeParsePayload(approval.payload_json);
+      const details = [approval.risk_level || 'external', payload.command ? `cmd: ${payload.command}` : '', payload.timeout_seconds ? `${payload.timeout_seconds}s` : ''].filter(Boolean).join(' · ');
+      const actions = el('div', '', 'approval-actions');
+      const approve = el('button', 'Approve Action', 'run-action primary');
+      approve.type = 'button';
+      approve.addEventListener('click', () => approveAction(approval.id));
+      const deny = el('button', 'Deny', 'run-action');
+      deny.type = 'button';
+      deny.addEventListener('click', () => denyAction(approval.id));
+      actions.append(approve, deny);
+      card.append(el('b', approval.summary || 'Action approval'), el('p', details || approval.action_type || 'pending'), actions);
+      return card;
+    });
+    queue.replaceChildren(title, ...cards);
+  }
+
+  function renderRunEvents(events, run = null) {
+    const useDemo = new URLSearchParams(window.location.search).has('consoleDemo');
+    const rawEvents = useDemo ? DEMO_CONSOLE_EVENTS : (Array.isArray(events) ? events : []);
+    const normalized = rawEvents.map(event => ({
+      ...event,
+      payload: event?.payload || safeParsePayload(event?.payload_json)
+    }));
+    const displayRun = useDemo ? { id: 'demo', status: 'completed', mode: 'SOLO+CRITIC', prompt: 'Session health protocol + Agent Console redesign' } : run;
+    renderConsoleTask(normalized, displayRun);
+    renderThinkingPanel(normalized);
+    renderToolbox(normalized, displayRun);
+    applyConsoleMode();
+    renderRunTimeline(normalized, displayRun);
+  }
+
+  function applyConsoleMode() {
+    const mode = consoleMode === 'expert' ? 'expert' : 'basic';
+    document.querySelectorAll('[data-console-mode]').forEach(button => {
+      const active = button.dataset.consoleMode === mode;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-console-basic-only]').forEach(node => node.classList.toggle('is-hidden', mode !== 'basic'));
+    document.querySelectorAll('[data-console-expert-only]').forEach(node => node.classList.toggle('is-hidden', mode !== 'expert'));
+    const title = document.querySelector('[data-toolbox] .console-section-title span:first-child');
+    if (title) title.textContent = mode === 'expert' ? 'Tool Calls' : 'Tool Activity';
+  }
+
+  function setConsoleMode(mode) {
+    consoleMode = mode === 'expert' ? 'expert' : 'basic';
+    localStorage.setItem('helm-console-mode', consoleMode);
+    applyConsoleMode();
+  }
+
+  function renderThinkingPanel(events) {
+    const feed = document.querySelector('[data-thinking-feed]');
+    const count = document.querySelector('[data-thinking-count]');
+    if (!feed) return;
+    const thinking = events.filter(isThinkingEvent).slice(-5);
+    if (count) count.textContent = String(thinking.length);
+    if (!thinking.length) {
+      feed.replaceChildren(thinkingRow('idle', 'Bez thinking summary eventov. Runtime má posielať safe summary, nie raw chain-of-thought.'));
+      return;
+    }
+    feed.replaceChildren(...thinking.map(event => thinkingRow(eventTitle(event.type), payloadDetail(event) || event.payload?.message || 'thinking update')));
+  }
+
+  function thinkingRow(label, message) {
+    const row = el('div', '', 'thinking-row');
+    row.append(el('small', label), document.createTextNode(message));
+    return row;
+  }
+
+  function renderConsoleTask(events, run) {
+    const teamChip = document.querySelector('[data-status-team]');
+    if (teamChip) teamChip.textContent = run ? `${run.mode || 'SOLO'} · ${run.status || 'run'}` : 'TEAM idle';
+    const task = document.querySelector('[data-console-task]');
+    if (!task) return;
+    const latestEvent = events[events.length - 1] || null;
+    const tools = events.filter(isToolishEvent).length;
+    const status = normalizedRunStatus(run, events);
+    const label = run ? `Current · run #${run.id} · ${status.label}` : 'Current';
+    const title = latestEvent ? eventTitle(latestEvent.type) : (run ? 'Run bez eventov' : 'Žiadny aktívny run');
+    const details = [];
+    if (run?.prompt) details.push(`Prompt: ${truncateMiddle(run.prompt, 90)}`);
+    if (latestEvent) details.push(`Latest: ${payloadDetail(latestEvent)}`);
+    task.replaceChildren(el('small', label), el('b', title), el('p', details.join(' · ') || 'Vyber chat alebo vytvor nový run.'));
+
+    const dot = document.querySelector('[data-console-status-dot]');
+    if (dot) dot.className = `status-dot ${status.className}`;
+    const subline = document.querySelector('[data-console-subline]');
+    if (subline) {
+      const runtimePart = runtimePollRunId === run?.id ? ` · ${formatElapsed(Date.now() - runtimePollStartedAt)}` : '';
+      subline.textContent = `${status.label}${runtimePart} · ${run?.mode || currentApiMode() || 'SOLO'} · ${tools} actions`;
+    }
+    updateConsoleActions(run);
+  }
+
+  function updateConsoleActions(run) {
+    const disabled = !run || run.stage_status === 'completed' || run.status === 'completed';
+    document.querySelectorAll('[data-console-run-bob], [data-console-advance], [data-console-approve], [data-console-rerun]').forEach(button => {
+      button.disabled = !run;
+    });
+    const status = String(run?.status || '').toLowerCase();
+    const isPollingThisRun = Boolean(runtimePollRunId && run?.id === runtimePollRunId);
+    const runtime = document.querySelector('[data-console-run-bob]');
+    if (runtime) {
+      runtime.disabled = disabled || runtimeStartInFlight || isPollingThisRun || ['running', 'review', 'completed', 'approved', 'denied'].includes(status);
+      runtime.textContent = runtimeStartInFlight || isPollingThisRun
+        ? 'Bob running…'
+        : (status === 'pending_approval' ? 'Approval pending' : (['queued', 'input'].includes(status) ? 'Start Bob' : 'Request Bob'));
+    }
+    const advance = document.querySelector('[data-console-advance]');
+    if (advance) advance.disabled = disabled || isPollingThisRun;
+  }
+
+  function renderRunTimeline(events, run) {
+    const timeline = document.querySelector('[data-run-timeline]');
+    if (!timeline) return;
+    const title = el('div', '', 'console-section-title');
+    const resultEvents = events.filter(isResultEvent).slice(-5);
+    const count = el('span', String(resultEvents.length));
+    title.append(el('span', 'Verification / Result'), count);
+    const source = resultEvents.length ? resultEvents : events.filter(event => !isThinkingEvent(event) && !isToolishEvent(event)).slice(-4);
+    if (!source.length) {
+      const row = el('div', '', 'step');
+      row.append(el('div', '–', 'step-num'), stepBody('Žiadne run eventy', run ? `Run #${run.id} zatiaľ nemá result event.` : 'API hydratácia nenašla aktívny run.'));
+      timeline.replaceChildren(title, row);
+      return;
+    }
+    const running = ['queued', 'running'].includes(String(run?.status || '').toLowerCase());
+    const rows = source.map((event, index) => {
+      const isLatest = index === source.length - 1;
+      const row = el('div', '', 'step' + (isLatest && running ? ' run' : ' done'));
+      row.dataset.eventId = event.id || '';
+      row.dataset.eventType = event.type || '';
+      row.append(el('div', isLatest && running ? String(index + 1) : '✓', 'step-num'));
+      const detail = [payloadDetail(event), eventTime(event)].filter(Boolean).join(' · ');
+      row.append(stepBody(eventTitle(event.type), detail));
+      return row;
+    });
+    timeline.replaceChildren(title, ...rows);
+  }
+
+  function renderToolbox(events, run) {
+    const toolbox = document.querySelector('[data-toolbox]');
+    const feed = document.querySelector('[data-activity-feed]');
+    const count = document.querySelector('[data-tool-count]');
+    if (!toolbox || !feed) return;
+    const toolEvents = events.filter(isToolishEvent);
+    const groups = groupToolEvents(toolEvents).slice(-18);
+    if (count) count.textContent = String(toolEvents.length);
+    if (!groups.length) {
+      const row = el('button', '', 'activity-row is-active');
+      row.type = 'button';
+      row.append(el('span', '·', 'activity-icon'), el('span', 'idle', 'activity-name'), el('span', 'no active events', 'activity-target'), el('span', '—', 'activity-count'));
+      feed.replaceChildren(row);
+      renderEventDetail(null);
+      return;
+    }
+    const rows = groups.map(group => {
+      const event = group.events[group.events.length - 1];
+      const key = group.key;
+      const row = el('button', '', 'activity-row' + (selectedConsoleEventKey === key ? ' is-active' : ''));
+      row.type = 'button';
+      row.dataset.eventKey = key;
+      row.append(
+        el('span', group.icon, 'activity-icon'),
+        el('span', group.name, 'activity-name'),
+        el('span', group.target, 'activity-target'),
+        el('span', group.count > 1 ? `×${group.count}` : eventTag(event, run), 'activity-count')
+      );
+      row.title = `${group.name}: ${group.target}`;
+      row.addEventListener('click', () => {
+        selectedConsoleEventKey = key;
+        renderToolbox(events, run);
+        renderEventDetail(event, group);
+      });
+      return row;
+    });
+    feed.replaceChildren(...rows);
+    const selected = groups.find(group => group.key === selectedConsoleEventKey) || groups[0];
+    selectedConsoleEventKey = selected.key;
+    renderEventDetail(selected.events[selected.events.length - 1], selected);
+  }
+
+  function groupToolEvents(events) {
+    const grouped = [];
+    const byKey = new Map();
+    events.forEach(event => {
+      const payload = event?.payload || {};
+      const name = toolName(event);
+      const target = toolTarget(event);
+      const key = `${name}::${target}`;
+      if (!byKey.has(key)) {
+        const group = { key, name, target, icon: toolIcon(event), count: 0, events: [] };
+        byKey.set(key, group);
+        grouped.push(group);
+      }
+      const group = byKey.get(key);
+      group.count += Number(payload.count || 1);
+      group.events.push(event);
+    });
+    return grouped;
+  }
+
+  function renderEventDetail(event, group = null) {
+    const detail = document.querySelector('[data-event-detail]');
+    if (!detail) return;
+    if (!event) {
+      detail.replaceChildren(el('b', 'Detail'), el('code', 'Klikni na tool event pre payload, cestu, čas a stav.'));
+      return;
+    }
+    const payload = event.payload || {};
+    const lines = [
+      `type: ${event.type || 'event'}`,
+      group ? `group: ${group.name}` : '',
+      group ? `target: ${group.target}` : payloadDetail(event),
+      group && group.count > 1 ? `count: ×${group.count}` : '',
+      eventTime(event) ? `time: ${eventTime(event)}` : '',
+      payload.status ? `status: ${payload.status}` : '',
+      payload.command ? `command: ${payload.command}` : '',
+      payload.path ? `path: ${payload.path}` : '',
+    ].filter(Boolean).join('\n');
+    detail.replaceChildren(el('b', `${toolIcon(event)} ${toolName(event)}`), el('code', lines));
+  }
+
+  function stepBody(title, detail) {
+    const body = el('div');
+    body.append(el('h4', title), el('p', detail || 'bez detailu'));
+    return body;
+  }
+
+  function safeParsePayload(payloadJson) {
+    if (!payloadJson) return {};
+    if (typeof payloadJson === 'object') return payloadJson;
+    try {
+      const parsed = JSON.parse(payloadJson);
+      return parsed && typeof parsed === 'object' ? parsed : { value: String(parsed) };
+    } catch (_) {
+      return { raw: String(payloadJson) };
+    }
+  }
+
+  function eventTitle(type) {
+    const titles = {
+      thought_summary: 'Thinking summary',
+      reasoning_summary: 'Reasoning summary',
+      plan_note: 'Plan note',
+      tool_call: 'Tool call',
+      verification: 'Verification',
+      result: 'Result',
+      run_created: 'Run vytvorený',
+      safety_note: 'Safety policy',
+      artifacts_initialized: 'Artifacts pripravené',
+      artifact_updated: 'Artifact uložený',
+      approved: 'Review approved',
+      rerun_stage_requested: 'Rerun stage',
+      stage_started: 'Stage spustený',
+      stage_advanced: 'Stage posunutý',
+      runtime_started: 'Bob runtime spustený',
+      runtime_completed: 'Bob runtime dokončený',
+      runtime_failed: 'Bob runtime zlyhal',
+      runtime_contract_loaded: 'Runtime contract loaded',
+      run_contract_initialized: 'Run contract initialized',
+      workflow_policy_loaded: 'Workflow policy loaded',
+      tool_activity: 'Tool activity',
+      approval_requested: 'Approval requested',
+      approval_approved: 'Action approved',
+      safety_policy_disabled: 'Safety vypnutá',
+      approval_denied: 'Action denied',
+      run_finalized: 'Run finalizovaný'
+    };
+    return titles[type] || String(type || 'Event');
+  }
+
+  function payloadDetail(event) {
+    const payload = event?.payload || {};
+    if (isThinkingEvent(event)) return payload.message || payload.summary || payload.note || 'thinking update';
+    if (event?.type === 'tool_call' || event?.type === 'tool_activity') return [payload.name, payload.target || payload.path || payload.command].filter(Boolean).join(': ');
+    if (event?.type === 'verification') return payload.message || payload.name || 'verified';
+    if (event?.type === 'result') return payload.message || 'done';
+    if (event?.type === 'artifact_updated') return [payload.name || 'artifact', formatBytes(payload.size)].filter(Boolean).join(' · ');
+    if (event?.type === 'rerun_stage_requested') return [payload.stage ? `stage ${payload.stage}` : '', payload.reason].filter(Boolean).join(' · ');
+    if (event?.type === 'stage_started') return payload.label || payload.stage || 'stage active';
+    if (event?.type === 'stage_advanced') return [payload.from, '→', payload.to, payload.note].filter(Boolean).join(' ');
+    if (event?.type === 'runtime_started') return `command: ${payload.command || 'runtime'} · ${payload.stage || 'execute'}`;
+    if (event?.type === 'runtime_completed') return `exit ${payload.exit_code ?? 0} · stdout ${formatBytes(payload.stdout_size || 0)}`;
+    if (event?.type === 'run_contract_initialized') return payload.artifact || 'run-contract.md';
+    if (event?.type === 'workflow_policy_loaded') return shortenPath(payload.path || payload.name || 'policy');
+    if (event?.type === 'runtime_failed') return payload.timed_out ? 'timeout' : `exit ${payload.exit_code ?? '?'}`;
+    if (event?.type === 'approval_requested') return [payload.summary || payload.action_type, payload.risk_level, payload.command].filter(Boolean).join(' · ');
+    if (event?.type === 'approval_approved') return payload.note ? `approved · ${payload.note}` : 'approved';
+    if (event?.type === 'safety_policy_disabled') return 'runtime bez approval kroku';
+    if (event?.type === 'approval_denied') return payload.note ? `denied · ${payload.note}` : 'denied';
+    if (event?.type === 'run_finalized') return payload.note ? `final · ${payload.note}` : 'final output completed';
+    if (event?.type === 'approved') return payload.note ? `note: ${payload.note}` : 'approved';
+    if (event?.type === 'safety_note') return payload.message || payload.note || payload.raw || 'policy active';
+    if (event?.type === 'artifacts_initialized') return payload.artifact_path || 'artifacts ready';
+    if (event?.type === 'run_created') return payload.mode ? `mode ${payload.mode}` : 'created';
+    if (payload.message) return payload.message;
+    if (payload.raw) return payload.raw;
+    const entries = Object.entries(payload).slice(0, 3).map(([key, value]) => `${key}: ${String(value)}`);
+    return entries.join(' · ') || 'event recorded';
+  }
+
+  function isThinkingEvent(event) {
+    return ['thought_summary', 'reasoning_summary', 'plan_note'].includes(event?.type);
+  }
+
+  function isResultEvent(event) {
+    return ['verification', 'result', 'runtime_completed', 'runtime_failed', 'run_finalized', 'approved', 'approval_denied'].includes(event?.type);
+  }
+
+  function isToolishEvent(event) {
+    return ['tool_call', 'tool_activity', 'artifact_updated', 'approval_requested', 'approval_approved', 'safety_policy_disabled', 'rerun_stage_requested', 'artifacts_initialized', 'run_contract_initialized', 'workflow_policy_loaded', 'runtime_contract_loaded', 'stage_started', 'stage_advanced', 'runtime_started', 'runtime_completed', 'runtime_failed', 'run_finalized'].includes(event?.type);
+  }
+
+  function toolIcon(event) {
+    const payload = event?.payload || {};
+    if (payload.icon) return payload.icon;
+    const name = toolName(event);
+    const icons = { skill_view: '📚', session_search: '🔍', search_files: '🔎', read_file: '📖', todo: '📋', terminal: '💻', write_file: '✍️', patch: '🔧', memory: '🧠', verify: '✅', runtime_start: '▶️', runtime_contract_loaded: '📜', run_contract_initialized: '📋', workflow_policy_loaded: '📎', runtime_completed: '✅', runtime_failed: '⚠️', approval: '🟡', artifact_updated: '📄' };
+    return icons[name] || '•';
+  }
+
+  function toolName(event) {
+    const payload = event?.payload || {};
+    if (payload.name) return payload.name;
+    if (event?.type === 'artifact_updated') return 'artifact_updated';
+    if (event?.type === 'stage_started') return 'stage_started';
+    if (event?.type === 'stage_advanced') return 'stage_advanced';
+    if (event?.type === 'runtime_started') return 'runtime_start';
+    if (event?.type === 'runtime_contract_loaded') return 'runtime_contract_loaded';
+    if (event?.type === 'run_contract_initialized') return 'run_contract_initialized';
+    if (event?.type === 'workflow_policy_loaded') return 'workflow_policy_loaded';
+    if (event?.type === 'approval_requested') return 'approval';
+    if (event?.type === 'runtime_completed') return 'runtime_completed';
+    if (event?.type === 'runtime_failed') return 'runtime_failed';
+    if (event?.type === 'run_finalized') return 'run_finalized';
+    if (event?.type === 'rerun_stage_requested') return 'rerun_stage';
+    return event?.type || 'event';
+  }
+
+  function toolTarget(event) {
+    const payload = event?.payload || {};
+    if (payload.target) return String(payload.target);
+    if (payload.path) return shortenPath(payload.path);
+    if (payload.command) return truncateMiddle(payload.command, 46);
+    if (event?.type === 'artifact_updated') return payload.name || 'artifact';
+    if (event?.type === 'stage_started') return payload.stage || payload.label || 'stage';
+    if (event?.type === 'stage_advanced') return [payload.from, '→', payload.to].filter(Boolean).join(' ');
+    if (event?.type === 'runtime_started') return truncateMiddle(payload.command || 'runtime', 46);
+    if (event?.type === 'runtime_contract_loaded') return shortenPath(payload.path || payload.name || 'contract');
+    if (event?.type === 'run_contract_initialized') return payload.artifact || 'run-contract.md';
+    if (event?.type === 'workflow_policy_loaded') return shortenPath(payload.path || payload.name || 'policy');
+    if (event?.type === 'runtime_completed') return `exit ${payload.exit_code ?? 0}`;
+    if (event?.type === 'runtime_failed') return payload.timed_out ? 'timeout' : `exit ${payload.exit_code ?? '?'}`;
+    return truncateMiddle(payloadDetail(event), 58);
+  }
+
+  function eventTag(event, run) {
+    const payload = event?.payload || {};
+    if (payload.status === 'ok') return 'OK';
+    if (event?.type === 'rerun_stage_requested') return 'RERUN';
+    if (event?.type === 'runtime_started') return 'RUN';
+    if (event?.type === 'runtime_contract_loaded') return 'LOAD';
+    if (event?.type === 'run_contract_initialized') return 'CONTRACT';
+    if (event?.type === 'workflow_policy_loaded') return 'POLICY';
+    if (event?.type === 'approval_requested') return 'WAIT';
+    if (event?.type === 'approval_approved') return 'OK';
+    if (event?.type === 'safety_policy_disabled') return 'OFF';
+    if (event?.type === 'approval_denied') return 'DENY';
+    if (event?.type === 'runtime_completed') return 'OK';
+    if (event?.type === 'runtime_failed') return 'FAIL';
+    if (event?.type === 'stage_started') return 'ACTIVE';
+    if (event?.type === 'stage_advanced') return 'NEXT';
+    if (event?.type === 'run_finalized') return 'DONE';
+    if (event?.type === 'artifact_updated' || event?.type === 'artifacts_initialized') return 'OK';
+    if (['queued', 'running'].includes(String(run?.status || '').toLowerCase())) return 'RUN';
+    return `#${event?.id || ''}`;
+  }
+
+  function normalizedRunStatus(run, events = []) {
+    const status = String(run?.status || '').toLowerCase();
+    if (status === 'pending_approval') return { label: 'Waiting for approval', className: 'waiting' };
+    if (status === 'failed' || events.some(event => event.type === 'runtime_failed')) return { label: 'Failed', className: 'failed' };
+    if (status === 'queued' || status === 'running') return { label: 'Running', className: 'running' };
+    if (status === 'completed' || status === 'approved' || status === 'review') return { label: status === 'review' ? 'Review' : 'Done', className: '' };
+    return run ? { label: status || 'Active', className: 'running' } : { label: 'Idle', className: 'idle' };
+  }
+
+  function truncateMiddle(value, max = 64) {
+    const text = String(value || '');
+    if (text.length <= max) return text;
+    const keep = Math.max(8, Math.floor((max - 3) / 2));
+    return `${text.slice(0, keep)}...${text.slice(-keep)}`;
+  }
+
+  function shortenPath(value) {
+    const text = String(value || '');
+    return text.replace('/home/filip/ObsidianVault/', '').replace('/home/filip/bob-workspace/', 'bob-workspace/');
+  }
+
+  function eventTagClass(event, run) {
+    if (event?.type === 'runtime_failed' || event?.type === 'approval_requested' || event?.type === 'approval_denied') return 'tag-orange';
+    if (event?.type === 'stage_started' || event?.type === 'stage_advanced' || event?.type === 'runtime_started' || event?.type === 'runtime_contract_loaded') return 'tag-run';
+    if (event?.type === 'runtime_completed' || event?.type === 'run_finalized' || event?.type === 'tool_call' || event?.type === 'tool_activity' || event?.type === 'verification' || event?.type === 'result') return 'tag-ok';
+    if (['queued', 'running'].includes(String(run?.status || '').toLowerCase())) return 'tag-run';
+    return 'tag-queued';
+  }
+
+  function eventTime(event) {
+    if (!event?.created_at) return '';
+    const date = new Date(event.created_at);
+    if (Number.isNaN(date.getTime())) return String(event.created_at);
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  async function createMessageAndRun() {
+    if (window.location.protocol === 'file:' || !activeChat) return;
+    const input = document.querySelector('[data-prompt-input]');
+    const prompt = (input?.value || '').trim();
+    if (!prompt) return;
+    const chatId = activeChat.id;
+    const button = document.querySelector('[data-send-run]');
+    if (button) button.disabled = true;
+    if (input) input.value = '';
+    setWorkspaceView('chat');
+    appendLocalMessage('user', prompt);
+    renderTypingBubble('Bob run-loop sa spúšťa…');
+    try {
+      const data = await apiFetch(`/api/chats/${chatId}/run-loop`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: prompt, start_runtime: true, timeout_seconds: 900 })
+      });
+      const run = data.run;
+      const summary = document.querySelector('[data-bob-summary]');
+      if (summary && run) {
+        summary.textContent = data.requires_approval
+          ? `Run #${run.id} čaká na approval v Agent Console.`
+          : `Run #${run.id} beží. Agent Console ukazuje reálny priebeh.`;
+      }
+      if (data.requires_approval) setRuntimeProgress('Čaká sa na approval pred spustením Bob runtime.');
+      await refreshMessages().catch(() => {});
+      await refreshLatestRun();
+      if (run && data.runtime?.started) startRuntimePolling(run.id);
+      await refreshProjectWorkspace().catch(() => {});
+      await refreshContextMeter().catch(() => {});
+      await refreshContextPacket().catch(() => {});
+      if (run) await loadArtifact('run-contract.md').catch(() => loadArtifact('input.md').catch(() => {}));
+    } catch (error) {
+      if (activeChat && activeChat.id === chatId) {
+        activeMessages = activeMessages.filter(message => !message.pending);
+        renderChatMessages([
+          ...activeMessages,
+          { role: 'assistant', content: `Nepodarilo sa spustiť run-loop: ${error.message || 'runtime/API error'}`, created_at: new Date().toISOString() }
+        ]);
+      }
+      renderNoActiveRun(error.message || 'Run-loop sa nepodarilo vytvoriť/spustiť.');
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  async function apiFetch(url, options) {
+    const response = await fetch(url, options);
+    if (!response.ok) throw new Error(`API error ${response.status}`);
+    return response.json();
+  }
+
+  function renderSafetyToggle(enabled) {
+    safetyPolicyEnabled = enabled !== false;
+    const button = document.querySelector('[data-safety-toggle]');
+    if (!button) return;
+    button.classList.toggle('is-on', safetyPolicyEnabled);
+    button.classList.toggle('is-off', !safetyPolicyEnabled);
+    button.textContent = safetyPolicyEnabled ? 'Safety ON' : 'Safety OFF';
+    button.setAttribute('aria-pressed', String(safetyPolicyEnabled));
+    button.title = safetyPolicyEnabled
+      ? 'Safety policy zapnutá: runtime štart vyžaduje approval.'
+      : 'Safety policy vypnutá: bežné runy štartujú bez approval kroku.';
+  }
+
+  function applyTheme(themeId = 'helm-default') {
+    const safeTheme = ['helm-default', 'helm-rpg'].includes(themeId) ? themeId : 'helm-default';
+    currentThemeId = safeTheme;
+    document.body.classList.remove('theme-helm-default', 'theme-helm-rpg');
+    document.body.classList.add(`theme-${safeTheme}`);
+    document.querySelectorAll('[data-theme-select]').forEach(select => {
+      select.value = safeTheme;
+    });
+    try { localStorage.setItem('helm.themeId', safeTheme); } catch (_) {}
+  }
+
+  function renderAppearanceSettings(settings = {}) {
+    const themes = Array.isArray(settings.themes) && settings.themes.length
+      ? settings.themes
+      : [{ id: 'helm-default', name: 'Helm Default' }, { id: 'helm-rpg', name: 'Helm RPG' }];
+    const selects = document.querySelectorAll('[data-theme-select]');
+    selects.forEach(select => {
+      const currentValue = select.value || currentThemeId;
+      select.replaceChildren(...themes.map(theme => {
+        const option = document.createElement('option');
+        option.value = theme.id;
+        option.textContent = theme.name;
+        return option;
+      }));
+      select.value = settings.theme_id || currentValue || 'helm-default';
+    });
+    applyTheme(settings.theme_id || currentThemeId || 'helm-default');
+  }
+
+  function setWorkspaceView(view = 'quest') {
+    const safeView = ['quest', 'map', 'chat'].includes(view) ? view : 'quest';
+    document.querySelectorAll('[data-workspace-tab]').forEach(button => {
+      const active = button.dataset.workspaceTab === safeView;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-selected', String(active));
+    });
+    document.querySelectorAll('[data-view]').forEach(panel => {
+      panel.classList.toggle('active', panel.dataset.view === safeView);
+    });
+    if (safeView === 'chat') {
+      requestAnimationFrame(() => {
+        const thread = document.querySelector('[data-chat-thread]');
+        if (thread) thread.scrollTop = thread.scrollHeight;
+      });
+    }
+    try { localStorage.setItem('helm.workspaceView', safeView); } catch (_) {}
+  }
+
+  function setSettingsOpen(open) {
+    const overlay = document.querySelector('[data-settings-overlay]');
+    if (!overlay) return;
+    overlay.classList.toggle('open', Boolean(open));
+    overlay.setAttribute('aria-hidden', String(!open));
+  }
+
+  async function refreshSettings() {
+    if (window.location.protocol === 'file:') {
+      renderSafetyToggle(true);
+      renderAppearanceSettings({ theme_id: localStorage.getItem('helm.themeId') || 'helm-default' });
+      return;
+    }
+    const settings = await apiFetch('/api/settings');
+    renderSafetyToggle(settings.safety_policy_enabled);
+    renderAppearanceSettings(settings);
+  }
+
+  async function toggleSafetyPolicy() {
+    if (window.location.protocol === 'file:') return;
+    const settings = await apiFetch('/api/settings', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ safety_policy_enabled: !safetyPolicyEnabled })
+    });
+    renderSafetyToggle(settings.safety_policy_enabled);
+  }
+
+  async function updateTheme(themeId) {
+    applyTheme(themeId);
+    if (window.location.protocol === 'file:') return;
+    const settings = await apiFetch('/api/settings', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ theme_id: currentThemeId })
+    });
+    renderAppearanceSettings(settings);
+  }
+
+  function currentApiMode() {
+    return UI_MODE_TO_API[normalizeMode(currentUiMode)] || 'sideproject';
+  }
+
+  function formatBytes(size) {
+    if (typeof size !== 'number') return '';
+    return size < 1024 ? `${size} B` : `${(size / 1024).toFixed(1)} KB`;
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
+  }
+
+  async function hydrateState(mode = currentUiMode, preferredProjectSlug = null, preferredChatId = null) {
+    const apiMode = UI_MODE_TO_API[normalizeMode(mode)] || 'work';
+    const response = await fetch(`/api/state?mode=${encodeURIComponent(apiMode)}`);
+    if (!response.ok) throw new Error('State API unavailable');
+    const state = await response.json();
+
+    const projectList = document.querySelector('[data-project-list]');
+    if (projectList) {
+      const title = projectList.querySelector('.section-title-row') || projectList.querySelector('.section-title');
+      const children = title ? [title] : [];
+      if (Array.isArray(state.projects) && state.projects.length) {
+        children.push(...state.projects.map(project => renderProject(project, preferredProjectSlug || state.active_project_slug)));
+      } else {
+        children.push(el('div', 'Žiadne projekty v tomto móde · klikni + folder', 'project'));
+      }
+      projectList.replaceChildren(...children);
+    }
+
+    if (!Array.isArray(state.projects) || state.projects.length === 0) {
+      activeProject = null;
+      activeChat = null;
+      const activeName = document.querySelector('[data-active-project-name]');
+      if (activeName) activeName.textContent = `Žiadny projekt · ${MODE_NAMES[currentUiMode] || currentUiMode}`;
+      const activePath = document.querySelector('[data-active-project-path]');
+      if (activePath) activePath.textContent = 'Vytvor nový working folder cez + folder';
+      const summary = document.querySelector('[data-bob-summary]');
+      if (summary) summary.textContent = 'V tomto móde zatiaľ nemáš žiadny projekt. Klikni + folder a vytvor nový workspace.';
+      activeMessages = [];
+      renderChatMessages([], 'V tomto móde zatiaľ nie je projekt. Vytvor + folder.');
+      renderChats({ chats: [] });
+      renderNoActiveRun('V tomto móde zatiaľ nie je projekt. Vytvor + folder.');
+      renderProjectWorkspace(null);
+      return;
+    }
+
+    const nextProject = state.projects.find(project => project.slug === preferredProjectSlug)
+      || state.projects.find(project => project.slug === state.active_project_slug)
+      || state.projects[0];
+    selectProject(nextProject);
+    if (preferredChatId) {
+      const nextChat = (nextProject.chats || []).find(chat => chat.id === preferredChatId);
+      if (nextChat) selectChat(nextChat);
+    }
+  }
+
+  async function createNewChat() {
+    if (window.location.protocol === 'file:' || !activeProject) return;
+    const title = window.prompt('Názov nového chatu:', 'Nový chat');
+    if (!title || !title.trim()) return;
+    try {
+      const chat = await apiFetch(`/api/projects/${activeProject.id}/chats`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: title.trim(), mode: currentApiMode() })
+      });
+      await hydrateState(currentUiMode, activeProject.slug, chat.id);
+    } catch (error) {
+      renderNoActiveRun(error.message || 'Chat sa nepodarilo vytvoriť.');
+    }
+  }
+
+  async function createNewProject() {
+    if (window.location.protocol === 'file:') return;
+    const name = window.prompt(`Názov nového folderu/projektu pre mód ${MODE_NAMES[currentUiMode] || currentUiMode}:`, 'Nový projekt');
+    if (!name || !name.trim()) return;
+    try {
+      const project = await apiFetch('/api/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim(), mode_default: currentApiMode(), description: MODE_NAMES[currentUiMode] || '' })
+      });
+      await hydrateState(currentUiMode, project.slug);
+      hydrateWorkspaceTree().catch(() => {});
+    } catch (error) {
+      renderNoActiveRun(error.message || 'Projekt sa nepodarilo vytvoriť.');
+    }
+  }
+
+  async function hydrateWorkspaceTree() {
+    const response = await fetch('/api/workspace/tree');
+    if (!response.ok) throw new Error('Workspace API unavailable');
+    const tree = await response.json();
+    if (!tree.root) return;
+    workspaceRoot = tree.root;
+
+    const activePath = document.querySelector('[data-active-project-path]');
+    if (activePath) {
+      activePath.textContent = activeProject
+        ? `Aktívny workspace · ${projectWorkspacePath(activeProject)}`
+        : `Aktívny workspace · ${tree.root}`;
+    }
+  }
+
+  function setProjectWorkspaceCollapsed(collapsed) {
+    const panel = document.querySelector('[data-project-workspace]');
+    const button = document.querySelector('[data-toggle-project-workspace]');
+    if (!panel || !button) return;
+    panel.classList.toggle('is-collapsed', collapsed);
+    button.textContent = collapsed ? '+' : '−';
+    button.setAttribute('aria-expanded', String(!collapsed));
+    try { localStorage.setItem('helm.projectWorkspaceCollapsed', collapsed ? '1' : '0'); } catch (_) {}
+  }
+
+  function setPanelHidden(panelName, hidden) {
+    const panel = document.querySelector('[data-project-workspace]');
+    const button = document.querySelector('[data-toggle-project-panel]');
+    if (!panel || !button || panelName !== 'project') return;
+    panel.classList.toggle('is-hidden', hidden);
+    button.classList.toggle('active', !hidden);
+    button.setAttribute('aria-pressed', String(!hidden));
+    try { localStorage.setItem('helm.projectPanelHidden', hidden ? '1' : '0'); } catch (_) {}
+  }
+
+  function setAgentConsoleCollapsed(collapsed) {
+    const app = document.querySelector('.app');
+    const consolePanel = document.querySelector('[data-agent-console]');
+    const button = document.querySelector('[data-toggle-agent-console]');
+    if (!app || !consolePanel || !button) return;
+    app.classList.toggle('console-collapsed', collapsed);
+    consolePanel.classList.toggle('is-collapsed', collapsed);
+    button.textContent = collapsed ? '‹' : '›';
+    button.setAttribute('aria-expanded', String(!collapsed));
+    if (collapsed) app.style.setProperty('--right-panel-width', '0px');
+    else if ((getComputedStyle(app).getPropertyValue('--right-panel-width') || '').trim() === '0px') app.style.setProperty('--right-panel-width', '430px');
+    try {
+      localStorage.setItem('helm.agentConsoleCollapsed', collapsed ? '1' : '0');
+      localStorage.setItem('helm.agentConsoleWidth', collapsed ? '0' : String(parseInt(getComputedStyle(app).getPropertyValue('--right-panel-width'), 10) || 430));
+    } catch (_) {}
+  }
+
+  function initLayoutControls() {
+    const app = document.querySelector('.app');
+    const workspaceToggle = document.querySelector('[data-toggle-project-workspace]');
+    const projectPanelToggle = document.querySelector('[data-toggle-project-panel]');
+    const consoleToggle = document.querySelector('[data-toggle-agent-console]');
+    const resizer = document.querySelector('[data-resize-agent-console]');
+    if (!app) return;
+
+    try {
+      const demoConsole = new URLSearchParams(window.location.search).has('consoleDemo');
+      if (localStorage.getItem('helm.layoutVersion') !== 'm11-run-loop-v1') {
+        localStorage.setItem('helm.layoutVersion', 'm11-run-loop-v1');
+        localStorage.removeItem('helm.projectWorkspaceCollapsed');
+        localStorage.removeItem('helm.agentConsoleCollapsed');
+        localStorage.removeItem('helm.agentConsoleWidth');
+        localStorage.removeItem('helm.todayPanelHidden');
+        localStorage.removeItem('helm.projectPanelHidden');
+      }
+      if (demoConsole) {
+        localStorage.removeItem('helm.agentConsoleCollapsed');
+        localStorage.setItem('helm.agentConsoleWidth', '430');
+      }
+      const storedWidthRaw = localStorage.getItem('helm.agentConsoleWidth');
+      const storedWidth = storedWidthRaw === null ? NaN : Number(storedWidthRaw);
+      if (Number.isFinite(storedWidth) && storedWidth > 0 && storedWidth <= 620) {
+        app.style.setProperty('--right-panel-width', `${storedWidth}px`);
+      }
+      setProjectWorkspaceCollapsed(localStorage.getItem('helm.projectWorkspaceCollapsed') === '1');
+      setPanelHidden('project', localStorage.getItem('helm.projectPanelHidden') === '1');
+      setAgentConsoleCollapsed(localStorage.getItem('helm.agentConsoleCollapsed') === '1' || storedWidthRaw === '0');
+    } catch (_) {}
+
+    if (workspaceToggle) {
+      workspaceToggle.addEventListener('click', () => {
+        const panel = document.querySelector('[data-project-workspace]');
+        setProjectWorkspaceCollapsed(!panel?.classList.contains('is-collapsed'));
+      });
+    }
+
+    if (projectPanelToggle) {
+      projectPanelToggle.addEventListener('click', () => {
+        const panel = document.querySelector('[data-project-workspace]');
+        setPanelHidden('project', !panel?.classList.contains('is-hidden'));
+      });
+    }
+
+    if (consoleToggle) {
+      consoleToggle.addEventListener('click', () => {
+        const panel = document.querySelector('[data-agent-console]');
+        setAgentConsoleCollapsed(!panel?.classList.contains('is-collapsed'));
+      });
+    }
+
+    if (resizer) {
+      let dragging = false;
+      const updateWidth = event => {
+        if (!dragging) return;
+        const rawWidth = window.innerWidth - event.clientX - 26;
+        const nextWidth = Math.max(0, Math.min(620, rawWidth));
+        if (nextWidth <= 24) {
+          app.style.setProperty('--right-panel-width', '0px');
+          setAgentConsoleCollapsed(true);
+          try { localStorage.setItem('helm.agentConsoleWidth', '0'); } catch (_) {}
+          return;
+        }
+        if (app.classList.contains('console-collapsed')) setAgentConsoleCollapsed(false);
+        const visibleWidth = Math.max(260, nextWidth);
+        app.style.setProperty('--right-panel-width', `${visibleWidth}px`);
+        try { localStorage.setItem('helm.agentConsoleWidth', String(visibleWidth)); } catch (_) {}
+      };
+      resizer.addEventListener('pointerdown', event => {
+        dragging = true;
+        resizer.classList.add('is-dragging');
+        resizer.setPointerCapture?.(event.pointerId);
+        event.preventDefault();
+      });
+      window.addEventListener('pointermove', updateWidth);
+      window.addEventListener('pointerup', () => {
+        dragging = false;
+        resizer.classList.remove('is-dragging');
+      });
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    // Pridaj click handlery na mode buttony
+    const modeMap = { 'Učenie': 'ucenie', 'Práca': 'praca', 'Sideprojekt': 'sideprojekt', 'LEARN': 'ucenie', 'WORK': 'praca', 'SIDE': 'sideprojekt' };
+    document.querySelectorAll('.mode').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mode = modeMap[btn.textContent.trim()];
+        if (!mode) return;
+        setMode(mode);
+        if (window.location.protocol !== 'file:') hydrateState(mode).catch(() => {});
+      });
+    });
+
+    const newProjectButton = document.querySelector('[data-new-project]');
+    if (newProjectButton) newProjectButton.addEventListener('click', createNewProject);
+    const newChatButton = document.querySelector('[data-new-chat]');
+    if (newChatButton) newChatButton.addEventListener('click', createNewChat);
+
+    const saveContextButton = document.querySelector('[data-save-project-context]');
+    if (saveContextButton) saveContextButton.addEventListener('click', () => saveProjectContext().catch(() => {}));
+
+
+    const telegramCaptureButton = document.querySelector('[data-telegram-capture-submit]');
+    if (telegramCaptureButton) telegramCaptureButton.addEventListener('click', () => simulateTelegramIngestFromUi().catch(() => {}));
+    const telegramCaptureInput = document.querySelector('[data-telegram-capture-input]');
+    if (telegramCaptureInput) {
+      telegramCaptureInput.addEventListener('keydown', event => {
+        if (event.key === 'Enter') simulateTelegramIngestFromUi().catch(() => {});
+      });
+    }
+    const telegramRefreshButton = document.querySelector('[data-refresh-telegram-sync]');
+    if (telegramRefreshButton) telegramRefreshButton.addEventListener('click', () => refreshTelegramSyncPanel().catch(() => renderTelegramSyncPanel(null)));
+    const telegramReportButton = document.querySelector('[data-telegram-prepare-report]');
+    if (telegramReportButton) telegramReportButton.addEventListener('click', () => prepareTelegramReportOutboxFromUi().catch(() => {}));
+
+    const createGoalButton = document.querySelector('[data-create-project-goal]');
+    if (createGoalButton) createGoalButton.addEventListener('click', () => createProjectGoalFromUi().catch(() => {}));
+    const newGoalInput = document.querySelector('[data-new-goal-title]');
+    if (newGoalInput) {
+      newGoalInput.addEventListener('keydown', event => {
+        if (event.key === 'Enter') createProjectGoalFromUi().catch(() => {});
+      });
+    }
+
+    const sendButton = document.querySelector('[data-send-run]');
+    if (sendButton) sendButton.addEventListener('click', createMessageAndRun);
+    const packetButton = document.querySelector('[data-refresh-context-packet]');
+    if (packetButton) packetButton.addEventListener('click', () => refreshContextPacket().catch(() => renderContextPacket(null)));
+    const runtimeButton = document.querySelector('[data-console-run-bob]');
+    if (runtimeButton) runtimeButton.addEventListener('click', runBobRuntime);
+    const advanceButton = document.querySelector('[data-console-advance]');
+    if (advanceButton) advanceButton.addEventListener('click', advanceStage);
+    const approveButton = document.querySelector('[data-console-approve]');
+    if (approveButton) approveButton.addEventListener('click', approveRun);
+    const rerunButton = document.querySelector('[data-console-rerun]');
+    if (rerunButton) rerunButton.addEventListener('click', rerunStage);
+    document.querySelectorAll('[data-console-mode]').forEach(button => {
+      button.addEventListener('click', () => setConsoleMode(button.dataset.consoleMode));
+    });
+    applyConsoleMode();
+
+    const safetyButton = document.querySelector('[data-safety-toggle]');
+    if (safetyButton) safetyButton.addEventListener('click', () => toggleSafetyPolicy().catch(error => renderNoActiveRun(error.message || 'Safety toggle zlyhal.')));
+    document.querySelectorAll('[data-theme-select]').forEach(themeSelect => {
+      themeSelect.addEventListener('change', event => updateTheme(event.target.value).catch(error => renderNoActiveRun(error.message || 'Theme update zlyhal.')));
+    });
+    document.querySelectorAll('[data-workspace-tab]').forEach(tab => {
+      tab.addEventListener('click', () => setWorkspaceView(tab.dataset.workspaceTab));
+    });
+    const settingsOpen = document.querySelector('[data-settings-open]');
+    if (settingsOpen) settingsOpen.addEventListener('click', () => setSettingsOpen(true));
+    const settingsClose = document.querySelector('[data-settings-close]');
+    if (settingsClose) settingsClose.addEventListener('click', () => setSettingsOpen(false));
+    const settingsOverlay = document.querySelector('[data-settings-overlay]');
+    if (settingsOverlay) settingsOverlay.addEventListener('click', event => {
+      if (event.target === settingsOverlay) setSettingsOpen(false);
+    });
+    const mapExpand = document.querySelector('[data-map-expand]');
+    if (mapExpand) mapExpand.addEventListener('click', () => renderNoActiveRun('MAP preview je pripravený. Funkčný codebase map explorer bude ďalší krok.'));
+    const rescanMap = document.querySelector('[data-rescan-map]');
+    if (rescanMap) rescanMap.addEventListener('click', () => renderNoActiveRun('Rescan Map je zatiaľ placeholder. Backend scanner bude ďalší krok.'));
+    updateConsoleActions(null);
+    initLayoutControls();
+    const promptInput = document.querySelector('[data-prompt-input]');
+    if (promptInput) {
+      promptInput.addEventListener('keydown', event => {
+        if (event.key === 'Enter') createMessageAndRun();
+      });
+    }
+
+    // Nastav default a skus hydrataciu cez API. Pri file:// zostane staticky fallback.
+    applyTheme(localStorage.getItem('helm.themeId') || 'helm-default');
+    setWorkspaceView('chat');
+    setMode('sideprojekt');
+    if (window.location.protocol !== 'file:') {
+      hydrateState('sideprojekt').catch(() => {});
+      hydrateWorkspaceTree().catch(() => {});
+      refreshTelegramSyncPanel().catch(() => {});
+      refreshSettings().catch(() => {});
+    } else {
+      refreshSettings().catch(() => {});
+      renderRunEvents([]);
+    }
+    if (new URLSearchParams(window.location.search).has('consoleDemo')) renderRunEvents([]);
+  });
+</script>
+
+</body>
+</html>

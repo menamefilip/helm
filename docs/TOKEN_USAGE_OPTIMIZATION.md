@@ -16,6 +16,11 @@ Goal: keep Bob/Helm work fast and cheap without losing grounding.
 - Do not read the whole file.
 - Use `search_files` for anchors, then `read_file` with bounded offsets.
 - Prefer DOM/browser assertions for UI state instead of re-reading the whole HTML.
+- Git-tracked source mirror now lives at `shared-ui/index.html`.
+- Live target remains `~/ObsidianVault/Bob-File-Share/index.html`.
+- Use `python scripts/sync_shared_ui.py --check` before/after UI work.
+- Default sync direction is `shared-ui/index.html` -> live Obsidian target.
+- Use `python scripts/sync_shared_ui.py --pull` only when the live file was intentionally edited first.
 - Next refactor target: split the monolith into owned slices:
   - `shared-ui/styles.css`
   - `shared-ui/app.js`

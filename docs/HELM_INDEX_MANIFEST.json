@@ -1,0 +1,17 @@
+{
+  "project": "HELM",
+  "root": "/home/filip/bob-workspace",
+  "docs_dir": "/home/filip/bob-workspace/docs",
+  "generated_at": "2026-06-18 17:32:08",
+  "files_scanned": 17,
+  "routes_detected": 67,
+  "fetches_detected": 92,
+  "tables_detected": 23,
+  "large_files": 3,
+  "outputs": [
+    "/home/filip/bob-workspace/docs/HELM_CONTEXT.md",
+    "/home/filip/bob-workspace/docs/FILE_INDEX.md",
+    "/home/filip/bob-workspace/docs/API_INDEX.md",
+    "/home/filip/bob-workspace/docs/HELM_SYSTEM_MAP.md"
+  ]
+}

@@ -1,0 +1,298 @@
+from __future__ import annotations
+
+from datetime import datetime
+import os
+from pathlib import Path
+import re
+from typing import Iterable
+
+READABLE_ARTIFACTS = {"input.md", "run-contract.md", "plan.md", "output.md", "review.md", "events.jsonl"}
+WRITABLE_ARTIFACTS = {"input.md", "run-contract.md", "plan.md", "output.md", "review.md"}
+SAFE_ARTIFACTS = READABLE_ARTIFACTS
+DEFAULT_RUNTIME_CONTRACT_PATHS = [
+    Path("/home/filip/ObsidianVault/Agents/Bob/SOUL.md"),
+    Path("/home/filip/ObsidianVault/Agent-Shared/session-health-and-handoff.md"),
+    Path("/home/filip/ObsidianVault/Agent-Shared/AGENTS.md"),
+]
+
+POLICY_FILES = {
+    "system/identity.md": "# Helm Identity\n\nHelm je osobné riadiace centrum. Bob je agent, ktorý v ňom pracuje.\n",
+    "system/policies/external-actions.md": "# External Actions Policy\n\n- Pred externou akciou sa vždy opýtaj.\n- Lokálne čítanie, testy a bezpečné úpravy v schválenom scope sú povolené.\n",
+    "system/policies/communication.md": "# Communication Policy\n\n- Komunikuj stručne po slovensky.\n- Buď priamy, vecný a ne-pleasing.\n",
+    "system/policies/adaptive-router.md": "# Adaptive Router\n\n- 0–4: SOLO.\n- 5–7: SOLO+CRITIC.\n- 8–10: TEAM.\n- MODE používaj len pri technických alebo väčších úlohách.\n",
+    "system/policies/dox-lite.md": "# DOX-lite for Helm Changes\n\n- Pred Helm zmenou nájdi najbližší owning contract alebo index (`AGENTS.md`, policy, stage contract).\n- Edituj najmenší owning dokument; neduplikuj globálne pravidlá.\n- Runtime/UX zmeny musia mať test alebo smoke verifikáciu a krátky audit event.\n- Po väčšom milestone aktualizuj kompaktný context/handoff namiesto ukladania chat histórie.\n",
+    "system/policies/run-contract.md": "# Run Contract Policy\n\nPred väčším Helm taskom vytvor a používaj `run-contract.md` ako pracovnú zmluvu runu. Musí obsahovať Goal, Non-goals, Scope, Verification, Stop Conditions a Next Milestone Link. Runtime sa neriadi iba chatom; run-contract je editovateľný artifact a zdroj pravdy pre plánovanie.\n",
+    "system/policies/milestone-context-reset.md": "# Milestone Context Reset Policy\n\nPo každom väčšom Helm milestone obnov kompaktný kontext pred ďalším milestone: `docs/HELM_CONTEXT.md`, `docs/FILE_INDEX.md`, `docs/API_INDEX.md`, roadmap/brief, verification status a after-snapshot. Nevstupuj do ďalšieho milestone so zastaranými indexmi.\n",
+    "system/policies/autonomy-lanes.md": "# Autonomy Lanes Policy\n\nGreen lane: lokálne čítanie, testy, snapshoty, localhost smoke a bezpečné úpravy v schválenom scope bez otázky. Yellow lane: väčšie lokálne zmeny, dev DB migrácie, runtime pravidlá a mazanie mock/test dát konať s jasným audit/reportom. Red lane: externé odoslanie, publikovanie, reálne účty/služby, finančné/školské/oficiálne výstupy, mazanie user dát a zmeny identity/user-profile vždy vyžadujú Filipov approval.\n",
+    "system/policies/knowledge-routing.md": "# Knowledge Routing Policy\n\nMemory ukladaj iba pre stabilné fakty o Filipovi/prostredí. Skills ukladajú opakovateľné workflowy. Policy docs ukladajú pravidlá správania systému. Handoff ukladá aktuálny stav práce. Project docs ukladajú projektový kontext. Nepchaj do memory dočasný stav, PR/issue/commit čísla ani dokončené task logy.\n",
+    "system/failure-patterns.md": "# Failure Patterns Log\n\nTrvalý log opakovaných alebo vážnych zlyhaní Boba/Helmu. Nepoužívaj na bežné task logy.\n\n## Template\n\n### Pattern\n- Čo zlyhalo:\n- Trigger:\n- Dopad:\n- Fix:\n- Enforced in: skill / policy / test / UI gate\n\n## Active Patterns\n\n- Canary miss: ak odpoveď nezačne `Filip,`, refreshni handoff a zváž novú session. Enforced in `session-health-and-handoff.md`.\n- Unsupported state claim: netvrď stav súborov/testov bez tool evidence. Enforced by tool-use rules and Helm verification policy.\n",
+    "system/stages/daily-plan.md": "# Stage Contract: Daily Plan\n\n## Rules\n- Nepýtaj sa na stav tela ani energiu pri denných check-inoch.\n- Prepoj deň s týždennými a výsledkovými cieľmi.\n\n## Outputs\n- plan.md\n- next-actions.md\n",
+    "system/stages/project-build.md": "# Stage Contract: Project Build\n\n## Rules\n- Najprv zisti stav projektu.\n- Pri kóde dodrž TDD, ak nejde o throwaway mockup.\n- Externé akcie vyžadujú potvrdenie.\n\n## Outputs\n- plan.md\n- output.md\n- review.md\n",
+    "system/stages/code-review.md": "# Stage Contract: Code Review\n\n## Rules\n- Skontroluj bezpečnosť, regresie, testy a jednoduchosť.\n- Píš konkrétne findings s cestami k súborom.\n\n## Outputs\n- review.md\n",
+    "system/stages/weekly-review.md": "# Stage Contract: Weekly Review\n\n## Rules\n- Porovnaj týždeň s výsledkovými cieľmi.\n- Navrhni len pár ostrých priorít.\n\n## Outputs\n- weekly-review.md\n- next-week-plan.md\n",
+}
+
+DOMAIN_CONTEXTS = {
+    "school": "# School Context\n\nŠkolské a learning projekty bez samostatného Tutor policy gate.\n",
+    "ai-it": "# AI/IT Context\n\nTechnické učenie, projekty, experimenty a build workflowy.\n",
+    "sport": "# Sport Context\n\nVodný slalom, tréning, regenerácia a strečing.\n",
+    "life": "# Life Context\n\nDenný systém, ciele, plánovanie a osobná administratíva.\n",
+}
+
+
+def bootstrap_workspace(root: str | Path) -> Path:
+    root = Path(root).expanduser()
+    for rel, content in POLICY_FILES.items():
+        ensure_file(root / rel, content)
+    for domain, content in DOMAIN_CONTEXTS.items():
+        base = root / "domains" / domain
+        ensure_file(base / "CONTEXT.md", content)
+        (base / "active").mkdir(parents=True, exist_ok=True)
+        (base / "outputs").mkdir(parents=True, exist_ok=True)
+    (root / "runs").mkdir(parents=True, exist_ok=True)
+    return root
+
+
+def ensure_file(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists():
+        path.write_text(content, encoding="utf-8")
+
+
+def workspace_tree(root: str | Path) -> list[dict[str, str]]:
+    root = bootstrap_workspace(root)
+    items: list[dict[str, str]] = []
+    for path in sorted(root.rglob("*")):
+        rel = path.relative_to(root).as_posix()
+        items.append({"path": rel, "type": "dir" if path.is_dir() else "file"})
+    return items
+
+
+def create_project_workspace(root: str | Path, slug: str, name: str, mode: str) -> Path:
+    root = bootstrap_workspace(root)
+    domain = {
+        "learning": "school",
+        "work": "ai-it",
+        "sideproject": "ai-it",
+    }.get(mode, "ai-it")
+    project_dir = root / "domains" / domain / "active" / slug
+    project_dir.mkdir(parents=True, exist_ok=True)
+    ensure_file(
+        project_dir / "CONTEXT.md",
+        f"# {name}\n\nMode: {mode}\n\nTento workspace bol vytvorený z Helmu.\n",
+    )
+    ensure_file(project_dir / "README.md", f"# {name}\n\nAktívny pracovný priečinok pre Helm.\n")
+    return project_dir
+
+
+def create_run_artifacts(
+    root: str | Path,
+    run_id: int,
+    prompt: str,
+    mode: str,
+    project_context: str = "",
+) -> Path:
+    root = bootstrap_workspace(root)
+    slug = slugify(prompt) or "run"
+    date = datetime.now().strftime("%Y-%m-%d")
+    run_dir = root / "runs" / f"{date}-{run_id:04d}-{slug}"
+    run_dir.mkdir(parents=True, exist_ok=True)
+    context_section = f"\n## Project context\n\n{project_context}\n" if project_context else ""
+    workflow_section = render_workflow_policies(load_workflow_policies(root))
+    contracts_section = render_runtime_contracts(load_runtime_contracts())
+    ensure_file(run_dir / "input.md", f"# Input\n\nMode: {mode}\n{context_section}{workflow_section}{contracts_section}\nPrompt:\n\n{prompt}\n")
+    ensure_file(run_dir / "run-contract.md", render_run_contract(prompt, mode, project_context))
+    ensure_file(run_dir / "plan.md", "# Plan\n\n_TODO: Bob navrhne ďalší krok._\n")
+    ensure_file(run_dir / "output.md", "# Output\n\n_TODO: výstup stage._\n")
+    ensure_file(run_dir / "review.md", "# Review\n\n_TODO: review gate._\n")
+    ensure_file(run_dir / "events.jsonl", "")
+    append_event(run_dir, "artifacts_initialized", {"mode": mode})
+    return run_dir
+
+
+WORKFLOW_POLICY_PATHS = [
+    "system/policies/run-contract.md",
+    "system/policies/milestone-context-reset.md",
+    "system/policies/autonomy-lanes.md",
+    "system/policies/knowledge-routing.md",
+    "system/policies/dox-lite.md",
+    "system/failure-patterns.md",
+]
+
+
+def load_workflow_policies(root: str | Path, max_chars_per_file: int = 4000) -> list[dict[str, str]]:
+    root = Path(root).expanduser()
+    policies: list[dict[str, str]] = []
+    for rel in WORKFLOW_POLICY_PATHS:
+        path = root / rel
+        try:
+            if not path.exists() or not path.is_file():
+                continue
+            content = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        if len(content) > max_chars_per_file:
+            content = content[:max_chars_per_file].rstrip() + "\n\n[truncated]"
+        policies.append({"path": rel, "name": Path(rel).name, "content": content})
+    return policies
+
+
+def render_workflow_policies(policies: list[dict[str, str]]) -> str:
+    if not policies:
+        return ""
+    sections = ["\n## Workflow governance", "", "These Helm workflow policies guide this run. Update the nearest owning policy/skill/doc instead of relying on chat history."]
+    for policy in policies:
+        sections.extend(["", f"### {policy['path']}", "", policy["content"].strip()])
+    sections.append("")
+    return "\n".join(sections)
+
+
+def render_run_contract(prompt: str, mode: str, project_context: str = "") -> str:
+    context_hint = project_context.strip()[:1200] if project_context else "None loaded."
+    return (
+        "# Run Contract\n\n"
+        "This artifact is the working contract for a non-trivial Helm/Bob run. Edit it before execution if the scope is wrong.\n\n"
+        f"## Goal\n{prompt.strip() or '_TODO: define exact user-facing outcome._'}\n\n"
+        "## Non-goals\n- Do not perform external actions without Filip's explicit approval.\n- Do not store temporary task state in memory; use artifacts/handoff/project docs.\n- Do not proceed to the next milestone before context/index reset is current.\n\n"
+        f"## Scope\n- Mode: {mode}\n- Local workspace/docs/policies may be changed if they support the goal.\n- Project context summary: {context_hint}\n\n"
+        "## Autonomy Lane\n- Green: local reads, tests, snapshots, localhost smoke.\n- Yellow: larger local edits, dev DB/test-data changes, runtime/policy changes; report with evidence.\n- Red: external sends/publishing/real accounts/user-data deletion/identity changes; stop for approval.\n\n"
+        "## Verification\n- Focused tests for changed behavior.\n- Full `pytest -q` for Helm backend changes.\n- Browser smoke when UI/runtime event visibility changes.\n- Reviewer/critic pass for multi-file runtime/workflow changes.\n\n"
+        "## Stop Conditions\n- Requirement ambiguity changes which subsystem should be edited.\n- A Red-lane action is needed.\n- Tests fail and root cause is not understood.\n- The run detects a session-health warning that requires handoff/new session.\n\n"
+        "## Persistence Routing\n- Memory: stable facts only.\n- Skill: reusable workflow.\n- Policy doc: durable behavior rule.\n- Handoff: current work state.\n- Project docs: project-specific context.\n\n"
+        "## Next Milestone Link\n_TODO: after completion, update HELM_CONTEXT/FILE_INDEX/API_INDEX/roadmap and snapshot before starting the next milestone._\n"
+    )
+
+
+def runtime_contract_paths() -> list[Path]:
+    configured = os.getenv("HELM_RUNTIME_CONTRACT_PATHS")
+    if configured is not None:
+        return [Path(item).expanduser() for item in configured.split(os.pathsep) if item.strip()]
+    return DEFAULT_RUNTIME_CONTRACT_PATHS
+
+
+def load_runtime_contracts(max_chars_per_file: int = 6000) -> list[dict[str, str]]:
+    contracts: list[dict[str, str]] = []
+    for path in runtime_contract_paths():
+        try:
+            resolved = path.expanduser().resolve()
+            if not resolved.exists() or not resolved.is_file():
+                continue
+            content = resolved.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        if len(content) > max_chars_per_file:
+            content = content[:max_chars_per_file].rstrip() + "\n\n[truncated]"
+        contracts.append({"path": str(resolved), "name": resolved.name, "content": content})
+    return contracts
+
+
+def render_runtime_contracts(contracts: list[dict[str, str]]) -> str:
+    if not contracts:
+        return ""
+    sections = ["\n## Runtime contracts", "", "These contracts are loaded into the Helm runtime prompt for this run."]
+    for contract in contracts:
+        sections.extend(["", f"### {contract['name']}", "", f"Path: `{contract['path']}`", "", contract["content"].strip()])
+    sections.append("")
+    return "\n".join(sections)
+
+
+def list_artifacts(run_dir: str | Path) -> list[dict[str, object]]:
+    run_dir = Path(run_dir)
+    artifacts = []
+    for path in sorted(run_dir.iterdir() if run_dir.exists() else []):
+        if path.is_file():
+            artifacts.append({"name": path.name, "size": path.stat().st_size})
+    return artifacts
+
+
+def save_artifact_version(run_dir: str | Path, name: str) -> dict[str, object]:
+    artifact_path = resolve_artifact(run_dir, name)
+    if not artifact_path.exists() or not artifact_path.is_file():
+        raise ValueError("Artifact not found")
+
+    versions_dir = _artifact_versions_dir(run_dir, name)
+    versions_dir.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now().strftime("%Y%m%dT%H%M%S%f")
+    version_name = f"{timestamp}{artifact_path.suffix or '.md'}"
+    version_path = (versions_dir / version_name).resolve()
+    _ensure_under_versions_root(run_dir, version_path)
+    version_path.write_text(artifact_path.read_text(encoding="utf-8"), encoding="utf-8")
+    return _version_metadata(run_dir, name, version_path)
+
+
+def list_artifact_versions(run_dir: str | Path, name: str) -> list[dict[str, object]]:
+    versions_dir = _artifact_versions_dir(run_dir, name)
+    if not versions_dir.exists():
+        return []
+    return [_version_metadata(run_dir, name, path) for path in sorted(versions_dir.iterdir()) if path.is_file()]
+
+
+def resolve_artifact_version(run_dir: str | Path, name: str, version_name: str) -> Path:
+    if not version_name or "/" in version_name or "\\" in version_name or version_name in {".", ".."}:
+        raise ValueError("Invalid version name")
+    if not re.fullmatch(r"[0-9T]+\.(?:md|jsonl|txt)", version_name):
+        raise ValueError("Invalid version name")
+    path = (_artifact_versions_dir(run_dir, name) / version_name).resolve()
+    _ensure_under_versions_root(run_dir, path)
+    return path
+
+
+def resolve_artifact(run_dir: str | Path, name: str) -> Path:
+    if name not in SAFE_ARTIFACTS:
+        raise ValueError("Unsupported artifact")
+    run_dir = Path(run_dir).resolve()
+    path = (run_dir / name).resolve()
+    if run_dir not in path.parents and path != run_dir:
+        raise ValueError("Invalid artifact path")
+    return path
+
+
+def _artifact_versions_dir(run_dir: str | Path, name: str) -> Path:
+    # Reuse artifact allow-list and traversal checks, then derive a directory
+    # from the canonical artifact filename. Current artifacts are flat, but this
+    # keeps version storage safe if the allow-list grows later.
+    artifact_path = resolve_artifact(run_dir, name)
+    run_dir = Path(run_dir).resolve()
+    versions_root = (run_dir / ".versions").resolve()
+    version_dir = (versions_root / artifact_path.relative_to(run_dir)).resolve()
+    _ensure_under_versions_root(run_dir, version_dir)
+    return version_dir
+
+
+def _ensure_under_versions_root(run_dir: str | Path, path: Path) -> None:
+    versions_root = (Path(run_dir).resolve() / ".versions").resolve()
+    if path != versions_root and versions_root not in path.parents:
+        raise ValueError("Invalid version path")
+
+
+def _version_metadata(run_dir: str | Path, name: str, path: Path) -> dict[str, object]:
+    path = path.resolve()
+    _ensure_under_versions_root(run_dir, path)
+    versions_root = (Path(run_dir).resolve() / ".versions").resolve()
+    version_id = path.name
+    timestamp = path.stem
+    return {
+        "artifact": name,
+        "id": version_id,
+        "name": version_id,
+        "timestamp": timestamp,
+        "size": path.stat().st_size,
+        "path": f".versions/{path.relative_to(versions_root).as_posix()}",
+    }
+
+
+def append_event(run_dir: str | Path, event_type: str, payload: dict[str, object]) -> None:
+    import json
+
+    run_dir = Path(run_dir)
+    run_dir.mkdir(parents=True, exist_ok=True)
+    event = {"type": event_type, "payload": payload, "created_at": datetime.now().isoformat(timespec="seconds")}
+    with (run_dir / "events.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps(event, ensure_ascii=False) + "\n")
+
+
+def slugify(text: str) -> str:
+    text = text.lower().strip()
+    text = re.sub(r"[^a-z0-9áäčďéíĺľňóôŕšťúýž]+", "-", text)
+    text = text.strip("-")
+    return text[:48]

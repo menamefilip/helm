@@ -1189,6 +1189,46 @@
     .task b { display: block; margin-top: 7px; font-size: 13px; line-height: 1.25; }
     .task p { color: var(--muted); font-size: 11px; margin-top: 7px; line-height: 1.35; }
     .toolbox { min-height: 0; overflow: auto; }
+    .timeline {
+      display: grid;
+      gap: 8px;
+      max-height: 30vh;
+      overflow: auto;
+    }
+    .step {
+      display: grid;
+      grid-template-columns: 24px minmax(0, 1fr);
+      gap: 8px;
+      align-items: start;
+      padding: 7px;
+      border-radius: 12px;
+      background: rgba(255,255,255,.035);
+      border: 1px solid rgba(255,255,255,.055);
+    }
+    .step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(255,255,255,.10);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 900;
+    }
+    .step h4 {
+      margin: 0;
+      color: #d8e2f0;
+      font-size: 12px;
+      line-height: 1.25;
+    }
+    .step p {
+      margin-top: 3px;
+      max-width: none;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.35;
+    }
     .right.is-console-basic .console-body { gap: 8px; }
     .right.is-console-basic .console-section { padding: 9px; }
     .right.is-console-basic .toolbox { max-height: 34vh; }

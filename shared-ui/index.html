@@ -209,7 +209,30 @@
     </div>
 
     <div class="console-body">
-      <div class="console-section" data-context-packet-panel data-console-expert-only>
+      <div class="console-section task" data-console-task>
+        <small>Current</small>
+        <b>Žiadny aktívny run</b>
+        <p>Vyber chat alebo pošli prompt. Tu bude aktuálny stav agenta, nie text chat.</p>
+      </div>
+
+      <div class="console-section toolbox" data-toolbox>
+        <div class="console-section-title"><span>Actions</span><span data-tool-count>0</span></div>
+        <div class="activity-feed" data-activity-feed>
+          <button class="activity-row is-active" type="button">
+            <span class="activity-icon">·</span>
+            <span class="activity-name">idle</span>
+            <span class="activity-target">no active events</span>
+            <span class="activity-count">—</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="console-section timeline" data-run-timeline>
+        <div class="console-section-title"><span>Run Timeline</span><span>0</span></div>
+        <div class="step"><div class="step-num">–</div><div><h4>Žiadne run eventy</h4><p>Tooly, runtime a verifikácia sa zobrazia po spustení agenta.</p></div></div>
+      </div>
+
+      <div class="console-section" data-context-packet-panel>
         <div class="console-section-title"><span>Context Packet</span><button class="mini-action" data-refresh-context-packet type="button">refresh</button></div>
         <div class="context-packet-box" data-context-packet-box><div>Vyber chat pre zobrazenie presného context packetu pred runtime.</div></div>
       </div>

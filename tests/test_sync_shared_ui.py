@@ -43,3 +43,13 @@ def test_sync_shared_ui_missing_source_fails(tmp_path, monkeypatch):
 
     with pytest.raises(SystemExit, match="Missing source UI file"):
         sync_shared_ui.copy_files(tracked, live)
+
+
+def test_chat_renderer_does_not_limit_history_to_last_four_messages():
+    app_js = (Path(__file__).resolve().parents[1] / "shared-ui" / "app.js").read_text(encoding="utf-8")
+    render_start = app_js.index("function renderChatMessages")
+    render_end = app_js.index("function scrollChatThreadAfterRender", render_start)
+    render_body = app_js[render_start:render_end]
+
+    assert ".slice(-4)" not in render_body
+    assert ".map(message => renderMessageBubble(message))" in render_body

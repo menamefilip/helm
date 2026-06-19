@@ -434,7 +434,7 @@
   function renderChatMessages(messages = activeMessages, emptyText = '') {
     const thread = document.querySelector('[data-chat-thread]');
     if (!thread) return;
-    const rows = (Array.isArray(messages) ? messages : []).slice(-4).map(message => renderMessageBubble(message));
+    const rows = (Array.isArray(messages) ? messages : []).map(message => renderMessageBubble(message));
     if (!rows.length) {
       rows.push(
         renderMessageBubble({ role: 'user', content: 'Nechajme to takto a hore pridaj Chat.' }),

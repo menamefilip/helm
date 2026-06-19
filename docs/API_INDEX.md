@@ -7,6 +7,8 @@ Project: HELM
 
 - `GET /` — defined in `app/main.py`
 - `GET /health` — defined in `app/main.py`
+- `GET /styles.css` — defined in `app/main.py`
+- `GET /app.js` — defined in `app/main.py`
 - `GET /api/state` — defined in `app/main.py`
 - `GET /api/settings` — defined in `app/main.py`
 - `PATCH /api/settings` — defined in `app/main.py`

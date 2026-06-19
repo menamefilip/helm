@@ -77,6 +77,8 @@ DEFAULT_DB = Path(os.getenv("BOB_WORKSPACE_DB", "/home/filip/bob-workspace/data/
 DEFAULT_WORKSPACE_ROOT = Path(os.getenv("HELM_WORKSPACE_ROOT", "/home/filip/helm"))
 SHARED_UI_ROOT = Path("/home/filip/ObsidianVault/Bob-File-Share")
 SHARED_UI = SHARED_UI_ROOT / "index.html"
+SHARED_UI_STYLES = SHARED_UI_ROOT / "styles.css"
+SHARED_UI_SCRIPT = SHARED_UI_ROOT / "app.js"
 SHARED_UI_ASSETS = SHARED_UI_ROOT / "assets"
 STAGE_SEQUENCE = ["input", "plan", "execute", "review", "final_output"]
 STAGE_LABELS = {
@@ -113,6 +115,18 @@ def create_app(
         if SHARED_UI.exists():
             return FileResponse(SHARED_UI)
         return {"service": "helm-api", "ui": "not_found"}
+
+    @app.get("/styles.css")
+    def shared_ui_styles():
+        if SHARED_UI_STYLES.exists():
+            return FileResponse(SHARED_UI_STYLES, media_type="text/css")
+        raise HTTPException(status_code=404, detail="Shared UI stylesheet not found")
+
+    @app.get("/app.js")
+    def shared_ui_script():
+        if SHARED_UI_SCRIPT.exists():
+            return FileResponse(SHARED_UI_SCRIPT, media_type="application/javascript")
+        raise HTTPException(status_code=404, detail="Shared UI script not found")
 
     @app.get("/health")
     def health():

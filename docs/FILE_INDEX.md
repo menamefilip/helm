@@ -35,6 +35,11 @@ Root: `/home/filip/bob-workspace`
 
 ## other
 
+- `shared-ui/index.html` — HTML shell for shared Helm UI; syncs to Bob-File-Share
+- `shared-ui/styles.css` — shared Helm UI styles
+- `shared-ui/app.js` — shared Helm UI browser logic
+- `docs/UI_INDEX.md` — first-stop map for UI sections/symbols
+- `docs/TOKEN_USAGE_OPTIMIZATION.md` — token discipline for UI, skills, and session search
 - `requirements.txt` — 5 lines; 29 bytes
 
 ## python/module

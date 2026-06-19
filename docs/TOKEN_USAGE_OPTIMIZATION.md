@@ -16,18 +16,17 @@ Goal: keep Bob/Helm work fast and cheap without losing grounding.
 - Do not read the whole file.
 - Use `search_files` for anchors, then `read_file` with bounded offsets.
 - Prefer DOM/browser assertions for UI state instead of re-reading the whole HTML.
-- Git-tracked source mirror now lives at `shared-ui/index.html`.
-- Live target remains `~/ObsidianVault/Bob-File-Share/index.html`.
+- Git-tracked source now lives under `shared-ui/`.
+- Live target remains `~/ObsidianVault/Bob-File-Share/`.
+- Use `docs/UI_INDEX.md` as the first-stop map before opening UI files.
 - Use `python scripts/sync_shared_ui.py --check` before/after UI work.
-- Default sync direction is `shared-ui/index.html` -> live Obsidian target.
-- Use `python scripts/sync_shared_ui.py --pull` only when the live file was intentionally edited first.
-- Next refactor target: split the monolith into owned slices:
-  - `shared-ui/styles.css`
-  - `shared-ui/app.js`
-  - `shared-ui/console.js`
-  - `shared-ui/workspace.js`
-  - `shared-ui/index.html`
-- Until split exists, maintain a section map in `docs/UI_INDEX.md` with line anchors for Agent Console, workspace tabs, settings, API calls, and layout controls.
+- Default sync direction is `shared-ui/*` -> live Obsidian target.
+- Use `python scripts/sync_shared_ui.py --pull` only when the live files were intentionally edited first.
+- The old monolith has been split into:
+  - `shared-ui/index.html` — HTML shell/markup
+  - `shared-ui/styles.css` — styles/layout/theme
+  - `shared-ui/app.js` — browser behavior/API/rendering logic
+- Future refinement can split `app.js` into `console.js`, `workspace.js`, and API modules once a bundling/import strategy is chosen.
 
 ### 2. Skills
 

@@ -19,8 +19,8 @@ Compact current-state context for agents working in this codebase. Read this bef
 ## Detected Shape
 
 - Scanned files: 17+ docs updated after Tutor removal / Console Basic-Expert
-- API routes detected: 66
-- Frontend fetch calls detected: 91
+- API routes detected: 68
+- Frontend fetch calls detected: 91; UI source split into tracked shared-ui files
 - DB/table hints detected: 23
 - Large files: 3
 
@@ -29,7 +29,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 - Tutor policy/gate has been removed from live Helm: no `app/tutor_policy.py`, no `/api/tutor/classify`, no LEARN-mode tutor gating, and no tutor workflow/contract injection.
 - M14 TEAM Workflow Skeleton has started: `POST /api/runs/{run_id}/team-workflow-template` initializes planner/executor/reviewer/verifier steps with explicit self-report vs verified-evidence boundary.
 - Learning-mode run creation now behaves like normal run creation: it records run/workflow/runtime-contract events without school-specific finished-output blocking.
-- Agent Console now has Basic/Expert toggle: Basic keeps status/context/artifacts/controls; Expert hides current/context/artifact identity blocks and prioritizes safe Thinking summaries + Tool Calls.
+- Agent Console has Basic/Expert toggle: Basic keeps status/context/artifacts/controls; Expert hides current/context/artifact identity blocks and prioritizes safe Thinking summaries + Tool Calls. Shared UI is split into `shared-ui/index.html`, `shared-ui/styles.css`, `shared-ui/app.js`; use `docs/UI_INDEX.md`.
 
 ## Key Files
 

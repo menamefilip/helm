@@ -46,6 +46,22 @@ def test_index_serves_shared_helm_ui(tmp_path):
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
     assert "Helm" in response.text
+    assert 'href="styles.css"' in response.text
+    assert 'src="app.js"' in response.text
+
+
+def test_shared_ui_split_css_and_js_are_served(tmp_path):
+    client, _ = make_client(tmp_path)
+
+    css = client.get("/styles.css")
+    js = client.get("/app.js")
+
+    assert css.status_code == 200
+    assert "text/css" in css.headers["content-type"]
+    assert "Agent Console" in css.text
+    assert js.status_code == 200
+    assert "javascript" in js.headers["content-type"]
+    assert "renderRunEvents" in js.text
 
 
 def test_shared_ui_assets_are_served(tmp_path):

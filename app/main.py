@@ -87,7 +87,7 @@ STAGE_LABELS = {
     "review": "Review",
     "final_output": "Final output",
 }
-DEFAULT_RUNTIME_COMMAND = ("hermes", "-z")
+DEFAULT_RUNTIME_COMMAND = ("helmdev", "-z")
 
 
 def _runtime_command(runtime_command: Sequence[str] | str | None = None) -> tuple[str, ...]:
@@ -1945,11 +1945,22 @@ def _run_runtime_bridge_worker(db_path: Path, run_id: int, command: Sequence[str
         _finalize_runtime_bridge(conn, run, result)
 
 
+def _runtime_launcher_prompt(input_path: Path) -> str:
+    return (
+        "You are Bob running inside Helm. Before answering, read the complete Helm runtime input "
+        f"from `HELM_INPUT_PATH` (`{input_path}`) and follow that file as the source of truth. "
+        "It contains the user prompt, project context, workflow governance, runtime contracts, and policies. "
+        "Do not rely only on this launcher prompt."
+    )
+
+
 def _execute_runtime_process(run: dict, command: Sequence[str], timeout_seconds: int) -> dict[str, object]:
     run_id = run["id"]
     artifact_path = Path(run["artifact_path"])
     runtime_events_path = artifact_path / "runtime-events.jsonl"
     prompt = run.get("prompt") or ""
+    input_path = artifact_path / "input.md"
+    runtime_prompt = _runtime_launcher_prompt(input_path)
     env = os.environ.copy()
     env.update(
         {
@@ -1957,14 +1968,14 @@ def _execute_runtime_process(run: dict, command: Sequence[str], timeout_seconds:
             "HELM_RUN_MODE": run.get("mode") or "work",
             "HELM_RUN_PROMPT": prompt,
             "HELM_ARTIFACT_PATH": str(artifact_path),
-            "HELM_INPUT_PATH": str(artifact_path / "input.md"),
+            "HELM_INPUT_PATH": str(input_path),
             "HELM_RUN_CONTRACT_PATH": str(artifact_path / "run-contract.md"),
             "HELM_RUNTIME_EVENTS_JSONL": str(runtime_events_path),
         }
     )
     try:
         completed = subprocess.run(
-            [*command, prompt],
+            [*command, runtime_prompt],
             cwd=str(artifact_path),
             env=env,
             text=True,

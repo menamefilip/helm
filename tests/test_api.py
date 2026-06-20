@@ -7,7 +7,7 @@ import time
 from fastapi.testclient import TestClient
 
 from app.db import connect, init_db
-from app.main import create_app
+from app.main import create_app, _runtime_command
 
 
 def make_client(tmp_path, **app_kwargs):
@@ -285,12 +285,15 @@ def test_run_creation_loads_workflow_governance_into_input_contract_and_events(t
     assert "system/policies/autonomy-lanes.md" in input_md
     assert "system/policies/knowledge-routing.md" in input_md
     assert "system/policies/ui-architecture.md" in input_md
+    assert "system/policies/environment-routing.md" in input_md
     assert "system/failure-patterns.md" in input_md
     assert "Green lane" in input_md
     assert "Memory ukladaj iba pre stabilné fakty" in input_md
     assert "Center workspace panel contains the user-facing text chat" in input_md
     assert "Right Agent Console is for agent observability" in input_md
     assert "Do not duplicate the text chat inside Agent Console" in input_md
+    assert "Helm Live is the stable user-facing environment" in input_md
+    assert "Any task that modifies Helm/Bob code" in input_md
 
     run_contract = client.get(f"/api/runs/{run['id']}/artifacts/run-contract.md").json()["content"]
     assert "# Run Contract" in run_contract
@@ -310,6 +313,7 @@ def test_run_creation_loads_workflow_governance_into_input_contract_and_events(t
         "system/policies/autonomy-lanes.md",
         "system/policies/knowledge-routing.md",
         "system/policies/ui-architecture.md",
+        "system/policies/environment-routing.md",
         "system/failure-patterns.md",
     }
 
@@ -796,6 +800,50 @@ def test_chat_context_meter_returns_real_counts(tmp_path):
     assert data["used_chars"] >= len("abc") + len("context text")
     assert data["limit_chars"] > data["used_chars"]
     assert 0 < data["percent"] <= 100
+
+
+def test_default_runtime_command_uses_helmdev_profile_alias(monkeypatch):
+    monkeypatch.delenv("HELM_RUNTIME_COMMAND", raising=False)
+
+    assert _runtime_command() == ("helmdev", "-z")
+
+
+def test_runtime_command_env_override_still_takes_precedence(monkeypatch):
+    monkeypatch.setenv("HELM_RUNTIME_COMMAND", "custom-agent -z")
+
+    assert _runtime_command() == ("custom-agent", "-z")
+
+
+def test_runtime_bridge_dispatches_input_path_launcher_to_runtime_command(tmp_path):
+    fake_runtime = tmp_path / "capture_runtime_input.py"
+    captured_prompt = tmp_path / "captured_prompt.md"
+    captured_input = tmp_path / "captured_input.md"
+    fake_runtime.write_text(
+        "import os, pathlib, sys\n"
+        f"pathlib.Path({str(captured_prompt)!r}).write_text(sys.argv[1], encoding='utf-8')\n"
+        f"pathlib.Path({str(captured_input)!r}).write_text(pathlib.Path(os.environ['HELM_INPUT_PATH']).read_text(encoding='utf-8'), encoding='utf-8')\n"
+        "print('captured runtime launcher')\n",
+        encoding="utf-8",
+    )
+    client, _ = make_client(tmp_path, runtime_command=[sys.executable, str(fake_runtime)])
+    chat_id = client.get("/api/state").json()["projects"][0]["chats"][0]["id"]
+    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "sideproject", "prompt": "Migrate Helm runtime"}).json()
+
+    started = client.post(f"/api/runs/{run['id']}/runtime/start", json={"timeout_seconds": 10, "confirmed_external_runtime": True})
+
+    assert started.status_code == 202
+    wait_for_run_status(client, run["id"], "review")
+    launcher_prompt = captured_prompt.read_text(encoding="utf-8")
+    dispatched_input = captured_input.read_text(encoding="utf-8")
+    assert "read the complete Helm runtime input" in launcher_prompt
+    assert "HELM_INPUT_PATH" in launcher_prompt
+    assert "input.md" in launcher_prompt
+    assert len(launcher_prompt) < 1000
+    assert dispatched_input.startswith("# Input")
+    assert "## Workflow governance" in dispatched_input
+    assert "## Runtime contracts" in dispatched_input
+    assert "system/policies/environment-routing.md" in dispatched_input
+    assert "Prompt:\n\nMigrate Helm runtime" in dispatched_input
 
 
 def test_runtime_bridge_runs_configured_command_and_writes_output_artifact(tmp_path):

@@ -93,6 +93,9 @@ def create_run_artifacts(
     prompt: str,
     mode: str,
     project_context: str = "",
+    project_map_docs: list[dict[str, object]] | None = None,
+    workflow_policies: list[dict[str, str]] | None = None,
+    runtime_contracts: list[dict[str, str]] | None = None,
 ) -> Path:
     root = bootstrap_workspace(root)
     slug = slugify(prompt) or "run"
@@ -100,15 +103,15 @@ def create_run_artifacts(
     run_dir = root / "runs" / f"{date}-{run_id:04d}-{slug}"
     run_dir.mkdir(parents=True, exist_ok=True)
     context_section = f"\n## Project context\n\n{project_context}\n" if project_context else ""
-    navigation_section = render_context_navigation(load_project_map_docs(root))
-    workflow_section = render_workflow_policies(load_workflow_policies(root))
-    contracts_section = render_runtime_contracts(load_runtime_contracts())
-    ensure_file(run_dir / "input.md", f"# Input\n\nMode: {mode}\n{context_section}{navigation_section}{workflow_section}{contracts_section}\nPrompt:\n\n{prompt}\n")
-    ensure_file(run_dir / "run-contract.md", render_run_contract(prompt, mode, project_context))
-    ensure_file(run_dir / "plan.md", "# Plan\n\n_TODO: Bob navrhne ďalší krok._\n")
-    ensure_file(run_dir / "output.md", "# Output\n\n_TODO: výstup stage._\n")
-    ensure_file(run_dir / "review.md", "# Review\n\n_TODO: review gate._\n")
-    ensure_file(run_dir / "events.jsonl", "")
+    navigation_section = render_context_navigation(project_map_docs if project_map_docs is not None else load_project_map_docs(root))
+    workflow_section = render_workflow_policies(workflow_policies if workflow_policies is not None else load_workflow_policies(root))
+    contracts_section = render_runtime_contracts(runtime_contracts if runtime_contracts is not None else load_runtime_contracts())
+    (run_dir / "events.jsonl").write_text("", encoding="utf-8")
+    (run_dir / "input.md").write_text(f"# Input\n\nMode: {mode}\n{context_section}{navigation_section}{workflow_section}{contracts_section}\nPrompt:\n\n{prompt}\n", encoding="utf-8")
+    (run_dir / "run-contract.md").write_text(render_run_contract(prompt, mode, project_context), encoding="utf-8")
+    (run_dir / "plan.md").write_text("# Plan\n\n_TODO: Bob navrhne ďalší krok._\n", encoding="utf-8")
+    (run_dir / "output.md").write_text("# Output\n\n_TODO: výstup stage._\n", encoding="utf-8")
+    (run_dir / "review.md").write_text("# Review\n\n_TODO: review gate._\n", encoding="utf-8")
     append_event(run_dir, "artifacts_initialized", {"mode": mode})
     return run_dir
 
@@ -125,6 +128,7 @@ WORKFLOW_POLICY_PATHS = [
 ]
 
 PROJECT_MAP_DOC_PATHS = [
+    "docs/HELM_SYSTEM_MAP.md",
     "docs/HELM_CONTEXT.md",
     "docs/FILE_INDEX.md",
     "docs/API_INDEX.md",
@@ -195,11 +199,12 @@ def render_context_navigation(map_docs: list[dict[str, object]]) -> str:
         "Use these project maps before broad source inspection. They are the token-saving navigation layer for Helm: identify the owning file/API/UI area first, then read only targeted chunks instead of full large files.",
         "",
         "Required navigation order:",
-        "1. Start with `docs/HELM_CONTEXT.md` for current architecture/status.",
-        "2. Use `docs/FILE_INDEX.md` to choose exact files and bounded line ranges.",
-        "3. Use `docs/API_INDEX.md` for backend endpoints/contracts.",
-        "4. Use `docs/UI_INDEX.md` for shared-ui symbols, DOM contracts, and browser-smoke targets.",
-        "5. Use `docs/TOKEN_USAGE_OPTIMIZATION.md` to keep reads/searches chunked and evidence-based.",
+        "1. Start with `docs/HELM_SYSTEM_MAP.md` for source-of-truth routing and safe-read rules.",
+        "2. Read `docs/HELM_CONTEXT.md` for current architecture/status.",
+        "3. Use `docs/FILE_INDEX.md` to choose exact files and bounded line ranges.",
+        "4. Use `docs/API_INDEX.md` for backend endpoints/contracts.",
+        "5. Use `docs/UI_INDEX.md` for shared-ui symbols, DOM contracts, and browser-smoke targets.",
+        "6. Use `docs/TOKEN_USAGE_OPTIMIZATION.md` to keep reads/searches chunked and evidence-based.",
     ]
     for doc in map_docs:
         sections.extend(["", f"### {doc['path']}", "", str(doc["content"]).strip()])

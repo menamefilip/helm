@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.db import connect, init_db
 from app.main import create_app, _runtime_command
+from app.workspace import PROJECT_MAP_DOC_PATHS
 
 
 def make_client(tmp_path, **app_kwargs):
@@ -276,6 +277,7 @@ def test_run_creation_loads_workflow_governance_into_input_contract_and_events(t
     client, workspace_root = make_client(tmp_path)
     docs = workspace_root / "docs"
     docs.mkdir()
+    (docs / "HELM_SYSTEM_MAP.md").write_text("# HELM_SYSTEM_MAP\n\nUnique source routing beacon.", encoding="utf-8")
     (docs / "HELM_CONTEXT.md").write_text("# HELM_CONTEXT\n\nUnique Helm architecture beacon.", encoding="utf-8")
     (docs / "FILE_INDEX.md").write_text("# FILE_INDEX\n\nUnique file navigation beacon.", encoding="utf-8")
     (docs / "API_INDEX.md").write_text("# API_INDEX\n\nUnique API endpoint beacon.", encoding="utf-8")
@@ -303,12 +305,14 @@ def test_run_creation_loads_workflow_governance_into_input_contract_and_events(t
     assert "Any task that modifies Helm/Bob code" in input_md
     assert "## Context navigation maps" in input_md
     assert "Use these project maps before broad source inspection" in input_md
+    assert "docs/HELM_SYSTEM_MAP.md" in input_md
     assert "docs/HELM_CONTEXT.md" in input_md
     assert "docs/FILE_INDEX.md" in input_md
     assert "docs/API_INDEX.md" in input_md
     assert "docs/UI_INDEX.md" in input_md
     assert "docs/TOKEN_USAGE_OPTIMIZATION.md" in input_md
     assert "read only targeted chunks instead of full large files" in input_md
+    assert "Unique source routing beacon" in input_md
     assert "Unique Helm architecture beacon" in input_md
     assert "Unique file navigation beacon" in input_md
     assert "Unique API endpoint beacon" in input_md
@@ -330,6 +334,7 @@ def test_run_creation_loads_workflow_governance_into_input_contract_and_events(t
     workflow_payloads = [json.loads(event["payload_json"]) for event in events if event["type"] == "workflow_policy_loaded"]
     map_payloads = [json.loads(event["payload_json"]) for event in events if event["type"] == "context_map_loaded"]
     assert {payload["path"] for payload in map_payloads} >= {
+        "docs/HELM_SYSTEM_MAP.md",
         "docs/HELM_CONTEXT.md",
         "docs/FILE_INDEX.md",
         "docs/API_INDEX.md",
@@ -337,6 +342,9 @@ def test_run_creation_loads_workflow_governance_into_input_contract_and_events(t
         "docs/TOKEN_USAGE_OPTIMIZATION.md",
     }
     assert {payload["source"] for payload in map_payloads} == {"workspace"}
+    input_section_order = [input_md.index(f"### {path}") for path in PROJECT_MAP_DOC_PATHS]
+    assert input_section_order == sorted(input_section_order)
+    assert [payload["path"] for payload in map_payloads] == PROJECT_MAP_DOC_PATHS
     assert all(payload["source_path"].startswith(str(workspace_root / "docs")) for payload in map_payloads)
     assert all(payload["truncated"] is False for payload in map_payloads)
     assert {payload["path"] for payload in workflow_payloads} >= {
@@ -891,9 +899,14 @@ def test_runtime_bridge_dispatches_input_path_launcher_to_runtime_command(tmp_pa
     dispatched_input = captured_input.read_text(encoding="utf-8")
     assert "read the complete Helm runtime input" in launcher_prompt
     assert "HELM_INPUT_PATH" in launcher_prompt
+    assert "context navigation maps" in launcher_prompt
+    assert "HELM_SYSTEM_MAP" in launcher_prompt
+    assert "file/API/UI indexes" in launcher_prompt
     assert "input.md" in launcher_prompt
     assert len(launcher_prompt) < 1000
     assert dispatched_input.startswith("# Input")
+    assert "## Context navigation maps" in dispatched_input
+    assert "docs/HELM_SYSTEM_MAP.md" in dispatched_input
     assert "## Workflow governance" in dispatched_input
     assert "## Runtime contracts" in dispatched_input
     assert "system/policies/environment-routing.md" in dispatched_input

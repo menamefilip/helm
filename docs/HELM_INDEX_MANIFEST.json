@@ -2,16 +2,26 @@
   "project": "HELM",
   "root": "/home/filip/bob-workspace",
   "docs_dir": "/home/filip/bob-workspace/docs",
-  "generated_at": "2026-06-18 17:32:08",
+  "generated_at": "2026-06-20 runtime-map-alignment",
   "files_scanned": 17,
-  "routes_detected": 67,
-  "fetches_detected": 92,
+  "routes_detected": 68,
+  "fetches_detected": 91,
   "tables_detected": 23,
   "large_files": 3,
-  "outputs": [
+  "runtime_map_order": [
+    "/home/filip/bob-workspace/docs/HELM_SYSTEM_MAP.md",
     "/home/filip/bob-workspace/docs/HELM_CONTEXT.md",
     "/home/filip/bob-workspace/docs/FILE_INDEX.md",
     "/home/filip/bob-workspace/docs/API_INDEX.md",
-    "/home/filip/bob-workspace/docs/HELM_SYSTEM_MAP.md"
+    "/home/filip/bob-workspace/docs/UI_INDEX.md",
+    "/home/filip/bob-workspace/docs/TOKEN_USAGE_OPTIMIZATION.md"
+  ],
+  "outputs": [
+    "/home/filip/bob-workspace/docs/HELM_SYSTEM_MAP.md",
+    "/home/filip/bob-workspace/docs/HELM_CONTEXT.md",
+    "/home/filip/bob-workspace/docs/FILE_INDEX.md",
+    "/home/filip/bob-workspace/docs/API_INDEX.md",
+    "/home/filip/bob-workspace/docs/UI_INDEX.md",
+    "/home/filip/bob-workspace/docs/TOKEN_USAGE_OPTIMIZATION.md"
   ]
 }

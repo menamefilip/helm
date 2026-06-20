@@ -840,12 +840,18 @@ def create_app(
             (chat_id, "queued", run_mode, prompt, "input", "active"),
         )
         run_id = cur.lastrowid
+        project_map_docs = load_project_map_docs(app.state.workspace_root)
+        workflow_policies = load_workflow_policies(app.state.workspace_root)
+        runtime_contracts = load_runtime_contracts()
         artifact_dir = create_run_artifacts(
             app.state.workspace_root,
             run_id,
             prompt,
             run_mode,
             project_context,
+            project_map_docs=project_map_docs,
+            workflow_policies=workflow_policies,
+            runtime_contracts=runtime_contracts,
         )
         conn.execute("UPDATE runs SET artifact_path = ? WHERE id = ?", (str(artifact_dir), run_id))
         conn.execute(
@@ -873,7 +879,7 @@ def create_app(
             {"artifact": "run-contract.md", "mode": run_mode},
             str(artifact_dir),
         )
-        for map_doc in load_project_map_docs(app.state.workspace_root):
+        for map_doc in project_map_docs:
             _record_run_event(
                 conn,
                 run_id,
@@ -889,7 +895,7 @@ def create_app(
                 },
                 str(artifact_dir),
             )
-        for policy in load_workflow_policies(app.state.workspace_root):
+        for policy in workflow_policies:
             _record_run_event(
                 conn,
                 run_id,
@@ -897,7 +903,7 @@ def create_app(
                 {"name": policy["name"], "path": policy["path"], "size": len(policy["content"])},
                 str(artifact_dir),
             )
-        for contract in load_runtime_contracts():
+        for contract in runtime_contracts:
             _record_run_event(
                 conn,
                 run_id,
@@ -1966,7 +1972,8 @@ def _runtime_launcher_prompt(input_path: Path) -> str:
     return (
         "You are Bob running inside Helm. Before answering, read the complete Helm runtime input "
         f"from `HELM_INPUT_PATH` (`{input_path}`) and follow that file as the source of truth. "
-        "It contains the user prompt, project context, workflow governance, runtime contracts, and policies. "
+        "It contains the user prompt, project context, context navigation maps (including HELM_SYSTEM_MAP), "
+        "file/API/UI indexes, token/chunking rules, workflow governance, runtime contracts, and policies. "
         "Do not rely only on this launcher prompt."
     )
 

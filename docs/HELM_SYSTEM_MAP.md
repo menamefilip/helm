@@ -9,6 +9,8 @@ Root: `/home/filip/bob-workspace`
 - `HELM_CONTEXT.md` — compact project state and safety rules.
 - `FILE_INDEX.md` — owner files, symbols, large-file warnings.
 - `API_INDEX.md` — backend routes, frontend calls, DB/table hints.
+- `UI_INDEX.md` — shared UI symbols/DOM/browser-smoke map.
+- `TOKEN_USAGE_OPTIMIZATION.md` — chunked-read and low-token workflow rules.
 
 ## Agent Workflow
 

@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.db import connect, init_db
 from app.main import create_app, _runtime_command
-from app.workspace import PROJECT_MAP_DOC_PATHS
+from app.workspace import PROJECT_MAP_DOC_PATHS, load_retrieved_context_chunks, render_retrieved_context
 
 
 def make_client(tmp_path, **app_kwargs):
@@ -365,6 +365,88 @@ def test_run_creation_loads_workflow_governance_into_input_contract_and_events(t
 
     audit_events = [json.loads(line)["type"] for line in client.get(f"/api/runs/{run['id']}/artifacts/events.jsonl").json()["content"].splitlines()]
     assert audit_events.count("run_contract_initialized") == 1
+
+
+def test_run_creation_injects_hybrid_retrieved_chunks_and_events(tmp_path):
+    client, workspace_root = make_client(tmp_path)
+    (workspace_root / "app").mkdir()
+    (workspace_root / "shared-ui").mkdir()
+    (workspace_root / "tests").mkdir()
+    (workspace_root / "app" / "main.py").write_text(
+        "def unrelated():\n    return 'ignore me'\n\n"
+        "def runtime_event_polling_bridge():\n"
+        "    agent_console_runtime_event_polling = 'UNIQUE_BACKEND_RUNTIME_EVENT_BEACON'\n"
+        "    return agent_console_runtime_event_polling\n",
+        encoding="utf-8",
+    )
+    (workspace_root / "shared-ui" / "app.js").write_text(
+        "function renderRunEvents(events) {\n"
+        "  const agentConsolePolling = 'UNIQUE_UI_AGENT_CONSOLE_BEACON';\n"
+        "  return events.map((event) => agentConsolePolling + event.type);\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    (workspace_root / "tests" / "test_api.py").write_text(
+        "def test_runtime_event_polling_regression():\n"
+        "    assert 'UNIQUE_TEST_POLLING_BEACON'\n",
+        encoding="utf-8",
+    )
+    chat_id = client.get("/api/state").json()["projects"][0]["chats"][0]["id"]
+
+    run = client.post(
+        f"/api/chats/{chat_id}/runs",
+        json={"mode": "sideproject", "prompt": "fix Agent Console runtime event polling regression"},
+    ).json()
+
+    input_md = client.get(f"/api/runs/{run['id']}/artifacts/input.md").json()["content"]
+    assert "## Retrieved relevant chunks" in input_md
+    assert "Hybrid local retriever output" in input_md
+    assert "UNIQUE_BACKEND_RUNTIME_EVENT_BEACON" in input_md
+    assert "UNIQUE_UI_AGENT_CONSOLE_BEACON" in input_md
+    assert "UNIQUE_TEST_POLLING_BEACON" in input_md
+    assert "def unrelated" not in input_md
+    events = client.get(f"/api/runs/{run['id']}/events").json()["events"]
+    retrieved_payloads = [json.loads(event["payload_json"]) for event in events if event["type"] == "retrieved_context_chunk"]
+    assert {payload["path"] for payload in retrieved_payloads} >= {"app/main.py", "shared-ui/app.js", "tests/test_api.py"}
+    assert all(payload["score"] > 0 for payload in retrieved_payloads)
+    assert all("start_line" in payload and "end_line" in payload for payload in retrieved_payloads)
+
+
+def test_hybrid_retrieval_allows_helm_live_root_fallback(tmp_path, monkeypatch):
+    fallback_root = tmp_path / "repo"
+    (fallback_root / "app").mkdir(parents=True)
+    (fallback_root / "app" / "main.py").write_text(
+        "def runtime_event_polling_bridge():\n"
+        "    agent_console_runtime_event_polling = 'LIVE_ROOT_FALLBACK_BEACON'\n"
+        "    return agent_console_runtime_event_polling\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("HELM_PROJECT_DOCS_ROOT", str(fallback_root))
+    monkeypatch.delenv("HELM_WORKSPACE_ROOT", raising=False)
+
+    chunks = load_retrieved_context_chunks(
+        "/home/filip/helm-live",
+        "fix Agent Console runtime event polling regression",
+    )
+
+    assert chunks
+    assert chunks[0]["source_path"] == str(fallback_root / "app" / "main.py")
+    assert "LIVE_ROOT_FALLBACK_BEACON" in str(chunks[0]["content"])
+
+
+def test_retrieved_context_uses_safe_markdown_fences_for_embedded_code_blocks():
+    rendered = render_retrieved_context([
+        {
+            "path": "docs/HELM_SYSTEM_MAP.md",
+            "source_path": "/tmp/HELM_SYSTEM_MAP.md",
+            "start_line": 1,
+            "end_line": 5,
+            "score": 9,
+            "content": "# Example\n```bash\npytest -q\n```",
+        }
+    ])
+
+    assert "````\n# Example\n```bash\npytest -q\n```\n````" in rendered
 
 
 def test_run_creation_truncates_large_context_map_doc_in_input_and_events(tmp_path):
@@ -887,7 +969,13 @@ def test_runtime_bridge_dispatches_input_path_launcher_to_runtime_command(tmp_pa
         "print('captured runtime launcher')\n",
         encoding="utf-8",
     )
-    client, _ = make_client(tmp_path, runtime_command=[sys.executable, str(fake_runtime)])
+    client, workspace_root = make_client(tmp_path, runtime_command=[sys.executable, str(fake_runtime)])
+    (workspace_root / "app").mkdir()
+    (workspace_root / "app" / "main.py").write_text(
+        "def migrate_runtime_bridge():\n"
+        "    return 'UNIQUE_DISPATCH_RETRIEVED_CHUNK'\n",
+        encoding="utf-8",
+    )
     chat_id = client.get("/api/state").json()["projects"][0]["chats"][0]["id"]
     run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "sideproject", "prompt": "Migrate Helm runtime"}).json()
 
@@ -900,6 +988,7 @@ def test_runtime_bridge_dispatches_input_path_launcher_to_runtime_command(tmp_pa
     assert "read the complete Helm runtime input" in launcher_prompt
     assert "HELM_INPUT_PATH" in launcher_prompt
     assert "context navigation maps" in launcher_prompt
+    assert "hybrid retrieved source chunks" in launcher_prompt
     assert "HELM_SYSTEM_MAP" in launcher_prompt
     assert "file/API/UI indexes" in launcher_prompt
     assert "input.md" in launcher_prompt
@@ -907,6 +996,8 @@ def test_runtime_bridge_dispatches_input_path_launcher_to_runtime_command(tmp_pa
     assert dispatched_input.startswith("# Input")
     assert "## Context navigation maps" in dispatched_input
     assert "docs/HELM_SYSTEM_MAP.md" in dispatched_input
+    assert "## Retrieved relevant chunks" in dispatched_input
+    assert "UNIQUE_DISPATCH_RETRIEVED_CHUNK" in dispatched_input
     assert "## Workflow governance" in dispatched_input
     assert "## Runtime contracts" in dispatched_input
     assert "system/policies/environment-routing.md" in dispatched_input

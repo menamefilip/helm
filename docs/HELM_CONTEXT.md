@@ -11,7 +11,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 ## Operating Rules
 
 - Treat `HELM_SYSTEM_MAP.md`, this file, `FILE_INDEX.md`, `API_INDEX.md`, `UI_INDEX.md`, and `TOKEN_USAGE_OPTIMIZATION.md` as the first-stop runtime/project map.
-- For files marked large, inspect symbols/headings first and read bounded chunks.
+- Runtime also injects a lightweight `## Retrieved relevant chunks` section selected by hybrid keyword/symbol/heading retrieval from source/docs; treat those chunks as starting evidence and read bounded source ranges before editing.
 - Do not rely on old chat history when this index exists; verify against code.
 - For UI changes, run syntax checks and browser smoke tests when applicable.
 - For backend/API changes, update tests and `API_INDEX.md` together.

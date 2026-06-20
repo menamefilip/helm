@@ -64,6 +64,7 @@ from .workspace import (
     list_artifact_versions,
     list_artifacts,
     load_project_map_docs,
+    load_retrieved_context_chunks,
     load_runtime_contracts,
     load_workflow_policies,
     resolve_artifact,
@@ -841,6 +842,7 @@ def create_app(
         )
         run_id = cur.lastrowid
         project_map_docs = load_project_map_docs(app.state.workspace_root)
+        retrieved_context_chunks = load_retrieved_context_chunks(app.state.workspace_root, prompt)
         workflow_policies = load_workflow_policies(app.state.workspace_root)
         runtime_contracts = load_runtime_contracts()
         artifact_dir = create_run_artifacts(
@@ -850,6 +852,7 @@ def create_app(
             run_mode,
             project_context,
             project_map_docs=project_map_docs,
+            retrieved_context_chunks=retrieved_context_chunks,
             workflow_policies=workflow_policies,
             runtime_contracts=runtime_contracts,
         )
@@ -892,6 +895,22 @@ def create_app(
                     "size": len(str(map_doc["content"])),
                     "original_size": map_doc["original_size"],
                     "truncated": map_doc["truncated"],
+                },
+                str(artifact_dir),
+            )
+        for chunk in retrieved_context_chunks:
+            _record_run_event(
+                conn,
+                run_id,
+                "retrieved_context_chunk",
+                {
+                    "path": chunk["path"],
+                    "source_path": chunk["source_path"],
+                    "start_line": chunk["start_line"],
+                    "end_line": chunk["end_line"],
+                    "score": chunk["score"],
+                    "truncated": chunk["truncated"],
+                    "size": len(str(chunk["content"])),
                 },
                 str(artifact_dir),
             )
@@ -1973,7 +1992,7 @@ def _runtime_launcher_prompt(input_path: Path) -> str:
         "You are Bob running inside Helm. Before answering, read the complete Helm runtime input "
         f"from `HELM_INPUT_PATH` (`{input_path}`) and follow that file as the source of truth. "
         "It contains the user prompt, project context, context navigation maps (including HELM_SYSTEM_MAP), "
-        "file/API/UI indexes, token/chunking rules, workflow governance, runtime contracts, and policies. "
+        "hybrid retrieved source chunks, file/API/UI indexes, token/chunking rules, workflow governance, runtime contracts, and policies. "
         "Do not rely only on this launcher prompt."
     )
 

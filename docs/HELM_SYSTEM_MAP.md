@@ -12,6 +12,12 @@ Root: `/home/filip/bob-workspace`
 - `UI_INDEX.md` — shared UI symbols/DOM/browser-smoke map.
 - `TOKEN_USAGE_OPTIMIZATION.md` — chunked-read and low-token workflow rules.
 
+## Runtime Context Retrieval
+
+- `input.md` includes the map stack first, then `## Retrieved relevant chunks` from a local hybrid retriever.
+- Retriever sources are allowlisted Helm source/docs paths (`app/`, `shared-ui/`, `tests/test_api.py`, and core docs).
+- Selection is deterministic keyword/symbol/heading scoring, not embeddings/vector DB; use it as a cheap starting layer and verify exact lines before edits.
+
 ## Agent Workflow
 
 1. Read this system map.

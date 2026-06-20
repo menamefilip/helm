@@ -94,6 +94,7 @@ def create_run_artifacts(
     mode: str,
     project_context: str = "",
     project_map_docs: list[dict[str, object]] | None = None,
+    retrieved_context_chunks: list[dict[str, object]] | None = None,
     workflow_policies: list[dict[str, str]] | None = None,
     runtime_contracts: list[dict[str, str]] | None = None,
 ) -> Path:
@@ -104,10 +105,11 @@ def create_run_artifacts(
     run_dir.mkdir(parents=True, exist_ok=True)
     context_section = f"\n## Project context\n\n{project_context}\n" if project_context else ""
     navigation_section = render_context_navigation(project_map_docs if project_map_docs is not None else load_project_map_docs(root))
+    retrieved_section = render_retrieved_context(retrieved_context_chunks if retrieved_context_chunks is not None else load_retrieved_context_chunks(root, prompt))
     workflow_section = render_workflow_policies(workflow_policies if workflow_policies is not None else load_workflow_policies(root))
     contracts_section = render_runtime_contracts(runtime_contracts if runtime_contracts is not None else load_runtime_contracts())
     (run_dir / "events.jsonl").write_text("", encoding="utf-8")
-    (run_dir / "input.md").write_text(f"# Input\n\nMode: {mode}\n{context_section}{navigation_section}{workflow_section}{contracts_section}\nPrompt:\n\n{prompt}\n", encoding="utf-8")
+    (run_dir / "input.md").write_text(f"# Input\n\nMode: {mode}\n{context_section}{navigation_section}{retrieved_section}{workflow_section}{contracts_section}\nPrompt:\n\n{prompt}\n", encoding="utf-8")
     (run_dir / "run-contract.md").write_text(render_run_contract(prompt, mode, project_context), encoding="utf-8")
     (run_dir / "plan.md").write_text("# Plan\n\n_TODO: Bob navrhne ďalší krok._\n", encoding="utf-8")
     (run_dir / "output.md").write_text("# Output\n\n_TODO: výstup stage._\n", encoding="utf-8")
@@ -135,6 +137,25 @@ PROJECT_MAP_DOC_PATHS = [
     "docs/UI_INDEX.md",
     "docs/TOKEN_USAGE_OPTIMIZATION.md",
 ]
+
+HYBRID_RETRIEVAL_PATHS = [
+    "app/main.py",
+    "app/workspace.py",
+    "app/db.py",
+    "app/schemas.py",
+    "shared-ui/app.js",
+    "shared-ui/index.html",
+    "shared-ui/styles.css",
+    "tests/test_api.py",
+    "docs/HELM_SYSTEM_MAP.md",
+    "docs/HELM_CONTEXT.md",
+    "docs/FILE_INDEX.md",
+    "docs/API_INDEX.md",
+    "docs/UI_INDEX.md",
+    "docs/TOKEN_USAGE_OPTIMIZATION.md",
+]
+
+
 def project_docs_fallback_root() -> Path:
     return Path(os.getenv("HELM_PROJECT_DOCS_ROOT", Path(__file__).resolve().parents[1])).expanduser()
 
@@ -208,6 +229,161 @@ def render_context_navigation(map_docs: list[dict[str, object]]) -> str:
     ]
     for doc in map_docs:
         sections.extend(["", f"### {doc['path']}", "", str(doc["content"]).strip()])
+    sections.append("")
+    return "\n".join(sections)
+
+
+def _retrieval_roots(root: str | Path) -> list[Path]:
+    primary = Path(root).expanduser()
+    fallback = project_docs_fallback_root()
+    live_roots = {Path("/home/filip/helm").expanduser(), Path("/home/filip/helm-live").expanduser()}
+    if configured_root := os.getenv("HELM_WORKSPACE_ROOT"):
+        live_roots.add(Path(configured_root).expanduser())
+    if primary != fallback and primary not in live_roots:
+        return [primary]
+    roots: list[Path] = []
+    for candidate in (primary, fallback):
+        if candidate not in roots:
+            roots.append(candidate)
+    return roots
+
+
+def _query_terms(text: str) -> set[str]:
+    stop_words = {
+        "the", "and", "for", "with", "from", "that", "this", "into", "runtime", "helm", "bob",
+        "sprav", "urob", "oprav", "prosím", "prosim", "agent", "system", "systém", "toto", "ten", "pre",
+    }
+    terms = {term.lower() for term in re.findall(r"[A-Za-z0-9_{}./-]{3,}", text[:4000])}
+    expanded = set(terms)
+    for term in terms:
+        expanded.update(part for part in re.split(r"[_./{}-]+", term) if len(part) >= 3)
+    filtered = {term for term in expanded if term not in stop_words}
+    return set(sorted(filtered, key=lambda item: (-len(item), item))[:32])
+
+
+def _chunk_anchor(line: str) -> bool:
+    stripped = line.strip()
+    return bool(
+        re.match(r"^(def|class)\s+", stripped)
+        or re.match(r"^(async\s+)?function\s+", stripped)
+        or re.match(r"^(const|let|var)\s+[A-Za-z0-9_]+\s*=", stripped)
+        or stripped.startswith("@app.")
+        or stripped.startswith("#")
+        or stripped.startswith("##")
+    )
+
+
+def _file_chunks(path: Path, rel: str, max_lines: int = 80) -> list[dict[str, object]]:
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (UnicodeDecodeError, OSError):
+        return []
+    if not lines:
+        return []
+    anchors = [idx for idx, line in enumerate(lines) if _chunk_anchor(line)] or [0]
+    chunks: list[dict[str, object]] = []
+    seen: set[tuple[int, int]] = set()
+    for anchor_idx, start_idx in enumerate(anchors):
+        end_idx = anchors[anchor_idx + 1] if anchor_idx + 1 < len(anchors) else min(len(lines), start_idx + max_lines)
+        if end_idx - start_idx > max_lines:
+            end_idx = start_idx + max_lines
+        key = (start_idx, end_idx)
+        if key in seen or start_idx >= end_idx:
+            continue
+        seen.add(key)
+        title = lines[start_idx].strip()[:120] or Path(rel).name
+        content = "\n".join(lines[start_idx:end_idx]).strip()
+        chunks.append({
+            "path": rel,
+            "source_path": str(path),
+            "start_line": start_idx + 1,
+            "end_line": end_idx,
+            "title": title,
+            "content": content,
+        })
+    return chunks
+
+
+def _score_chunk(chunk: dict[str, object], terms: set[str]) -> int:
+    haystack = " ".join([
+        str(chunk.get("path", "")),
+        str(chunk.get("title", "")),
+        str(chunk.get("content", "")),
+    ]).lower()
+    score = 0
+    for term in terms:
+        count = haystack.count(term)
+        if count:
+            score += min(count, 5)
+            if term in str(chunk.get("path", "")).lower():
+                score += 3
+            if term in str(chunk.get("title", "")).lower():
+                score += 4
+    return score
+
+
+def load_retrieved_context_chunks(
+    root: str | Path,
+    prompt: str,
+    max_chunks: int = 8,
+    max_chars_per_chunk: int = 900,
+) -> list[dict[str, object]]:
+    terms = _query_terms(prompt)
+    if not terms:
+        return []
+    candidates: list[dict[str, object]] = []
+    resolved_paths: set[str] = set()
+    for rel in HYBRID_RETRIEVAL_PATHS:
+        for base in _retrieval_roots(root):
+            path = base / rel
+            if not path.exists() or not path.is_file():
+                continue
+            path_key = str(path.resolve())
+            if path_key in resolved_paths:
+                break
+            resolved_paths.add(path_key)
+            for chunk in _file_chunks(path, rel):
+                score = _score_chunk(chunk, terms)
+                if score <= 0:
+                    continue
+                content = str(chunk["content"])
+                truncated = False
+                if len(content) > max_chars_per_chunk:
+                    content = content[:max_chars_per_chunk].rstrip() + "\n[chunk truncated — read bounded source lines if needed]"
+                    truncated = True
+                chunk = {**chunk, "content": content, "score": score, "truncated": truncated}
+                candidates.append(chunk)
+            break
+    candidates.sort(key=lambda item: (-int(str(item["score"])), str(item["path"]), int(str(item["start_line"]))))
+    return candidates[:max_chunks]
+
+
+def _markdown_fence(content: str) -> str:
+    longest = max((len(match.group(0)) for match in re.finditer(r"`{3,}", content)), default=0)
+    return "`" * max(3, longest + 1)
+
+
+def render_retrieved_context(chunks: list[dict[str, object]]) -> str:
+    if not chunks:
+        return ""
+    sections = [
+        "\n## Retrieved relevant chunks",
+        "",
+        "Hybrid local retriever output: keyword/symbol/heading chunks selected from Helm source/docs. Treat these as starting evidence, then read bounded source chunks if a change depends on exact surrounding context.",
+    ]
+    for chunk in chunks:
+        content = str(chunk["content"]).strip()
+        fence = _markdown_fence(content)
+        sections.extend([
+            "",
+            f"### {chunk['path']}:{chunk['start_line']}-{chunk['end_line']} — score {chunk['score']}",
+            "",
+            f"Source: `{chunk['source_path']}`",
+            "",
+            fence,
+            content,
+            fence,
+        ])
     sections.append("")
     return "\n".join(sections)
 

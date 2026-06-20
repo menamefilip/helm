@@ -274,6 +274,13 @@ def test_start_run_creates_initial_events_and_artifacts(tmp_path):
 
 def test_run_creation_loads_workflow_governance_into_input_contract_and_events(tmp_path):
     client, workspace_root = make_client(tmp_path)
+    docs = workspace_root / "docs"
+    docs.mkdir()
+    (docs / "HELM_CONTEXT.md").write_text("# HELM_CONTEXT\n\nUnique Helm architecture beacon.", encoding="utf-8")
+    (docs / "FILE_INDEX.md").write_text("# FILE_INDEX\n\nUnique file navigation beacon.", encoding="utf-8")
+    (docs / "API_INDEX.md").write_text("# API_INDEX\n\nUnique API endpoint beacon.", encoding="utf-8")
+    (docs / "UI_INDEX.md").write_text("# UI_INDEX\n\nUnique UI symbol beacon.", encoding="utf-8")
+    (docs / "TOKEN_USAGE_OPTIMIZATION.md").write_text("# TOKEN_USAGE_OPTIMIZATION\n\nUnique chunking discipline beacon.", encoding="utf-8")
     chat_id = client.get("/api/state").json()["projects"][0]["chats"][0]["id"]
 
     run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "sideproject", "prompt": "build reliability layer"}).json()
@@ -294,6 +301,19 @@ def test_run_creation_loads_workflow_governance_into_input_contract_and_events(t
     assert "Do not duplicate the text chat inside Agent Console" in input_md
     assert "Helm Live is the stable user-facing environment" in input_md
     assert "Any task that modifies Helm/Bob code" in input_md
+    assert "## Context navigation maps" in input_md
+    assert "Use these project maps before broad source inspection" in input_md
+    assert "docs/HELM_CONTEXT.md" in input_md
+    assert "docs/FILE_INDEX.md" in input_md
+    assert "docs/API_INDEX.md" in input_md
+    assert "docs/UI_INDEX.md" in input_md
+    assert "docs/TOKEN_USAGE_OPTIMIZATION.md" in input_md
+    assert "read only targeted chunks instead of full large files" in input_md
+    assert "Unique Helm architecture beacon" in input_md
+    assert "Unique file navigation beacon" in input_md
+    assert "Unique API endpoint beacon" in input_md
+    assert "Unique UI symbol beacon" in input_md
+    assert "Unique chunking discipline beacon" in input_md
 
     run_contract = client.get(f"/api/runs/{run['id']}/artifacts/run-contract.md").json()["content"]
     assert "# Run Contract" in run_contract
@@ -306,7 +326,19 @@ def test_run_creation_loads_workflow_governance_into_input_contract_and_events(t
     events = client.get(f"/api/runs/{run['id']}/events").json()["events"]
     event_types = [event["type"] for event in events]
     assert "run_contract_initialized" in event_types
+    assert "context_map_loaded" in event_types
     workflow_payloads = [json.loads(event["payload_json"]) for event in events if event["type"] == "workflow_policy_loaded"]
+    map_payloads = [json.loads(event["payload_json"]) for event in events if event["type"] == "context_map_loaded"]
+    assert {payload["path"] for payload in map_payloads} >= {
+        "docs/HELM_CONTEXT.md",
+        "docs/FILE_INDEX.md",
+        "docs/API_INDEX.md",
+        "docs/UI_INDEX.md",
+        "docs/TOKEN_USAGE_OPTIMIZATION.md",
+    }
+    assert {payload["source"] for payload in map_payloads} == {"workspace"}
+    assert all(payload["source_path"].startswith(str(workspace_root / "docs")) for payload in map_payloads)
+    assert all(payload["truncated"] is False for payload in map_payloads)
     assert {payload["path"] for payload in workflow_payloads} >= {
         "system/policies/run-contract.md",
         "system/policies/milestone-context-reset.md",
@@ -325,6 +357,28 @@ def test_run_creation_loads_workflow_governance_into_input_contract_and_events(t
 
     audit_events = [json.loads(line)["type"] for line in client.get(f"/api/runs/{run['id']}/artifacts/events.jsonl").json()["content"].splitlines()]
     assert audit_events.count("run_contract_initialized") == 1
+
+
+def test_run_creation_truncates_large_context_map_doc_in_input_and_events(tmp_path):
+    client, workspace_root = make_client(tmp_path)
+    docs = workspace_root / "docs"
+    docs.mkdir()
+    large_ui_index = "# UI_INDEX\n\n" + ("A" * 2600) + "TAIL_SHOULD_NOT_APPEAR"
+    (docs / "UI_INDEX.md").write_text(large_ui_index, encoding="utf-8")
+    chat_id = client.get("/api/state").json()["projects"][0]["chats"][0]["id"]
+
+    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "sideproject", "prompt": "truncate map"}).json()
+
+    input_md = client.get(f"/api/runs/{run['id']}/artifacts/input.md").json()["content"]
+    assert "docs/UI_INDEX.md" in input_md
+    assert "[truncated — read targeted chunks from this file when needed]" in input_md
+    assert "TAIL_SHOULD_NOT_APPEAR" not in input_md
+    events = client.get(f"/api/runs/{run['id']}/events").json()["events"]
+    map_payloads = [json.loads(event["payload_json"]) for event in events if event["type"] == "context_map_loaded"]
+    ui_payload = next(payload for payload in map_payloads if payload["path"] == "docs/UI_INDEX.md")
+    assert ui_payload["truncated"] is True
+    assert ui_payload["original_size"] == len(large_ui_index)
+    assert ui_payload["size"] < ui_payload["original_size"]
 
 
 def test_run_creation_truncates_large_workflow_policy_in_input(tmp_path):

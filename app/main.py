@@ -63,6 +63,7 @@ from .workspace import (
     create_run_artifacts,
     list_artifact_versions,
     list_artifacts,
+    load_project_map_docs,
     load_runtime_contracts,
     load_workflow_policies,
     resolve_artifact,
@@ -872,6 +873,22 @@ def create_app(
             {"artifact": "run-contract.md", "mode": run_mode},
             str(artifact_dir),
         )
+        for map_doc in load_project_map_docs(app.state.workspace_root):
+            _record_run_event(
+                conn,
+                run_id,
+                "context_map_loaded",
+                {
+                    "name": map_doc["name"],
+                    "path": map_doc["path"],
+                    "source_path": map_doc["source_path"],
+                    "source": map_doc["source"],
+                    "size": len(str(map_doc["content"])),
+                    "original_size": map_doc["original_size"],
+                    "truncated": map_doc["truncated"],
+                },
+                str(artifact_dir),
+            )
         for policy in load_workflow_policies(app.state.workspace_root):
             _record_run_event(
                 conn,

@@ -100,9 +100,10 @@ def create_run_artifacts(
     run_dir = root / "runs" / f"{date}-{run_id:04d}-{slug}"
     run_dir.mkdir(parents=True, exist_ok=True)
     context_section = f"\n## Project context\n\n{project_context}\n" if project_context else ""
+    navigation_section = render_context_navigation(load_project_map_docs(root))
     workflow_section = render_workflow_policies(load_workflow_policies(root))
     contracts_section = render_runtime_contracts(load_runtime_contracts())
-    ensure_file(run_dir / "input.md", f"# Input\n\nMode: {mode}\n{context_section}{workflow_section}{contracts_section}\nPrompt:\n\n{prompt}\n")
+    ensure_file(run_dir / "input.md", f"# Input\n\nMode: {mode}\n{context_section}{navigation_section}{workflow_section}{contracts_section}\nPrompt:\n\n{prompt}\n")
     ensure_file(run_dir / "run-contract.md", render_run_contract(prompt, mode, project_context))
     ensure_file(run_dir / "plan.md", "# Plan\n\n_TODO: Bob navrhne ďalší krok._\n")
     ensure_file(run_dir / "output.md", "# Output\n\n_TODO: výstup stage._\n")
@@ -123,6 +124,16 @@ WORKFLOW_POLICY_PATHS = [
     "system/failure-patterns.md",
 ]
 
+PROJECT_MAP_DOC_PATHS = [
+    "docs/HELM_CONTEXT.md",
+    "docs/FILE_INDEX.md",
+    "docs/API_INDEX.md",
+    "docs/UI_INDEX.md",
+    "docs/TOKEN_USAGE_OPTIMIZATION.md",
+]
+def project_docs_fallback_root() -> Path:
+    return Path(os.getenv("HELM_PROJECT_DOCS_ROOT", Path(__file__).resolve().parents[1])).expanduser()
+
 
 def load_workflow_policies(root: str | Path, max_chars_per_file: int = 4000) -> list[dict[str, str]]:
     root = Path(root).expanduser()
@@ -139,6 +150,61 @@ def load_workflow_policies(root: str | Path, max_chars_per_file: int = 4000) -> 
             content = content[:max_chars_per_file].rstrip() + "\n\n[truncated]"
         policies.append({"path": rel, "name": Path(rel).name, "content": content})
     return policies
+
+
+def load_project_map_docs(root: str | Path, max_chars_per_file: int = 2500) -> list[dict[str, object]]:
+    primary_root = Path(root).expanduser()
+    fallback_root = project_docs_fallback_root()
+    maps: list[dict[str, object]] = []
+    for rel in PROJECT_MAP_DOC_PATHS:
+        source = "workspace"
+        for base in (primary_root, fallback_root):
+            path = base / rel
+            if path.exists() and path.is_file():
+                source = "fallback" if base == fallback_root and base != primary_root else "workspace"
+                break
+        else:
+            continue
+        try:
+            content = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        original_size = len(content)
+        truncated = False
+        if len(content) > max_chars_per_file:
+            content = content[:max_chars_per_file].rstrip() + "\n\n[truncated — read targeted chunks from this file when needed]"
+            truncated = True
+        maps.append({
+            "path": rel,
+            "name": Path(rel).name,
+            "content": content,
+            "source_path": str(path),
+            "source": source,
+            "original_size": original_size,
+            "truncated": truncated,
+        })
+    return maps
+
+
+def render_context_navigation(map_docs: list[dict[str, object]]) -> str:
+    if not map_docs:
+        return ""
+    sections = [
+        "\n## Context navigation maps",
+        "",
+        "Use these project maps before broad source inspection. They are the token-saving navigation layer for Helm: identify the owning file/API/UI area first, then read only targeted chunks instead of full large files.",
+        "",
+        "Required navigation order:",
+        "1. Start with `docs/HELM_CONTEXT.md` for current architecture/status.",
+        "2. Use `docs/FILE_INDEX.md` to choose exact files and bounded line ranges.",
+        "3. Use `docs/API_INDEX.md` for backend endpoints/contracts.",
+        "4. Use `docs/UI_INDEX.md` for shared-ui symbols, DOM contracts, and browser-smoke targets.",
+        "5. Use `docs/TOKEN_USAGE_OPTIMIZATION.md` to keep reads/searches chunked and evidence-based.",
+    ]
+    for doc in map_docs:
+        sections.extend(["", f"### {doc['path']}", "", str(doc["content"]).strip()])
+    sections.append("")
+    return "\n".join(sections)
 
 
 def render_workflow_policies(policies: list[dict[str, str]]) -> str:

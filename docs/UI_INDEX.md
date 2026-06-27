@@ -39,10 +39,11 @@ Generated after the shared UI split. Use this as the first-stop map before openi
 ### TEAM Workflow panel
 
 - Markup: `shared-ui/index.html`, search `data-team-workflow-panel`, `data-team-workflow-body`, `data-team-workflow-count`.
-- Styles: `shared-ui/styles.css`, search `.team-workflow-card`, `.team-step`, `.team-step-actions`.
-- Logic: `shared-ui/app.js`, search `renderTeamWorkflowPanel`, `renderTeamStep`, `createTeamWorkflowTemplate`, `updateTeamStepStatus`.
+- Styles: `shared-ui/styles.css`, search `.team-workflow-card`, `.team-step`, `.team-step-actions`, `.console-expert-strip`, `.team-agent-*`.
+- Logic: `shared-ui/app.js`, search `renderTeamWorkflowPanel`, `renderTeamStep`, `createTeamWorkflowTemplate`, `updateTeamStepStatus`, `team_agent_task_updated`, `eventTitle`, `payloadDetail`.
 - API calls: `GET /api/projects/{project_id}/team-workflows?status=all`, `POST /api/runs/{run_id}/team-workflow-template`, `PATCH /api/team-workflows/{workflow_id}/steps/{step_id}`.
-- Safety invariant: TEAM panel may show/update workflow status, but verifier evidence remains separate from executor/reviewer self-report.
+- M14c bridge fields: `agent_goal`, `agent_status`, `self_report`, `verified_evidence`. UI shows bridge status/goal and compact self-report/evidence indicators; manual status controls sync fake `agent_status` (`active→running`, `done→done`, `blocked→failed`).
+- Safety invariant: TEAM panel may show/update workflow status, but verifier evidence remains separate from executor/reviewer self-report. Generic workflow events should avoid raw long report/evidence bodies.
 
 ### Workspace tabs / central panels
 

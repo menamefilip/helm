@@ -1171,6 +1171,42 @@
     [data-event-detail] { order: 6; }
     [data-active-run-panel] { order: 7; }
     [data-run-timeline] { order: 99; }
+    .expert-compact-grid {
+      order: 0;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px;
+      align-items: center;
+      padding: 7px 9px;
+      border: 1px solid rgba(255,255,255,.065);
+      border-radius: 12px;
+      background: rgba(255,255,255,.025);
+      color: var(--muted);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      font-weight: 900;
+    }
+    .agent-task-bridge {
+      display: grid;
+      gap: 4px;
+      padding: 6px 7px;
+      border-radius: 10px;
+      background: rgba(255,255,255,.025);
+      border: 1px dashed rgba(255,255,255,.08);
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.3;
+    }
+    .agent-task-status { color: var(--accent1); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; text-transform: uppercase; letter-spacing: .08em; }
+    .agent-task-goal { color: #d8e2f0; }
+    .agent-task-evidence { display: flex; flex-wrap: wrap; gap: 5px; color: var(--muted); font-size: 9px; }
+    .agent-task-evidence span { border: 1px solid rgba(255,255,255,.07); border-radius: 999px; padding: 2px 5px; }
+    .right.is-console-expert .console-body { gap: 7px; }
+    .right.is-console-expert .console-section { padding: 8px; border-radius: 13px; }
+    .right.is-console-expert .console-section-title { margin-bottom: 6px; }
+    .right.is-console-expert [data-context-packet-panel],
+    .right.is-console-expert [data-active-run-panel] { max-height: 140px; overflow: auto; }
     .console-section-title {
       display: flex;
       justify-content: space-between;

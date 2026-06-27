@@ -1913,6 +1913,75 @@ def test_team_workflow_template_initializes_m14_roles_and_verification_boundary(
     assert all(step["status"] != "active" for step in current["steps"])
 
 
+def test_team_workflow_steps_track_agent_task_execution_bridge(tmp_path):
+    client, _ = make_client(tmp_path)
+    state = client.get("/api/state").json()
+    project_id = state["projects"][0]["id"]
+    chat_id = state["projects"][0]["chats"][0]["id"]
+    run = client.post(f"/api/chats/{chat_id}/runs", json={"prompt": "M14c execution bridge"}).json()
+    workflow = client.post(
+        f"/api/runs/{run['id']}/team-workflow-template",
+        json={"title": "M14c TEAM execution bridge", "project_id": project_id},
+    ).json()
+    executor = next(step for step in workflow["steps"] if step["role"] == "executor")
+
+    assert executor["agent_goal"] == "Implement or execute assigned work"
+    assert executor["agent_status"] == "queued"
+    assert executor["self_report"] == ""
+    assert executor["verified_evidence"] == ""
+
+    updated = client.patch(
+        f"/api/team-workflows/{workflow['id']}/steps/{executor['id']}",
+        json={
+            "status": "done",
+            "agent_status": "done",
+            "self_report": "Executor says the bridge is wired.",
+            "verified_evidence": "pytest tests/test_api.py::test_team_workflow_steps_track_agent_task_execution_bridge -q",
+        },
+    )
+
+    assert updated.status_code == 200
+    step = updated.json()
+    assert step["status"] == "done"
+    assert step["agent_status"] == "done"
+    assert "Executor says" in step["self_report"]
+    assert "pytest" in step["verified_evidence"]
+
+    listed = client.get(f"/api/projects/{project_id}/team-workflows", params={"status": "all"}).json()["workflows"]
+    listed_executor = next(step for step in listed[0]["steps"] if step["role"] == "executor")
+    assert listed_executor["self_report"].startswith("Executor says")
+    assert listed_executor["verified_evidence"].startswith("pytest")
+
+    events = client.get(f"/api/runs/{run['id']}/events").json()["events"]
+    update_payloads = [json.loads(event["payload_json"]) for event in events if event["type"] == "team_workflow_step_updated"]
+    assert "self_report" not in update_payloads[-1]
+    assert "verified_evidence" not in update_payloads[-1]
+    assert update_payloads[-1]["self_report_present"] is True
+    assert update_payloads[-1]["verified_evidence_present"] is True
+    agent_payloads = [json.loads(event["payload_json"]) for event in events if event["type"] == "team_agent_task_updated"]
+    assert agent_payloads[-1]["step_id"] == executor["id"]
+    assert agent_payloads[-1]["agent_status"] == "done"
+    assert agent_payloads[-1]["self_report_present"] is True
+    assert agent_payloads[-1]["verified_evidence_present"] is True
+
+
+def test_agent_console_expert_tab_is_compact_and_agent_task_aware(tmp_path):
+    client, _ = make_client(tmp_path)
+
+    html = client.get("/").text
+    js = client.get("/app.js").text
+    css = client.get("/styles.css").text
+
+    assert 'data-console-expert-compact' in html
+    assert 'data-agent-task-bridge' in html
+    assert "team_agent_task_updated: 'Agent task updated'" in js
+    assert "const thinking = events.filter(isThinkingEvent).slice(-3);" in js
+    assert "const groups = groupToolEvents(visibleEvents).slice(consoleMode === 'expert' ? -10 : -8);" in js
+    assert "agent_status" in js
+    assert ".expert-compact-grid" in css
+    assert ".agent-task-bridge" in css
+
+
 def test_team_workflow_rejects_invalid_role_status_and_cross_project_links(tmp_path):
     client, _ = make_client(tmp_path)
     state = client.get("/api/state").json()

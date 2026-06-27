@@ -2,7 +2,7 @@
   "project": "HELM",
   "root": "/home/filip/bob-workspace",
   "docs_dir": "/home/filip/bob-workspace/docs",
-  "generated_at": "2026-06-20 14:51:54",
+  "generated_at": "2026-06-27 20:11:58",
   "files_scanned": 24,
   "routes_detected": 64,
   "fetches_detected": 86,
@@ -27,10 +27,16 @@
   "team_workflow_ui": {
     "enabled": true,
     "backend_owner": "app/main.py",
+    "schema_owner": "app/db.py + app/schemas.py",
     "ui_owner": "shared-ui/app.js",
     "dom_selector": "data-team-workflow-panel",
     "step_statuses": ["pending", "active", "done", "blocked"],
+    "agent_statuses": ["queued", "running", "done", "failed"],
     "roles": ["planner", "executor", "reviewer", "verifier"],
-    "safety_invariant": "executor/reviewer self-report is not verifier evidence"
-  }
+    "bridge_fields": ["agent_goal", "agent_status", "self_report", "verified_evidence"],
+    "bridge_event": "team_agent_task_updated",
+    "safety_invariant": "executor/reviewer self-report is not verifier verified evidence; generic workflow update events avoid raw long report/evidence bodies",
+    "next_real_spawn_milestone": "M14d"
+  },
+  "next_milestone": "M15a persistent project run summaries"
 }

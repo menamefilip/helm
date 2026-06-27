@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-06-20 14:51:54
+Generated: 2026-06-27 20:11:58
 Project: HELM
 
 ## Backend Routes Detected
@@ -159,14 +159,15 @@ Project: HELM
 - `/api/tutor/classify` — called from `tests/test_api.py`
 - `/api/workspace/tree` — called from `tests/test_api.py`
 
-## API Semantics / Runtime Notes
 
-- TEAM workflow list supports `status=active|paused|done|archived|all`; Agent Console uses `status=all` and filters by current `run_id` client-side.
-- `POST /api/runs/{run_id}/team-workflow-template` creates planner/executor/reviewer/verifier steps and emits `team_workflow_template_initialized`.
-- `PATCH /api/team-workflows/{workflow_id}/steps/{step_id}` accepts `pending|active|done|blocked`; setting or keeping a step `active` demotes other active steps to `pending` and updates workflow `current_role`.
-- `POST /api/team-workflows/{workflow_id}/steps` also enforces one active step when creating a step with `status: active`.
-- Run creation emits `retrieved_context_chunk` events when hybrid retrieval injects source/docs chunks into `input.md`.
-- `/api/approvals` and `/api/tutor/classify` appear only in negative regression tests expecting 404; they are intentionally not backend routes in live Helm.
+## Semantic Notes / Current Contracts
+
+- TEAM workflow routes: `GET/POST /api/projects/{project_id}/team-workflows`, `POST /api/runs/{run_id}/team-workflow-template`, `POST /api/team-workflows/{workflow_id}/steps`, and `PATCH /api/team-workflows/{workflow_id}/steps/{step_id}` are the active M14 surface.
+- M14c bridge fields on workflow steps: `agent_goal`, `agent_status`, `self_report`, `verified_evidence`. Create/update schemas accept them and persist through `team_workflow_steps`.
+- Standard TEAM template is fake/test execution only: planner starts with `agent_status=running`; executor/reviewer/verifier start `queued`. Real subagent spawning is deferred to M14d.
+- Manual UI step status syncs fake bridge status: `active→running`, `done→done`, `blocked→failed`. Backend active-step invariant still demotes other active steps to `pending` and updates workflow `current_role`.
+- `team_agent_task_updated` is the bridge observability event. Generic `team_workflow_step_updated` must redact long self-report/evidence bodies and expose only status/presence metadata.
+- `/api/approvals` and `/api/tutor/classify` in test fetch lists are expected-404 regression probes for removed approval/tutor surfaces, not live frontend requirements.
 
 ## Database / Table Hints
 

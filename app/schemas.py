@@ -312,6 +312,10 @@ class TeamWorkflowStepCreate(BaseModel):
     status: str = Field(default="pending", pattern="^(pending|active|done|blocked)$")
     notes: str = Field(default="", max_length=10000)
     sort_order: int = 0
+    agent_goal: str = Field(default="", max_length=10000)
+    agent_status: str = Field(default="queued", pattern="^(queued|running|done|failed)$")
+    self_report: str = Field(default="", max_length=10000)
+    verified_evidence: str = Field(default="", max_length=10000)
 
     @field_validator("title")
     @classmethod
@@ -325,6 +329,10 @@ class TeamWorkflowStepUpdate(BaseModel):
     status: str | None = Field(default=None, pattern="^(pending|active|done|blocked)$")
     notes: str | None = Field(default=None, max_length=10000)
     sort_order: int | None = None
+    agent_goal: str | None = Field(default=None, max_length=10000)
+    agent_status: str | None = Field(default=None, pattern="^(queued|running|done|failed)$")
+    self_report: str | None = Field(default=None, max_length=10000)
+    verified_evidence: str | None = Field(default=None, max_length=10000)
 
     @field_validator("title")
     @classmethod

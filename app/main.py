@@ -716,10 +716,10 @@ def create_app(
     @app.post("/api/runs/{run_id}/team-workflow-template", status_code=201)
     def create_run_team_workflow_template(run_id: int, body: TeamWorkflowTemplateCreate):
         template_steps = [
-            ("planner", "Plan scope and split work", "active", "Plan the TEAM run scope and define handoff-ready subtasks. Distinguish assumptions from verified context.", 10),
-            ("executor", "Implement or execute assigned work", "pending", "Executor/implementer self-report belongs here; it is not verified evidence until reviewer/verifier checks it.", 20),
-            ("reviewer", "Review self-report and risks", "pending", "Self-report review: identify gaps, unsafe assumptions, and missing tests before verifier signs off.", 30),
-            ("verifier", "Verify evidence before completion", "pending", "Parent verification requires verified evidence: tests, file reads, browser/API smoke, or concrete artifact handles.", 40),
+            ("planner", "Plan scope and split work", "active", "Plan the TEAM run scope and define handoff-ready subtasks. Distinguish assumptions from verified context.", "Plan scope and split work", "running", 10),
+            ("executor", "Implement or execute assigned work", "pending", "Executor/implementer self-report belongs here; it is not verified evidence until reviewer/verifier checks it.", "Implement or execute assigned work", "queued", 20),
+            ("reviewer", "Review self-report and risks", "pending", "Self-report review: identify gaps, unsafe assumptions, and missing tests before verifier signs off.", "Review executor self-report and risks", "queued", 30),
+            ("verifier", "Verify evidence before completion", "pending", "Parent verification requires verified evidence: tests, file reads, browser/API smoke, or concrete artifact handles.", "Verify evidence before completion", "queued", 40),
         ]
         with get_conn() as conn:
             run = _require_run_with_artifacts(conn, run_id)
@@ -736,13 +736,13 @@ def create_app(
                 (project_id, run["chat_id"], run_id, body.title.strip()),
             )
             workflow_id = cur.lastrowid
-            for role, title, status, notes, sort_order in template_steps:
+            for role, title, status, notes, agent_goal, agent_status, sort_order in template_steps:
                 conn.execute(
                     """
-                    INSERT INTO team_workflow_steps(workflow_id, role, title, status, notes, sort_order)
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    INSERT INTO team_workflow_steps(workflow_id, role, title, status, notes, sort_order, agent_goal, agent_status)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (workflow_id, role, title, status, notes, sort_order),
+                    (workflow_id, role, title, status, notes, sort_order, agent_goal, agent_status),
                 )
             roles = [role for role, *_ in template_steps]
             _record_run_event(
@@ -769,20 +769,35 @@ def create_app(
                 )
             cur = conn.execute(
                 """
-                INSERT INTO team_workflow_steps(workflow_id, role, title, status, notes, sort_order)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO team_workflow_steps(workflow_id, role, title, status, notes, sort_order, agent_goal, agent_status, self_report, verified_evidence)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (workflow_id, body.role, body.title.strip(), body.status, body.notes, body.sort_order),
+                (workflow_id, body.role, body.title.strip(), body.status, body.notes, body.sort_order, body.agent_goal.strip(), body.agent_status, body.self_report.strip(), body.verified_evidence.strip()),
             )
             if workflow.get("run_id"):
                 run = _require_run_with_artifacts(conn, workflow["run_id"])
                 _record_run_event(conn, workflow["run_id"], "team_workflow_step_created", {"workflow_id": workflow_id, "step_id": cur.lastrowid, "role": body.role}, run.get("artifact_path") or None)
+                if body.agent_goal.strip() or body.agent_status != "queued" or body.self_report.strip() or body.verified_evidence.strip():
+                    _record_run_event(
+                        conn,
+                        workflow["run_id"],
+                        "team_agent_task_updated",
+                        {
+                            "workflow_id": workflow_id,
+                            "step_id": cur.lastrowid,
+                            "role": body.role,
+                            "agent_status": body.agent_status,
+                            "self_report_present": bool(body.self_report.strip()),
+                            "verified_evidence_present": bool(body.verified_evidence.strip()),
+                        },
+                        run.get("artifact_path") or None,
+                    )
             return _team_workflow_step_to_dict(conn.execute("SELECT * FROM team_workflow_steps WHERE id = ?", (cur.lastrowid,)).fetchone())
 
     @app.patch("/api/team-workflows/{workflow_id}/steps/{step_id}")
     def update_team_workflow_step(workflow_id: int, step_id: int, body: TeamWorkflowStepUpdate):
         fields = {key: value for key, value in body.model_dump(exclude_unset=True).items()}
-        _reject_null_fields(fields, {"role", "title", "status", "notes", "sort_order"})
+        _reject_null_fields(fields, {"role", "title", "status", "notes", "sort_order", "agent_goal", "agent_status", "self_report", "verified_evidence"})
         if not fields:
             raise HTTPException(status_code=400, detail="No team workflow step updates provided")
         with get_conn() as conn:
@@ -800,7 +815,7 @@ def create_app(
                     (next_role, workflow_id),
                 )
             assignments = ", ".join(f"{key} = ?" for key in fields) + ", updated_at = CURRENT_TIMESTAMP"
-            values = [value.strip() if key == "title" and isinstance(value, str) else value for key, value in fields.items()]
+            values = [value.strip() if key in {"title", "agent_goal", "self_report", "verified_evidence"} and isinstance(value, str) else value for key, value in fields.items()]
             conn.execute(f"UPDATE team_workflow_steps SET {assignments} WHERE id = ? AND workflow_id = ?", (*values, step_id, workflow_id))
             if next_status != "active" and existing_step["status"] == "active":
                 active_step = conn.execute(
@@ -818,7 +833,27 @@ def create_app(
                 )
             if workflow.get("run_id"):
                 run = _require_run_with_artifacts(conn, workflow["run_id"])
-                _record_run_event(conn, workflow["run_id"], "team_workflow_step_updated", {"workflow_id": workflow_id, "step_id": step_id, **fields}, run.get("artifact_path") or None)
+                event_fields = dict(fields)
+                for bridge_key in ("agent_goal", "self_report", "verified_evidence"):
+                    if bridge_key in event_fields:
+                        event_fields[f"{bridge_key}_present"] = bool(str(event_fields.pop(bridge_key) or "").strip())
+                _record_run_event(conn, workflow["run_id"], "team_workflow_step_updated", {"workflow_id": workflow_id, "step_id": step_id, **event_fields}, run.get("artifact_path") or None)
+                if any(key in fields for key in {"agent_goal", "agent_status", "self_report", "verified_evidence"}):
+                    updated_step = conn.execute("SELECT * FROM team_workflow_steps WHERE id = ?", (step_id,)).fetchone()
+                    _record_run_event(
+                        conn,
+                        workflow["run_id"],
+                        "team_agent_task_updated",
+                        {
+                            "workflow_id": workflow_id,
+                            "step_id": step_id,
+                            "role": fields.get("role") or existing_step["role"],
+                            "agent_status": fields.get("agent_status") or updated_step["agent_status"],
+                            "self_report_present": bool(str((fields.get("self_report") if "self_report" in fields else updated_step["self_report"]) or "").strip()),
+                            "verified_evidence_present": bool(str((fields.get("verified_evidence") if "verified_evidence" in fields else updated_step["verified_evidence"]) or "").strip()),
+                        },
+                        run.get("artifact_path") or None,
+                    )
             return _team_workflow_step_to_dict(conn.execute("SELECT * FROM team_workflow_steps WHERE id = ?", (step_id,)).fetchone())
 
     @app.post("/api/projects/{project_id}/notes", status_code=201)

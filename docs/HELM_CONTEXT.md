@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-06-20 14:51:54
+Generated: 2026-06-27 20:11:58
 Project: HELM
 Root: `/home/filip/bob-workspace`
 
@@ -28,29 +28,31 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Current Milestone / Routing Notes
 
-- Tutor policy/gate has been removed from live Helm: no `app/tutor_policy.py`, no `/api/tutor/classify`, no LEARN-mode tutor gating, and no tutor workflow/contract injection.
-- M14 TEAM Workflow Skeleton has started and M14b UI visibility is in place: `POST /api/runs/{run_id}/team-workflow-template` initializes planner/executor/reviewer/verifier steps; Agent Console shows the run-linked TEAM panel, step statuses, active role, and manual step status controls.
+- M14c fake/test TEAM execution bridge is complete. `team_workflow_steps` now carries `agent_goal`, `agent_status`, `self_report`, and `verified_evidence`; the TEAM template seeds planner as `running` and other roles as `queued`. Manual UI step transitions sync fake agent status (`active→running`, `done→done`, `blocked→failed`).
+- Keep self-reports and verified evidence separate. Generic `team_workflow_step_updated` events should not include raw long report/evidence bodies; `team_agent_task_updated` carries bridge status/presence metadata for observability.
+- Next main milestone is **M15a persistent project run summaries**: add durable project/run summary records, API/tests, Project Workspace display, and context-packet inclusion. Real TEAM spawning belongs to **M14d** after M15a unless Filip explicitly reorders.
+- Tutor policy/gate has been removed from live Helm: no `app/tutor_policy.py`, no `/api/tutor/classify`, no LEARN-mode tutor gating, and no tutor workflow/contract injection. Tests may still probe removed routes as expected-404 regressions.
 - Hybrid runtime retrieval is active: `app/workspace.py` selects bounded relevant source/docs chunks from `HYBRID_RETRIEVAL_PATHS`; `app/main.py` records `retrieved_context_chunk` events and injects chunks into `input.md`.
 - Learning-mode run creation now behaves like normal run creation: it records run/workflow/runtime-contract events without school-specific finished-output blocking.
-- Agent Console has Basic/Expert toggle plus a TEAM Workflow panel: Basic keeps current task/team/actions/timeline/context; Expert adds deeper thinking/event detail/artifacts. Shared UI is split into `shared-ui/index.html`, `shared-ui/styles.css`, `shared-ui/app.js`; use `docs/UI_INDEX.md`.
+- Agent Console has Basic/Expert toggle plus a TEAM Workflow panel: Basic keeps current task/team/actions/timeline/context; Expert adds compact deeper thinking/event detail/artifacts plus TEAM bridge indicators. Shared UI is split into `shared-ui/index.html`, `shared-ui/styles.css`, `shared-ui/app.js`; use `docs/UI_INDEX.md`.
 
 ## Key Files
 
-- `app/main.py` — backend/api; 2218 lines; database-related, large-file: read by symbol/section/chunk, not whole, defines API routes, calls API endpoints
-- `app/db.py` — data/schema; 370 lines; database-related
-- `/home/filip/ObsidianVault/Bob-File-Share/helm-roadmap.html` — frontend/ui; 144 lines; database-related
-- `/home/filip/ObsidianVault/Bob-File-Share/index.html` — frontend/ui; 290 lines; no special notes
-- `shared-ui/app.js` — frontend/ui; 1753 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
-- `shared-ui/index.html` — frontend/ui; 290 lines; no special notes
-- `shared-ui/styles.css` — frontend/ui; 1704 lines; no special notes
-- `tests/test_api.py` — tests; 1977 lines; database-related, large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `app/main.py` — backend/api; 2279 lines; database-related, large-file: read by symbol/section/chunk, not whole, defines API routes, calls API endpoints
+- `app/db.py` — data/schema; 378 lines; database-related
+- `/home/filip/ObsidianVault/Bob-File-Share/helm-roadmap.html` — frontend/ui; 147 lines; database-related
+- `/home/filip/ObsidianVault/Bob-File-Share/index.html` — frontend/ui; 292 lines; no special notes
+- `shared-ui/app.js` — frontend/ui; 1863 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/index.html` — frontend/ui; 292 lines; no special notes
+- `shared-ui/styles.css` — frontend/ui; 1770 lines; no special notes
+- `tests/test_api.py` — tests; 2095 lines; database-related, large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `tests/test_sync_shared_ui.py` — tests; 56 lines; no special notes
 
 ## Large / Chunk-Only Files
 
-- `app/main.py` — 101532 bytes, 2218 lines
-- `shared-ui/app.js` — 84077 bytes, 1753 lines
-- `tests/test_api.py` — 92554 bytes, 1977 lines
+- `app/main.py` — 105828 bytes, 2279 lines
+- `shared-ui/app.js` — 89728 bytes, 1863 lines
+- `tests/test_api.py` — 98078 bytes, 2095 lines
 
 ## Current Verification Standard
 

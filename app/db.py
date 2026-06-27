@@ -273,6 +273,10 @@ def init_db(db_path: str | Path) -> None:
                 status TEXT NOT NULL DEFAULT 'pending',
                 notes TEXT NOT NULL DEFAULT '',
                 sort_order INTEGER NOT NULL DEFAULT 0,
+                agent_goal TEXT NOT NULL DEFAULT '',
+                agent_status TEXT NOT NULL DEFAULT 'queued',
+                self_report TEXT NOT NULL DEFAULT '',
+                verified_evidence TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
@@ -340,6 +344,10 @@ def init_db(db_path: str | Path) -> None:
         _ensure_column(conn, "project_goals", "parent_goal_id", "INTEGER REFERENCES project_goals(id) ON DELETE SET NULL")
         _ensure_column(conn, "project_goals", "horizon", "TEXT NOT NULL DEFAULT 'outcome'")
         _ensure_column(conn, "everyday_items", "goal_id", "INTEGER REFERENCES project_goals(id) ON DELETE SET NULL")
+        _ensure_column(conn, "team_workflow_steps", "agent_goal", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "team_workflow_steps", "agent_status", "TEXT NOT NULL DEFAULT 'queued'")
+        _ensure_column(conn, "team_workflow_steps", "self_report", "TEXT NOT NULL DEFAULT ''")
+        _ensure_column(conn, "team_workflow_steps", "verified_evidence", "TEXT NOT NULL DEFAULT ''")
         conn.execute("INSERT OR IGNORE INTO app_settings(key, value) VALUES ('safety_policy_enabled', '1')")
         conn.execute("INSERT OR IGNORE INTO app_settings(key, value) VALUES ('theme_id', 'helm-default')")
         for key, value in {

@@ -1,6 +1,6 @@
 # HELM_SYSTEM_MAP
 
-Generated: 2026-06-20 14:51:54
+Generated: 2026-06-27 20:11:58
 Project: HELM
 Root: `/home/filip/bob-workspace`
 
@@ -18,15 +18,16 @@ Root: `/home/filip/bob-workspace`
 2. Read `HELM_CONTEXT.md` — includes preserved current milestone/routing notes when present.
 3. Use `FILE_INDEX.md` / `API_INDEX.md` / `UI_INDEX.md` to identify exact owner files.
 4. Use injected `## Retrieved relevant chunks` as starting evidence when present; still read bounded source ranges before editing.
-5. Change code/tests/docs together.
-6. Run targeted verification before reporting success.
+5. For M14 TEAM changes, preserve self-report vs verified-evidence separation and fake/test bridge state unless explicitly implementing M14d real spawn.
+6. Change code/tests/docs together.
+7. Run targeted verification before reporting success.
 
 ## Safe Read Policy
 
 Never read whole by default:
-- `app/main.py` — 101532 bytes
-- `shared-ui/app.js` — 84077 bytes
-- `tests/test_api.py` — 92554 bytes
+- `app/main.py` — 105828 bytes
+- `shared-ui/app.js` — 89728 bytes
+- `tests/test_api.py` — 98078 bytes
 
 ## Suggested Tool Profile
 
@@ -34,24 +35,24 @@ Never read whole by default:
 - Code edits: file + terminal + patch + tests.
 - UI work: code edit profile plus browser smoke/console checks.
 
-## Runtime Context Retrieval
+## Runtime/Context Notes
 
-- Runtime input is map-first: context navigation maps are rendered before retrieved chunks.
-- `app/workspace.py` owns `HYBRID_RETRIEVAL_PATHS`, `load_retrieved_context_chunks()`, and `render_retrieved_context()`.
-- `app/main.py` passes prompt/root into retrieval during run creation and emits `retrieved_context_chunk` events with path/source/line/score metadata.
-- Retrieval is deterministic keyword/symbol/heading scoring; no embedding model, vector DB, or extra server process.
-- Live roots `/home/filip/helm` and `/home/filip/helm-live` may fall back to `/home/filip/bob-workspace` source/docs; temp test workspaces do not.
-
-## TEAM Workflow UI
-
-- Backend owner: `app/main.py` TEAM endpoints around `/api/projects/{project_id}/team-workflows`, `/api/runs/{run_id}/team-workflow-template`, and `/api/team-workflows/{workflow_id}/steps/{step_id}`.
-- UI owner: `shared-ui/app.js` `renderTeamWorkflowPanel()`, `renderTeamStep()`, `createTeamWorkflowTemplate()`, `updateTeamStepStatus()`.
-- DOM owner: `shared-ui/index.html` `data-team-workflow-panel` and `data-team-workflow-body` inside Agent Console.
-- Style owner: `shared-ui/styles.css` `.team-workflow-*` and `.team-step*` rules.
-- Invariant: reviewer/verifier boundary remains visible; subagent self-report is not verified evidence.
+- Runtime input should include context navigation maps first, then deterministic retrieved chunks, then workflow governance/contracts, then the prompt.
+- Hybrid retrieval is deterministic keyword/symbol/heading scoring with bounded chunks; no embeddings/vector DB by default.
+- TEAM workflow UI owner is `shared-ui/app.js`; backend owner is `app/main.py`; schema owner is `app/db.py` + `app/schemas.py`.
+- M14c bridge fields are `agent_goal`, `agent_status`, `self_report`, `verified_evidence`; real spawning is deferred to M14d.
 
 ## Regeneration
 
 ```bash
-python3 /home/filip/.hermes/scripts/codebase_index_profile.py --root /home/filip/bob-workspace --project-name 'HELM' --docs-dir /home/filip/bob-workspace/docs --prefix HELM
+python3 /home/filip/.hermes/scripts/codebase_index_profile.py \
+  --root /home/filip/bob-workspace \
+  --project-name HELM \
+  --docs-dir /home/filip/bob-workspace/docs \
+  --prefix HELM \
+  --extra-path /home/filip/ObsidianVault/Bob-File-Share/index.html \
+  --extra-path /home/filip/ObsidianVault/Bob-File-Share/helm-roadmap.md \
+  --extra-path /home/filip/ObsidianVault/Bob-File-Share/helm-roadmap.html
 ```
+
+After regeneration, re-open `HELM_CONTEXT.md`, `HELM_SYSTEM_MAP.md`, `API_INDEX.md`, `FILE_INDEX.md`, and `UI_INDEX.md`; restore hand-maintained routing/runtime notes that static extraction cannot infer.

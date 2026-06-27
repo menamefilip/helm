@@ -660,6 +660,17 @@
     meta.append(el('span', String(step.role || 'role').toUpperCase()), el('span', step.status || 'pending'));
     const title = el('b', step.title || 'TEAM step');
     const notes = el('p', truncateMiddle(step.notes || 'No notes yet.', 120));
+    const bridge = el('div', '', 'agent-task-bridge');
+    bridge.dataset.agentTaskBridge = 'true';
+    bridge.append(
+      el('span', `agent: ${step.agent_status || 'queued'}`, 'agent-task-status'),
+      el('span', truncateMiddle(step.agent_goal || step.title || 'no assigned goal', 72), 'agent-task-goal')
+    );
+    const evidence = el('div', '', 'agent-task-evidence');
+    evidence.append(
+      el('span', step.self_report ? 'self-report ✓' : 'self-report —'),
+      el('span', step.verified_evidence ? 'verified evidence ✓' : 'verified evidence —')
+    );
     const actions = el('div', '', 'team-step-actions');
     ['active', 'done', 'blocked'].forEach(status => {
       const button = el('button', status, 'mini-action');
@@ -668,7 +679,7 @@
       button.addEventListener('click', () => updateTeamStepStatus(workflow.id, step.id, status));
       actions.append(button);
     });
-    row.append(meta, title, notes, actions);
+    row.append(meta, title, notes, bridge, evidence, actions);
     return row;
   }
 
@@ -684,10 +695,11 @@
 
   async function updateTeamStepStatus(workflowId, stepId, status) {
     if (window.location.protocol === 'file:' || !workflowId || !stepId) return;
+    const agentStatus = status === 'done' ? 'done' : (status === 'blocked' ? 'failed' : (status === 'active' ? 'running' : 'queued'));
     await apiFetch(`/api/team-workflows/${workflowId}/steps/${stepId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status })
+      body: JSON.stringify({ status, agent_status: agentStatus })
     });
     await refreshLatestRun();
   }
@@ -966,7 +978,7 @@
     const feed = document.querySelector('[data-thinking-feed]');
     const count = document.querySelector('[data-thinking-count]');
     if (!feed) return;
-    const thinking = events.filter(isThinkingEvent).slice(-5);
+    const thinking = events.filter(isThinkingEvent).slice(-3);
     if (count) count.textContent = String(thinking.length);
     if (!thinking.length) {
       feed.replaceChildren(thinkingRow('idle', 'Bez thinking summary eventov. Runtime má posielať safe summary, nie raw chain-of-thought.'));
@@ -1046,7 +1058,7 @@
     const toolEvents = events.filter(isToolCallEvent);
     const actionEvents = events.filter(isActionishEvent);
     const visibleEvents = consoleActivityTab === 'tools' ? toolEvents : actionEvents;
-    const groups = groupToolEvents(visibleEvents).slice(consoleMode === 'expert' ? -18 : -8);
+    const groups = groupToolEvents(visibleEvents).slice(consoleMode === 'expert' ? -10 : -8);
     const toolsCount = document.querySelector('[data-tools-tab-count]');
     const actionsCount = document.querySelector('[data-actions-tab-count]');
     if (toolsCount) toolsCount.textContent = String(toolEvents.length);
@@ -1177,6 +1189,7 @@
       team_workflow_template_initialized: 'TEAM workflow initialized',
       team_workflow_step_created: 'TEAM step created',
       team_workflow_step_updated: 'TEAM step updated',
+      team_agent_task_updated: 'Agent task updated',
       tool_activity: 'Tool activity',
       safety_policy_disabled: 'Safety vypnutá',
       run_finalized: 'Run finalizovaný'
@@ -1202,6 +1215,7 @@
     if (event?.type === 'team_workflow_created') return payload.title || `workflow #${payload.workflow_id || ''}`;
     if (event?.type === 'team_workflow_step_created') return [payload.role, `step #${payload.step_id || ''}`].filter(Boolean).join(' · ');
     if (event?.type === 'team_workflow_step_updated') return [payload.role, payload.status, `step #${payload.step_id || ''}`].filter(Boolean).join(' · ');
+    if (event?.type === 'team_agent_task_updated') return [payload.role, payload.agent_status, payload.verified_evidence_present ? 'verified evidence' : 'self-report only'].filter(Boolean).join(' · ');
     if (event?.type === 'runtime_failed') return payload.timed_out ? 'timeout' : `exit ${payload.exit_code ?? '?'}`;
     if (event?.type === 'run_finalized') return payload.note ? `final · ${payload.note}` : 'final output completed';
     if (event?.type === 'approved') return payload.note ? `note: ${payload.note}` : 'approved';
@@ -1223,7 +1237,7 @@
   }
 
   function isToolishEvent(event) {
-    return ['tool_call', 'tool_activity', 'artifact_updated', 'safety_policy_disabled', 'rerun_stage_requested', 'artifacts_initialized', 'run_contract_initialized', 'workflow_policy_loaded', 'runtime_contract_loaded', 'team_workflow_created', 'team_workflow_template_initialized', 'team_workflow_step_created', 'team_workflow_step_updated', 'stage_started', 'stage_advanced', 'runtime_started', 'runtime_completed', 'runtime_failed', 'run_finalized'].includes(event?.type);
+    return ['tool_call', 'tool_activity', 'artifact_updated', 'safety_policy_disabled', 'rerun_stage_requested', 'artifacts_initialized', 'run_contract_initialized', 'workflow_policy_loaded', 'runtime_contract_loaded', 'team_workflow_created', 'team_workflow_template_initialized', 'team_workflow_step_created', 'team_workflow_step_updated', 'team_agent_task_updated', 'stage_started', 'stage_advanced', 'runtime_started', 'runtime_completed', 'runtime_failed', 'run_finalized'].includes(event?.type);
   }
 
   function isToolCallEvent(event) {
@@ -1238,7 +1252,7 @@
     const payload = event?.payload || {};
     if (payload.icon) return payload.icon;
     const name = toolName(event);
-    const icons = { skill_view: '📚', session_search: '🔍', search_files: '🔎', read_file: '📖', todo: '📋', terminal: '💻', write_file: '✍️', patch: '🔧', memory: '🧠', verify: '✅', runtime_start: '▶️', runtime_contract_loaded: '📜', run_contract_initialized: '📋', workflow_policy_loaded: '📎', team_workflow_created: '👥', team_workflow_template_initialized: '👥', team_workflow_step_created: '👥', team_workflow_step_updated: '👥', runtime_completed: '✅', runtime_failed: '⚠️', artifact_updated: '📄' };
+    const icons = { skill_view: '📚', session_search: '🔍', search_files: '🔎', read_file: '📖', todo: '📋', terminal: '💻', write_file: '✍️', patch: '🔧', memory: '🧠', verify: '✅', runtime_start: '▶️', runtime_contract_loaded: '📜', run_contract_initialized: '📋', workflow_policy_loaded: '📎', team_workflow_created: '👥', team_workflow_template_initialized: '👥', team_workflow_step_created: '👥', team_workflow_step_updated: '👥', team_agent_task_updated: '🧩', runtime_completed: '✅', runtime_failed: '⚠️', artifact_updated: '📄' };
     return icons[name] || '•';
   }
 
@@ -1256,6 +1270,7 @@
     if (event?.type === 'team_workflow_template_initialized') return 'team_workflow_template_initialized';
     if (event?.type === 'team_workflow_step_created') return 'team_workflow_step_created';
     if (event?.type === 'team_workflow_step_updated') return 'team_workflow_step_updated';
+    if (event?.type === 'team_agent_task_updated') return 'team_agent_task_updated';
     if (event?.type === 'runtime_completed') return 'runtime_completed';
     if (event?.type === 'runtime_failed') return 'runtime_failed';
     if (event?.type === 'run_finalized') return 'run_finalized';
@@ -1277,6 +1292,7 @@
     if (event?.type === 'workflow_policy_loaded') return shortenPath(payload.path || payload.name || 'policy');
     if (event?.type === 'team_workflow_created' || event?.type === 'team_workflow_template_initialized') return `workflow #${payload.workflow_id || ''}`;
     if (event?.type === 'team_workflow_step_created' || event?.type === 'team_workflow_step_updated') return [payload.role, payload.status, `#${payload.step_id || ''}`].filter(Boolean).join(' · ');
+    if (event?.type === 'team_agent_task_updated') return [payload.role, payload.agent_status, payload.verified_evidence_present ? 'verified' : 'unverified'].filter(Boolean).join(' · ');
     if (event?.type === 'runtime_completed') return `exit ${payload.exit_code ?? 0}`;
     if (event?.type === 'runtime_failed') return payload.timed_out ? 'timeout' : `exit ${payload.exit_code ?? '?'}`;
     return truncateMiddle(payloadDetail(event), 58);
@@ -1293,6 +1309,7 @@
     if (event?.type === 'team_workflow_created' || event?.type === 'team_workflow_template_initialized') return 'TEAM';
     if (event?.type === 'team_workflow_step_created') return 'STEP';
     if (event?.type === 'team_workflow_step_updated') return 'UPDATE';
+    if (event?.type === 'team_agent_task_updated') return 'AGENT';
     if (event?.type === 'safety_policy_disabled') return 'OFF';
     if (event?.type === 'runtime_completed') return 'OK';
     if (event?.type === 'runtime_failed') return 'FAIL';

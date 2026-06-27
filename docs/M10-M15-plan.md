@@ -2,20 +2,19 @@
 
 > For Bob/Hermes: load `docs/HELM_CONTEXT.md` before implementing this plan. Use Adaptive Router. For implementation milestones use SOLO+CRITIC or TEAM with tests + browser verification.
 
-Last updated: 2026-06-18 UTC
+Last updated: 2026-06-27 UTC
 
 ## Goal
 
-Turn Helm from a working AI workspace into Filip's practical personal AI operating system: goals, school tutoring, Telegram continuity, context efficiency, multi-agent work, and persistent project memory.
+Turn Helm from a working AI workspace into Filip's practical personal AI operating system: goals, Telegram continuity, context efficiency, multi-agent work, and persistent project memory.
 
 ## Recommended order
 
-1. **M12 — Telegram ↔ Helm Sync**
-2. **M11 — Tutor AI System**
-3. **M14 — Multi-agent / TEAM Workflows**
-4. **M15 — Persistent Task/Project Memory**
+1. **M15a — Persistent project run summaries**
+2. **M14d — Real TEAM execution/spawn bridge**
+3. **M16+ — Product polish/dashboard/reliability/security**
 
-Reasoning: M10 created the organizing spine and M13-light now provides deterministic context packets. M12 should sync real channels next; M11 plugs school into the spine; M14/M15 become more useful once goals/context/history are structured.
+Reasoning: M10/M12/M13-light/M14a–M14c are complete. M11 tutor policy/gate was removed from live Helm, and learning-mode runs now use the normal run path. M15a should add durable project/run summaries before M14d real TEAM spawning so later TEAM work has persistent resume context.
 
 ---
 
@@ -165,47 +164,16 @@ Start with reports and linked run references; avoid trying to mirror every Teleg
 
 ## M11 — Tutor AI System
 
-### Objective
+**Status:** historical/removed from live Helm after M11a/M11b experiments. Keep this section only as reference; it is not an active implementation target unless Filip explicitly reopens tutor work.
 
-Add school tutoring workflows without violating Filip's rule: finished school outputs only after explicit permission.
+Live state as of 2026-06-27:
 
-### Scope
-
-Use Tutor AI as a guided workflow, not answer factory.
-
-### Workflow
-
-`classify → plan → explain → ask questions → practice → check → only then final output if explicit_permission=true`
-
-### Existing foundation
-
-- `app/tutor_policy.py`
-- `TutorClassifyRequest`
-- User profile says school outputs require explicit permission.
-- M11a Tutor Gate MVP:
-  - `/api/tutor/classify` returns structured gate metadata: `classification`, `allowed_actions`, `blocked_actions`, `requires_explicit_permission`, `reply_sk`, `next_prompt_sk`.
-  - LEARN UI calls the tutor gate before `/api/chats/{chat_id}/run-loop`.
-  - Blocked finished schoolwork does not create a run and shows Tutor AI boundary.
-- M11b Tutor Workflow Backend:
-  - Backend blocks finished schoolwork at run-creation boundary, including direct API bypass attempts from non-learning chats.
-  - `RunCreate` and `ChatRunCreate` include `explicit_permission` for allowed final-output runs.
-  - Safe learning runs inject Tutor workflow steps into `input.md`, Tutor guardrails into `run-contract.md`, and record `tutor_workflow_initialized`.
-  - Classifier covers common Slovak school-output terms such as `esej`, `seminárna`, `projekt`, `domáca`, `maturita`.
-  - Verification: `89 passed`, JS syntax OK, browser/API smoke safe run + blocked essay 409 + 0 console errors.
-
-### Acceptance criteria
-
-- Tutor mode/classifier detects school-like requests.
-- UI clearly marks Tutor AI boundary.
-- Without explicit permission, Bob scaffolds/explains/asks; does not produce final school deliverable.
-- With explicit permission, final output can be generated.
-- Tutor tasks can link to goals/daily plan.
-
-### Verification
-
-- Tests for allowed/disallowed outputs.
-- Browser smoke in `learning` mode.
-- Regression: non-school Helm dev task is not blocked by tutor policy.
+- No `app/tutor_policy.py`.
+- No live `/api/tutor/classify`; tests may still assert this route returns 404.
+- No LEARN-mode tutor gate in UI.
+- No tutor workflow/contract injection and no `tutor_workflow_initialized` live event.
+- Learning-mode run creation follows the normal run path and records standard run/workflow/runtime-contract events.
+- Filip's school-output rule remains a user-level operating preference, not a Helm backend gate.
 
 ---
 
@@ -293,16 +261,17 @@ Make Helm able to resume projects intelligently without rereading the whole chat
 - Prefer TDD for backend behavior.
 - Browser smoke every UI milestone.
 - Keep UI low-friction: daily flow must remain simpler than project flow.
-- Do not mix school Tutor final-output behavior with general Helm dev behavior.
+- Tutor gate/final-output behavior is removed from live Helm; do not reintroduce it into general Helm dev paths unless explicitly scoped.
 - Maintain `docs/HELM_CONTEXT.md` after significant architecture changes.
 
 ## Suggested next implementation task
 
-Start with **M12 — Telegram ↔ Helm Sync MVP**:
+Start with **M15a — Persistent project run summaries**:
 
-1. Define M12a minimum: Helm run report delivery / explicit Telegram quick capture path.
-2. Keep external Telegram sends behind explicit user request/permission.
-3. Add local tests for report/capture data shaping before any real send.
-4. Verify no accidental cross-topic/thread delivery.
+1. Define `project_run_summaries` minimum: run_id, project_id/chat_id, compact summary, changes, tests, next actions.
+2. Add create/list endpoints and tests before UI.
+3. Show recent run summaries / next actions in Project Workspace.
+4. Make context packet prefer compact recent summaries over raw history where appropriate.
+5. Keep real TEAM spawning as **M14d** after M15a unless explicitly scoped.
 
-Stop before building full two-way message mirroring unless explicitly scoped.
+M14c fake/test TEAM execution bridge is now complete: steps can track agent goal/status/self-report/verified evidence, while verifier evidence stays separate from executor self-report.

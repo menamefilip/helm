@@ -89,9 +89,9 @@
       </div>
 
       <div class="workspace-tabs" role="tablist" aria-label="Workspace layout">
-        <button class="workspace-tab active" data-workspace-tab="quest" type="button">QUEST</button>
+        <button class="workspace-tab" data-workspace-tab="quest" type="button">QUEST</button>
         <button class="workspace-tab" data-workspace-tab="map" type="button">MAP</button>
-        <button class="workspace-tab" data-workspace-tab="chat" type="button">CHAT</button>
+        <button class="workspace-tab active" data-workspace-tab="chat" type="button">CHAT</button>
       </div>
 
       <button class="settings-gear" data-settings-open type="button" aria-label="Settings">⚙</button>
@@ -100,46 +100,40 @@
 
     <!-- Stredná sekcia — dynamický plain-text chat -->
     <section class="stage">
-      <div class="stage-view active" data-view="quest">
-        <div class="chat-header">
-          <div class="chat-title-block logo-only" aria-label="Bob">
-            <div class="avatar"><img src="assets/bob-praca.png" alt="Bob avatar" style="width:100%; height:100%; object-fit:contain; object-position: center 70%; border-radius:18px; background:#fff;"></div>
-          </div>
-        </div>
-
-        <div class="project-workspace" data-project-workspace>
-        <div class="section-title-row">
-          <div class="section-title">Project workspace</div>
-          <div class="gate-actions">
-            <button class="mini-action" data-save-project-context type="button">save context</button>
-            <button class="mini-action collapse-toggle" data-toggle-project-workspace type="button" aria-expanded="true">−</button>
-          </div>
-        </div>
-        <div class="project-workspace-body">
-          <textarea class="project-context-editor" data-project-context placeholder="Project CONTEXT.md"></textarea>
-          <div class="workspace-grid">
-            <div class="workspace-card"><b>Goals</b>
-              <div class="goal-capture">
-                <input data-new-goal-title type="text" placeholder="Nový goal…" />
-                <select data-new-goal-horizon>
-                  <option value="outcome">Outcome</option>
-                  <option value="week">Week</option>
-                  <option value="month">Month</option>
-                  <option value="quarter">Quarter</option>
-                </select>
-                <button class="mini-action" data-create-project-goal type="button">add</button>
-              </div>
-              <div data-project-goals><p>Načítavam…</p></div>
+      <div class="stage-view" data-view="quest">
+        <div class="quest-shell" data-project-workspace>
+          <section class="quest-progress-card" aria-label="Quest progress">
+            <div class="quest-progress-top">
+              <strong>LV <span data-quest-level>17</span></strong>
+              <span><span data-quest-xp-current>420</span> / <span data-quest-xp-total>1000</span> XP</span>
             </div>
-            <div class="workspace-card"><b>Active tasks</b><div data-project-tasks><p>Načítavam…</p></div></div>
-            <div class="workspace-card"><b>Run history</b><div data-project-run-history><p>Načítavam…</p></div></div>
-            <div class="workspace-card"><b>Pinned files</b><div data-project-files><p>Načítavam…</p></div></div>
-            <div class="workspace-card"><b>Notes</b><div data-project-notes><p>Načítavam…</p></div></div>
-            <div class="workspace-card"><b>Stage defaults</b><div data-project-stage-defaults><p>Načítavam…</p></div></div>
+            <div class="quest-xp-bar" aria-hidden="true"><span data-quest-xp-bar style="width:42%"></span></div>
+          </section>
+
+          <section class="quest-reward-grid" aria-label="Quest rewards">
+            <button class="quest-reward-card" type="button"><strong>+25</strong><span>small</span></button>
+            <button class="quest-reward-card" type="button"><strong>+80</strong><span>main</span></button>
+            <button class="quest-reward-card" type="button"><strong>+150</strong><span>boss</span></button>
+          </section>
+
+          <section class="quest-board" aria-label="Quest list">
+            <div class="quest-list" data-project-tasks>
+              <div class="quest-row main"><span class="quest-check"></span><span class="quest-title">Helm UI mockup</span><span class="quest-xp">+80</span></div>
+              <div class="quest-row small"><span class="quest-check"></span><span class="quest-title">School mini quest</span><span class="quest-xp">+25</span></div>
+              <div class="quest-row boss"><span class="quest-check"></span><span class="quest-title">Boss task</span><span class="quest-xp">+150</span></div>
+              <div class="quest-row done"><span class="quest-check filled"></span><span class="quest-title">Clean shell</span><span class="quest-xp">done</span></div>
+            </div>
+          </section>
+
+          <div class="quest-hidden-workspace" aria-hidden="true">
+            <textarea data-project-context></textarea>
+            <div data-project-goals></div>
+            <div data-project-files></div>
+            <div data-project-notes></div>
+            <div data-project-run-history></div>
+            <div data-project-stage-defaults></div>
           </div>
         </div>
-      </div>
-
       </div>
 
       <div class="stage-view" data-view="map">
@@ -159,7 +153,7 @@
         </div>
       </div>
 
-      <div class="stage-view" data-view="chat">
+      <div class="stage-view active" data-view="chat">
         <div class="chat-head"><strong>CHAT</strong><span>BOB ONLINE</span></div>
         <div class="chat-thread" data-chat-thread>
           <div class="msg user"><div class="role">FILIP</div>Nechajme to takto a hore pridaj Chat.</div>
@@ -210,15 +204,27 @@
 
     <div class="console-body">
       <div class="console-section task" data-console-task>
-        <small>Current</small>
+        <small>Bob práve robí</small>
         <b>Žiadny aktívny run</b>
         <p>Vyber chat alebo pošli prompt. Tu bude aktuálny stav agenta, nie text chat.</p>
       </div>
 
+      <div class="console-section team-workflow-panel" data-team-workflow-panel data-console-expert-only>
+        <div class="console-section-title"><span>TEAM Workflow</span><span data-team-workflow-count>0</span></div>
+        <div class="team-workflow-body" data-team-workflow-body>
+          <div class="team-empty">Žiadny TEAM workflow pre aktívny run.</div>
+        </div>
+      </div>
+
       <div class="console-section toolbox" data-toolbox>
-        <div class="console-section-title"><span>Actions</span><span data-tool-count>0</span></div>
+        <div class="console-section-title"><span data-activity-title>Tools</span><span data-tool-count>0</span></div>
+        <div class="activity-tabs" role="tablist" aria-label="Console activity filter">
+          <button class="is-active" data-console-activity-tab="tools" type="button" role="tab" aria-selected="true">Tools <span data-tools-tab-count>0</span></button>
+          <button data-console-activity-tab="actions" type="button" role="tab" aria-selected="false">Actions <span data-actions-tab-count>0</span></button>
+          <button class="activity-close" data-close-activity-detail type="button" title="Zavrieť otvorené detaily">close</button>
+        </div>
         <div class="activity-feed" data-activity-feed>
-          <button class="activity-row is-active" type="button">
+          <button class="activity-row" type="button">
             <span class="activity-icon">·</span>
             <span class="activity-name">idle</span>
             <span class="activity-target">no active events</span>
@@ -227,30 +233,30 @@
         </div>
       </div>
 
-      <div class="console-section timeline" data-run-timeline>
-        <div class="console-section-title"><span>Run Timeline</span><span>0</span></div>
-        <div class="step"><div class="step-num">–</div><div><h4>Žiadne run eventy</h4><p>Tooly, runtime a verifikácia sa zobrazia po spustení agenta.</p></div></div>
-      </div>
-
-      <div class="console-section" data-context-packet-panel>
-        <div class="console-section-title"><span>Context Packet</span><button class="mini-action" data-refresh-context-packet type="button">refresh</button></div>
-        <div class="context-packet-box" data-context-packet-box><div>Vyber chat pre zobrazenie presného context packetu pred runtime.</div></div>
-      </div>
-
-      <div class="console-section" data-thinking-panel data-console-expert-only>
+      <div class="console-section" data-thinking-panel>
         <div class="console-section-title"><span>Thinking</span><span data-thinking-count>0</span></div>
         <div class="thinking-feed" data-thinking-feed><div class="thinking-row"><small>idle</small>Bez thinking summary eventov.</div></div>
       </div>
 
+      <div class="console-section" data-context-packet-panel data-console-expert-only>
+        <div class="console-section-title"><span>Context Packet</span><button class="mini-action" data-refresh-context-packet type="button">refresh</button></div>
+        <div class="context-packet-box" data-context-packet-box><div>Vyber chat pre zobrazenie presného context packetu pred runtime.</div></div>
+      </div>
+
       <div class="detail-drawer" data-event-detail data-console-expert-only>
         <b>Detail</b>
-        <code>Klikni na tool event pre payload, cestu, čas a stav.</code>
+        <code>Klikni na tool/action event pre payload, cestu, čas a stav. Rovnakým klikom alebo close detail zavrieš.</code>
       </div>
 
       <div class="console-section active-run-panel" data-active-run-panel data-console-expert-only>
         <h3>Active run · artifacts</h3>
         <div class="run-row"><span>Status</span><b>none</b></div>
         <div class="gate">Run artifacts sa zobrazia po prepare kroku.</div>
+      </div>
+
+      <div class="console-section timeline progress" data-run-timeline>
+        <div class="console-section-title"><span>Progress</span><span>0</span></div>
+        <div class="step"><div class="step-num">–</div><div><h4>Žiadne run eventy</h4><p>Tooly, runtime a verifikácia sa zobrazia po spustení agenta.</p></div></div>
       </div>
 
     </div>

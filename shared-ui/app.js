@@ -34,6 +34,7 @@
   let activeMessages = [];
   let activeArtifacts = [];
   let activeRunStages = [];
+  let activeTeamWorkflows = [];
   let selectedArtifact = null;
   let workspaceRoot = '';
   let currentUiMode = 'praca';
@@ -41,6 +42,9 @@
   let currentThemeId = 'helm-default';
   let currentDailyPlan = null;
   let selectedConsoleEventKey = '';
+  let consoleActivityTab = localStorage.getItem('helm-console-activity-tab') || 'tools';
+  let lastConsoleEvents = [];
+  let lastConsoleRun = null;
   let consoleMode = localStorage.getItem('helm-console-mode') || 'basic';
   let runtimePollTimer = null;
   let runtimePollStartedAt = 0;
@@ -370,7 +374,42 @@
     renderWorkspaceList('[data-project-stage-defaults]', (data?.stage_defaults || []).filter(item => item.instructions || item.artifact_template), item => `${stageLabel(item.stage)} · custom`);
   }
 
+  function questXpForTask(item) {
+    const priority = Number(item?.priority || 2);
+    if (priority >= 4) return 150;
+    if (priority <= 1) return 25;
+    return 80;
+  }
+
+  function renderQuestTaskRows(tasks) {
+    const node = document.querySelector('[data-project-tasks]');
+    if (!node) return;
+    const rows = (tasks || []).slice(0, 8).map(item => {
+      const xp = questXpForTask(item);
+      const row = el('div', '', `quest-row ${item.status === 'done' ? 'done' : xp >= 150 ? 'boss' : xp <= 25 ? 'small' : 'main'}`);
+      const check = el('span', '', 'quest-check' + (item.status === 'done' ? ' filled' : ''));
+      row.append(check, el('span', item.title || 'task', 'quest-title'), el('span', item.status === 'done' ? 'done' : `+${xp}`, 'quest-xp'));
+      return row;
+    });
+    if (!rows.length) {
+      rows.push(
+        questDemoRow('Helm UI mockup', '+80', 'main'),
+        questDemoRow('School mini quest', '+25', 'small'),
+        questDemoRow('Boss task', '+150', 'boss'),
+        questDemoRow('Clean shell', 'done', 'done')
+      );
+    }
+    node.replaceChildren(...rows);
+  }
+
+  function questDemoRow(title, xp, type) {
+    const row = el('div', '', `quest-row ${type}`);
+    row.append(el('span', '', 'quest-check' + (type === 'done' ? ' filled' : '')), el('span', title, 'quest-title'), el('span', xp, 'quest-xp'));
+    return row;
+  }
+
   function renderWorkspaceList(selector, items, labelFn) {
+    if (selector === '[data-project-tasks]') return renderQuestTaskRows(items);
     const node = document.querySelector(selector);
     if (!node) return;
     const rows = (items || []).map(item => el('p', labelFn(item)));
@@ -489,8 +528,10 @@
     activeRun = null;
     activeArtifacts = [];
     activeRunStages = [];
+    activeTeamWorkflows = [];
     selectedArtifact = null;
     renderRunEvents([]);
+    renderTeamWorkflowPanel([], null);
     const panel = document.querySelector('[data-active-run-panel]');
     if (!panel) return;
     panel.replaceChildren(
@@ -513,6 +554,7 @@
       runRow('Status', `${run.status || 'unknown'} · ${stageLabel(run.current_stage)}`, 'b'),
       renderStageProgress(activeRunStages, run),
       runRow('Mode', run.mode || '', 'code'),
+      runRow('TEAM', teamWorkflowSummary(activeTeamWorkflows), 'span'),
       runRow('Workspace', run.artifact_path || (workspaceRoot ? workspaceRoot + '/runs/...' : ''), 'code'),
       runRow('Prompt', (run.prompt || '').slice(0, 80), 'span')
     ];
@@ -561,6 +603,93 @@
   function stageLabel(stage) {
     const labels = { input: 'Input', plan: 'Plan', execute: 'Execute', review: 'Review', final_output: 'Final output' };
     return labels[stage] || stage || 'Stage';
+  }
+
+  function teamWorkflowSummary(workflows = []) {
+    const workflow = workflows[0];
+    if (!workflow) return 'none';
+    const steps = Array.isArray(workflow.steps) ? workflow.steps : [];
+    const done = steps.filter(step => step.status === 'done').length;
+    const active = steps.find(step => step.status === 'active')?.role || workflow.current_role || 'team';
+    return `${workflow.title || 'TEAM'} · ${active} · ${done}/${steps.length || 0} done`;
+  }
+
+  function renderTeamWorkflowPanel(workflows = [], run = activeRun) {
+    const body = document.querySelector('[data-team-workflow-body]');
+    const count = document.querySelector('[data-team-workflow-count]');
+    if (!body) return;
+    const items = Array.isArray(workflows) ? workflows : [];
+    if (count) count.textContent = String(items.length);
+    if (!run) {
+      body.replaceChildren(el('div', 'Vyber alebo vytvor run pre TEAM workflow.', 'team-empty'));
+      return;
+    }
+    if (!items.length) {
+      const empty = el('div', 'Žiadny TEAM workflow pre tento run.', 'team-empty');
+      const create = el('button', 'Create TEAM skeleton', 'mini-action team-create');
+      create.type = 'button';
+      create.addEventListener('click', createTeamWorkflowTemplate);
+      body.replaceChildren(empty, create);
+      return;
+    }
+    const rows = [];
+    items.slice(0, 2).forEach(workflow => {
+      const wrap = el('div', '', 'team-workflow-card');
+      const head = el('div', '', 'team-workflow-head');
+      head.append(
+        el('b', workflow.title || `Workflow #${workflow.id}`),
+        el('span', `${workflow.current_role || 'team'} · ${workflow.status || 'active'}`)
+      );
+      wrap.append(head);
+      const steps = Array.isArray(workflow.steps) ? workflow.steps : [];
+      if (!steps.length) {
+        wrap.append(el('div', 'Bez krokov.', 'team-empty'));
+      } else {
+        steps.forEach(step => wrap.append(renderTeamStep(workflow, step)));
+      }
+      rows.push(wrap);
+    });
+    body.replaceChildren(...rows);
+  }
+
+  function renderTeamStep(workflow, step) {
+    const row = el('div', '', `team-step ${step.status || 'pending'}`);
+    row.dataset.teamStepRole = step.role || '';
+    row.dataset.teamStepStatus = step.status || '';
+    const meta = el('div', '', 'team-step-meta');
+    meta.append(el('span', String(step.role || 'role').toUpperCase()), el('span', step.status || 'pending'));
+    const title = el('b', step.title || 'TEAM step');
+    const notes = el('p', truncateMiddle(step.notes || 'No notes yet.', 120));
+    const actions = el('div', '', 'team-step-actions');
+    ['active', 'done', 'blocked'].forEach(status => {
+      const button = el('button', status, 'mini-action');
+      button.type = 'button';
+      button.disabled = step.status === status;
+      button.addEventListener('click', () => updateTeamStepStatus(workflow.id, step.id, status));
+      actions.append(button);
+    });
+    row.append(meta, title, notes, actions);
+    return row;
+  }
+
+  async function createTeamWorkflowTemplate() {
+    if (window.location.protocol === 'file:' || !activeRun) return;
+    await apiFetch(`/api/runs/${activeRun.id}/team-workflow-template`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: `TEAM workflow for run #${activeRun.id}`, project_id: activeProject?.id || null })
+    });
+    await refreshLatestRun();
+  }
+
+  async function updateTeamStepStatus(workflowId, stepId, status) {
+    if (window.location.protocol === 'file:' || !workflowId || !stepId) return;
+    await apiFetch(`/api/team-workflows/${workflowId}/steps/${stepId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status })
+    });
+    await refreshLatestRun();
   }
 
   function artifactButton(item) {
@@ -739,6 +868,7 @@
     }
     let artifacts = [];
     let stages = [];
+    let teamWorkflows = [];
     try {
       const artifactResponse = await apiFetch(`/api/runs/${latest.run.id}/artifacts`);
       artifacts = artifactResponse.artifacts || [];
@@ -748,7 +878,14 @@
       stages = stageResponse.stages || [];
       if (stageResponse.run) latest.run = stageResponse.run;
     } catch (_) {}
+    try {
+      if (activeProject?.id) {
+        const workflowResponse = await apiFetch(`/api/projects/${activeProject.id}/team-workflows?status=all`);
+        teamWorkflows = (workflowResponse.workflows || []).filter(workflow => workflow.run_id === latest.run.id);
+      }
+    } catch (_) {}
     activeRunStages = stages;
+    activeTeamWorkflows = teamWorkflows;
     if (!activeChat || activeChat.id !== chatId) return null;
     try {
       const eventResponse = await apiFetch(`/api/runs/${latest.run.id}/events`);
@@ -757,6 +894,7 @@
       renderRunEvents([], latest.run);
     }
     renderActiveRun(latest.run, artifacts);
+    renderTeamWorkflowPanel(teamWorkflows, latest.run);
     refreshTelegramSyncPanel().catch(() => {});
     return latest.run;
   }
@@ -769,6 +907,8 @@
       payload: event?.payload || safeParsePayload(event?.payload_json)
     }));
     const displayRun = useDemo ? { id: 'demo', status: 'completed', mode: 'SOLO+CRITIC', prompt: 'Session health protocol + Agent Console redesign' } : run;
+    lastConsoleEvents = normalized;
+    lastConsoleRun = displayRun;
     renderConsoleTask(normalized, displayRun);
     renderThinkingPanel(normalized);
     renderToolbox(normalized, displayRun);
@@ -790,8 +930,30 @@
     });
     document.querySelectorAll('[data-console-basic-only]').forEach(node => node.classList.toggle('is-hidden', mode !== 'basic'));
     document.querySelectorAll('[data-console-expert-only]').forEach(node => node.classList.toggle('is-hidden', mode !== 'expert'));
-    const title = document.querySelector('[data-toolbox] .console-section-title span:first-child');
-    if (title) title.textContent = mode === 'expert' ? 'Tool Calls' : 'Actions';
+    applyConsoleActivityTab();
+  }
+
+  function applyConsoleActivityTab() {
+    consoleActivityTab = consoleActivityTab === 'actions' ? 'actions' : 'tools';
+    document.querySelectorAll('[data-console-activity-tab]').forEach(button => {
+      const active = button.dataset.consoleActivityTab === consoleActivityTab;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    const title = document.querySelector('[data-activity-title]');
+    if (title) title.textContent = consoleActivityTab === 'tools' ? 'Tools' : 'Actions';
+  }
+
+  function setConsoleActivityTab(tab) {
+    consoleActivityTab = tab === 'actions' ? 'actions' : 'tools';
+    selectedConsoleEventKey = '';
+    localStorage.setItem('helm-console-activity-tab', consoleActivityTab);
+    renderRunEvents(lastConsoleEvents, lastConsoleRun);
+  }
+
+  function closeActivityDetail() {
+    selectedConsoleEventKey = '';
+    renderToolbox(lastConsoleEvents, lastConsoleRun);
   }
 
   function setConsoleMode(mode) {
@@ -821,25 +983,29 @@
 
   function renderConsoleTask(events, run) {
     const teamChip = document.querySelector('[data-status-team]');
-    if (teamChip) teamChip.textContent = run ? `${run.mode || 'SOLO'} · ${run.status || 'run'}` : 'TEAM idle';
+    if (teamChip) teamChip.textContent = run ? `TEAM ${teamWorkflowSummary(activeTeamWorkflows)}` : 'TEAM idle';
     const task = document.querySelector('[data-console-task]');
     if (!task) return;
     const latestEvent = events[events.length - 1] || null;
-    const tools = events.filter(isToolishEvent).length;
+    const tools = events.filter(isToolCallEvent).length;
+    const actions = events.filter(isActionishEvent).length;
     const status = normalizedRunStatus(run, events);
-    const label = run ? `Current · run #${run.id} · ${status.label}` : 'Current';
+    const running = ['queued', 'running'].includes(String(run?.status || '').toLowerCase());
+    const label = run ? `Bob práve robí · run #${run.id} · ${status.label}` : 'Bob práve robí';
     const title = latestEvent ? eventTitle(latestEvent.type) : (run ? 'Run bez eventov' : 'Žiadny aktívny run');
     const details = [];
     if (run?.prompt) details.push(`Prompt: ${truncateMiddle(run.prompt, 90)}`);
     if (latestEvent) details.push(`Latest: ${payloadDetail(latestEvent)}`);
-    task.replaceChildren(el('small', label), el('b', title), el('p', details.join(' · ') || 'Vyber chat alebo vytvor nový run.'));
+    const labelNode = el('small', label);
+    if (running) labelNode.append(el('span', '', 'running-pulse'));
+    task.replaceChildren(labelNode, el('b', title), el('p', details.join(' · ') || 'Vyber chat alebo vytvor nový run.'));
 
     const dot = document.querySelector('[data-console-status-dot]');
     if (dot) dot.className = `status-dot ${status.className}`;
     const subline = document.querySelector('[data-console-subline]');
     if (subline) {
       const runtimePart = runtimePollRunId === run?.id ? ` · ${formatElapsed(Date.now() - runtimePollStartedAt)}` : '';
-      subline.textContent = `${status.label}${runtimePart} · ${run?.mode || currentApiMode() || 'SOLO'} · ${tools} actions`;
+      subline.textContent = `${status.label}${runtimePart} · ${run?.mode || currentApiMode() || 'SOLO'} · ${tools} tools · ${actions} actions`;
     }
   }
 
@@ -848,9 +1014,9 @@
     if (!timeline) return;
     const title = el('div', '', 'console-section-title');
     const resultEvents = events.filter(isResultEvent).slice(-5);
-    const count = el('span', String(resultEvents.length));
-    title.append(el('span', 'Verification / Result'), count);
-    const source = resultEvents.length ? resultEvents : events.filter(event => !isThinkingEvent(event) && !isToolishEvent(event)).slice(-4);
+    const source = resultEvents.length ? resultEvents : events.filter(event => !isThinkingEvent(event) && !isToolishEvent(event)).slice(-3);
+    const count = el('span', String(source.length));
+    title.append(el('span', 'Progress'), count);
     if (!source.length) {
       const row = el('div', '', 'step');
       row.append(el('div', '–', 'step-num'), stepBody('Žiadne run eventy', run ? `Run #${run.id} zatiaľ nemá result event.` : 'API hydratácia nenašla aktívny run.'));
@@ -876,20 +1042,29 @@
     const feed = document.querySelector('[data-activity-feed]');
     const count = document.querySelector('[data-tool-count]');
     if (!toolbox || !feed) return;
-    const toolEvents = events.filter(isToolishEvent);
-    const groups = groupToolEvents(toolEvents).slice(consoleMode === 'expert' ? -18 : -8);
-    if (count) count.textContent = String(toolEvents.length);
+    applyConsoleActivityTab();
+    const toolEvents = events.filter(isToolCallEvent);
+    const actionEvents = events.filter(isActionishEvent);
+    const visibleEvents = consoleActivityTab === 'tools' ? toolEvents : actionEvents;
+    const groups = groupToolEvents(visibleEvents).slice(consoleMode === 'expert' ? -18 : -8);
+    const toolsCount = document.querySelector('[data-tools-tab-count]');
+    const actionsCount = document.querySelector('[data-actions-tab-count]');
+    if (toolsCount) toolsCount.textContent = String(toolEvents.length);
+    if (actionsCount) actionsCount.textContent = String(actionEvents.length);
+    if (count) count.textContent = String(visibleEvents.length);
     if (!groups.length) {
-      const row = el('button', '', 'activity-row is-active');
+      const row = el('button', '', 'activity-row');
       row.type = 'button';
-      row.append(el('span', '·', 'activity-icon'), el('span', 'idle', 'activity-name'), el('span', 'no active events', 'activity-target'), el('span', '—', 'activity-count'));
+      row.append(el('span', '·', 'activity-icon'), el('span', 'idle', 'activity-name'), el('span', consoleActivityTab === 'tools' ? 'no tool events' : 'no action events', 'activity-target'), el('span', '—', 'activity-count'));
       feed.replaceChildren(row);
       renderEventDetail(null);
       return;
     }
+    const selected = groups.find(group => group.key === selectedConsoleEventKey) || null;
     const rows = groups.map(group => {
       const event = group.events[group.events.length - 1];
       const key = group.key;
+      const item = el('div', '', 'activity-item');
       const row = el('button', '', 'activity-row' + (selectedConsoleEventKey === key ? ' is-active' : ''));
       row.type = 'button';
       row.dataset.eventKey = key;
@@ -901,16 +1076,17 @@
       );
       row.title = `${group.name}: ${group.target}`;
       row.addEventListener('click', () => {
-        selectedConsoleEventKey = key;
+        selectedConsoleEventKey = selectedConsoleEventKey === key ? '' : key;
         renderToolbox(events, run);
-        renderEventDetail(event, group);
       });
-      return row;
+      item.append(row);
+      if (selectedConsoleEventKey === key) {
+        item.append(el('code', eventDetailText(event, group), 'activity-inline-detail'));
+      }
+      return item;
     });
     feed.replaceChildren(...rows);
-    const selected = groups.find(group => group.key === selectedConsoleEventKey) || groups[0];
-    selectedConsoleEventKey = selected.key;
-    renderEventDetail(selected.events[selected.events.length - 1], selected);
+    renderEventDetail(selected ? selected.events[selected.events.length - 1] : null, selected);
   }
 
   function groupToolEvents(events) {
@@ -937,11 +1113,16 @@
     const detail = document.querySelector('[data-event-detail]');
     if (!detail) return;
     if (!event) {
-      detail.replaceChildren(el('b', 'Detail'), el('code', 'Klikni na tool event pre payload, cestu, čas a stav.'));
+      detail.replaceChildren(el('b', 'Detail'), el('code', 'Klikni na tool/action event pre payload, cestu, čas a stav. Rovnakým klikom alebo close detail zavrieš.'));
       return;
     }
+    detail.replaceChildren(el('b', `${toolIcon(event)} ${toolName(event)}`), el('code', eventDetailText(event, group)));
+  }
+
+  function eventDetailText(event, group = null) {
+    if (!event) return 'Žiadny vybraný action detail.';
     const payload = event.payload || {};
-    const lines = [
+    return [
       `type: ${event.type || 'event'}`,
       group ? `group: ${group.name}` : '',
       group ? `target: ${group.target}` : payloadDetail(event),
@@ -951,7 +1132,6 @@
       payload.command ? `command: ${payload.command}` : '',
       payload.path ? `path: ${payload.path}` : '',
     ].filter(Boolean).join('\n');
-    detail.replaceChildren(el('b', `${toolIcon(event)} ${toolName(event)}`), el('code', lines));
   }
 
   function stepBody(title, detail) {
@@ -993,6 +1173,10 @@
       runtime_contract_loaded: 'Runtime contract loaded',
       run_contract_initialized: 'Run contract initialized',
       workflow_policy_loaded: 'Workflow policy loaded',
+      team_workflow_created: 'TEAM workflow created',
+      team_workflow_template_initialized: 'TEAM workflow initialized',
+      team_workflow_step_created: 'TEAM step created',
+      team_workflow_step_updated: 'TEAM step updated',
       tool_activity: 'Tool activity',
       safety_policy_disabled: 'Safety vypnutá',
       run_finalized: 'Run finalizovaný'
@@ -1014,6 +1198,10 @@
     if (event?.type === 'runtime_completed') return `exit ${payload.exit_code ?? 0} · stdout ${formatBytes(payload.stdout_size || 0)}`;
     if (event?.type === 'run_contract_initialized') return payload.artifact || 'run-contract.md';
     if (event?.type === 'workflow_policy_loaded') return shortenPath(payload.path || payload.name || 'policy');
+    if (event?.type === 'team_workflow_template_initialized') return `roles: ${(payload.roles || []).join(' → ')}`;
+    if (event?.type === 'team_workflow_created') return payload.title || `workflow #${payload.workflow_id || ''}`;
+    if (event?.type === 'team_workflow_step_created') return [payload.role, `step #${payload.step_id || ''}`].filter(Boolean).join(' · ');
+    if (event?.type === 'team_workflow_step_updated') return [payload.role, payload.status, `step #${payload.step_id || ''}`].filter(Boolean).join(' · ');
     if (event?.type === 'runtime_failed') return payload.timed_out ? 'timeout' : `exit ${payload.exit_code ?? '?'}`;
     if (event?.type === 'run_finalized') return payload.note ? `final · ${payload.note}` : 'final output completed';
     if (event?.type === 'approved') return payload.note ? `note: ${payload.note}` : 'approved';
@@ -1035,14 +1223,22 @@
   }
 
   function isToolishEvent(event) {
-    return ['tool_call', 'tool_activity', 'artifact_updated', 'safety_policy_disabled', 'rerun_stage_requested', 'artifacts_initialized', 'run_contract_initialized', 'workflow_policy_loaded', 'runtime_contract_loaded', 'stage_started', 'stage_advanced', 'runtime_started', 'runtime_completed', 'runtime_failed', 'run_finalized'].includes(event?.type);
+    return ['tool_call', 'tool_activity', 'artifact_updated', 'safety_policy_disabled', 'rerun_stage_requested', 'artifacts_initialized', 'run_contract_initialized', 'workflow_policy_loaded', 'runtime_contract_loaded', 'team_workflow_created', 'team_workflow_template_initialized', 'team_workflow_step_created', 'team_workflow_step_updated', 'stage_started', 'stage_advanced', 'runtime_started', 'runtime_completed', 'runtime_failed', 'run_finalized'].includes(event?.type);
+  }
+
+  function isToolCallEvent(event) {
+    return ['tool_call', 'tool_activity'].includes(event?.type);
+  }
+
+  function isActionishEvent(event) {
+    return isToolishEvent(event) && !isToolCallEvent(event);
   }
 
   function toolIcon(event) {
     const payload = event?.payload || {};
     if (payload.icon) return payload.icon;
     const name = toolName(event);
-    const icons = { skill_view: '📚', session_search: '🔍', search_files: '🔎', read_file: '📖', todo: '📋', terminal: '💻', write_file: '✍️', patch: '🔧', memory: '🧠', verify: '✅', runtime_start: '▶️', runtime_contract_loaded: '📜', run_contract_initialized: '📋', workflow_policy_loaded: '📎', runtime_completed: '✅', runtime_failed: '⚠️', artifact_updated: '📄' };
+    const icons = { skill_view: '📚', session_search: '🔍', search_files: '🔎', read_file: '📖', todo: '📋', terminal: '💻', write_file: '✍️', patch: '🔧', memory: '🧠', verify: '✅', runtime_start: '▶️', runtime_contract_loaded: '📜', run_contract_initialized: '📋', workflow_policy_loaded: '📎', team_workflow_created: '👥', team_workflow_template_initialized: '👥', team_workflow_step_created: '👥', team_workflow_step_updated: '👥', runtime_completed: '✅', runtime_failed: '⚠️', artifact_updated: '📄' };
     return icons[name] || '•';
   }
 
@@ -1056,6 +1252,10 @@
     if (event?.type === 'runtime_contract_loaded') return 'runtime_contract_loaded';
     if (event?.type === 'run_contract_initialized') return 'run_contract_initialized';
     if (event?.type === 'workflow_policy_loaded') return 'workflow_policy_loaded';
+    if (event?.type === 'team_workflow_created') return 'team_workflow_created';
+    if (event?.type === 'team_workflow_template_initialized') return 'team_workflow_template_initialized';
+    if (event?.type === 'team_workflow_step_created') return 'team_workflow_step_created';
+    if (event?.type === 'team_workflow_step_updated') return 'team_workflow_step_updated';
     if (event?.type === 'runtime_completed') return 'runtime_completed';
     if (event?.type === 'runtime_failed') return 'runtime_failed';
     if (event?.type === 'run_finalized') return 'run_finalized';
@@ -1075,6 +1275,8 @@
     if (event?.type === 'runtime_contract_loaded') return shortenPath(payload.path || payload.name || 'contract');
     if (event?.type === 'run_contract_initialized') return payload.artifact || 'run-contract.md';
     if (event?.type === 'workflow_policy_loaded') return shortenPath(payload.path || payload.name || 'policy');
+    if (event?.type === 'team_workflow_created' || event?.type === 'team_workflow_template_initialized') return `workflow #${payload.workflow_id || ''}`;
+    if (event?.type === 'team_workflow_step_created' || event?.type === 'team_workflow_step_updated') return [payload.role, payload.status, `#${payload.step_id || ''}`].filter(Boolean).join(' · ');
     if (event?.type === 'runtime_completed') return `exit ${payload.exit_code ?? 0}`;
     if (event?.type === 'runtime_failed') return payload.timed_out ? 'timeout' : `exit ${payload.exit_code ?? '?'}`;
     return truncateMiddle(payloadDetail(event), 58);
@@ -1088,6 +1290,9 @@
     if (event?.type === 'runtime_contract_loaded') return 'LOAD';
     if (event?.type === 'run_contract_initialized') return 'CONTRACT';
     if (event?.type === 'workflow_policy_loaded') return 'POLICY';
+    if (event?.type === 'team_workflow_created' || event?.type === 'team_workflow_template_initialized') return 'TEAM';
+    if (event?.type === 'team_workflow_step_created') return 'STEP';
+    if (event?.type === 'team_workflow_step_updated') return 'UPDATE';
     if (event?.type === 'safety_policy_disabled') return 'OFF';
     if (event?.type === 'runtime_completed') return 'OK';
     if (event?.type === 'runtime_failed') return 'FAIL';
@@ -1226,8 +1431,8 @@
     applyTheme(settings.theme_id || currentThemeId || 'helm-default');
   }
 
-  function setWorkspaceView(view = 'quest') {
-    const safeView = ['quest', 'map', 'chat'].includes(view) ? view : 'quest';
+  function setWorkspaceView(view = 'chat') {
+    const safeView = ['quest', 'map', 'chat'].includes(view) ? view : 'chat';
     document.querySelectorAll('[data-workspace-tab]').forEach(button => {
       const active = button.dataset.workspaceTab === safeView;
       button.classList.toggle('active', active);
@@ -1587,6 +1792,11 @@
     document.querySelectorAll('[data-console-mode]').forEach(button => {
       button.addEventListener('click', () => setConsoleMode(button.dataset.consoleMode));
     });
+    document.querySelectorAll('[data-console-activity-tab]').forEach(button => {
+      button.addEventListener('click', () => setConsoleActivityTab(button.dataset.consoleActivityTab));
+    });
+    const closeActivityButton = document.querySelector('[data-close-activity-detail]');
+    if (closeActivityButton) closeActivityButton.addEventListener('click', closeActivityDetail);
     applyConsoleMode();
 
     const safetyButton = document.querySelector('[data-safety-toggle]');

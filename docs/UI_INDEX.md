@@ -15,16 +15,34 @@ Generated after the shared UI split. Use this as the first-stop map before openi
 ### Agent Console UI
 
 - Markup: `shared-ui/index.html`, search `data-agent-console`.
-- Styles: `shared-ui/styles.css`, search `PRAVÝ PANEL — Agent Console`, `.console-mode-toggle`, `.thinking-feed`, `.activity-row`.
+- Styles: `shared-ui/styles.css`, search `PRAVÝ PANEL — Agent Console`, `.console-mode-toggle`, `.activity-tabs`, `.activity-row`, `.running-pulse`, `.thinking-feed`.
+- DOM contracts: `data-console-activity-tab="tools|actions"`, `data-close-activity-detail`, `data-tools-tab-count`, `data-actions-tab-count`, `data-activity-title`.
 - Logic: `shared-ui/app.js`, search:
   - `renderRunEvents`
   - `applyConsoleMode`
+  - `applyConsoleActivityTab`
+  - `setConsoleActivityTab`
+  - `closeActivityDetail`
   - `renderThinkingPanel`
   - `renderConsoleTask`
+  - `renderTeamWorkflowPanel`
+  - `renderTeamStep`
+  - `createTeamWorkflowTemplate`
+  - `updateTeamStepStatus`
   - `renderToolbox`
   - `eventTitle`
   - `payloadDetail`
   - `isToolishEvent`
+  - `isToolCallEvent`
+  - `isActionishEvent`
+
+### TEAM Workflow panel
+
+- Markup: `shared-ui/index.html`, search `data-team-workflow-panel`, `data-team-workflow-body`, `data-team-workflow-count`.
+- Styles: `shared-ui/styles.css`, search `.team-workflow-card`, `.team-step`, `.team-step-actions`.
+- Logic: `shared-ui/app.js`, search `renderTeamWorkflowPanel`, `renderTeamStep`, `createTeamWorkflowTemplate`, `updateTeamStepStatus`.
+- API calls: `GET /api/projects/{project_id}/team-workflows?status=all`, `POST /api/runs/{run_id}/team-workflow-template`, `PATCH /api/team-workflows/{workflow_id}/steps/{step_id}`.
+- Safety invariant: TEAM panel may show/update workflow status, but verifier evidence remains separate from executor/reviewer self-report.
 
 ### Workspace tabs / central panels
 

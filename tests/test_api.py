@@ -68,6 +68,23 @@ def test_shared_ui_split_css_and_js_are_served(tmp_path):
     assert "renderRunEvents" in js.text
 
 
+
+def test_agent_console_has_separate_tools_and_actions_tabs(tmp_path):
+    client, _ = make_client(tmp_path)
+
+    html = client.get("/").text
+    js = client.get("/app.js").text
+
+    assert 'data-console-activity-tab="tools"' in html
+    assert 'data-tools-tab-count' in html
+    assert 'data-console-activity-tab="actions"' in html
+    assert 'data-actions-tab-count' in html
+    assert "function isToolCallEvent" in js
+    assert "['tool_call', 'tool_activity'].includes(event?.type)" in js
+    assert "function isActionishEvent" in js
+    assert "no tool events" in js
+
+
 def test_shared_ui_assets_are_served(tmp_path):
     client, _ = make_client(tmp_path)
 
@@ -992,7 +1009,9 @@ def test_runtime_bridge_dispatches_input_path_launcher_to_runtime_command(tmp_pa
     assert "HELM_SYSTEM_MAP" in launcher_prompt
     assert "file/API/UI indexes" in launcher_prompt
     assert "input.md" in launcher_prompt
-    assert len(launcher_prompt) < 1000
+    assert "HELM_RUNTIME_EVENTS_JSONL" in launcher_prompt
+    assert "never raw chain-of-thought" in launcher_prompt
+    assert len(launcher_prompt) < 1200
     assert dispatched_input.startswith("# Input")
     assert "## Context navigation maps" in dispatched_input
     assert "docs/HELM_SYSTEM_MAP.md" in dispatched_input
@@ -1850,6 +1869,49 @@ def test_team_workflow_template_initializes_m14_roles_and_verification_boundary(
     assert payloads[-1]["workflow_id"] == workflow["id"]
     assert payloads[-1]["roles"] == ["planner", "executor", "reviewer", "verifier"]
 
+    executor_step = next(step for step in steps if step["role"] == "executor")
+    updated = client.patch(
+        f"/api/team-workflows/{workflow['id']}/steps/{executor_step['id']}",
+        json={"status": "active"},
+    )
+    assert updated.status_code == 200
+    listed = client.get(f"/api/projects/{project_id}/team-workflows", params={"status": "all"}).json()["workflows"]
+    current = next(item for item in listed if item["id"] == workflow["id"])
+    assert current["current_role"] == "executor"
+    step_statuses = {step["role"]: step["status"] for step in current["steps"]}
+    assert step_statuses["planner"] == "pending"
+    assert step_statuses["executor"] == "active"
+
+    renamed = client.patch(
+        f"/api/team-workflows/{workflow['id']}/steps/{executor_step['id']}",
+        json={"role": "reviewer"},
+    )
+    assert renamed.status_code == 200
+    listed = client.get(f"/api/projects/{project_id}/team-workflows", params={"status": "all"}).json()["workflows"]
+    current = next(item for item in listed if item["id"] == workflow["id"])
+    assert current["current_role"] == "reviewer"
+
+    created = client.post(
+        f"/api/team-workflows/{workflow['id']}/steps",
+        json={"role": "verifier", "title": "Final verification", "status": "active", "sort_order": 99},
+    )
+    assert created.status_code == 201
+    listed = client.get(f"/api/projects/{project_id}/team-workflows", params={"status": "all"}).json()["workflows"]
+    current = next(item for item in listed if item["id"] == workflow["id"])
+    assert current["current_role"] == "verifier"
+    active_steps = [step for step in current["steps"] if step["status"] == "active"]
+    assert len(active_steps) == 1
+
+    completed_active = client.patch(
+        f"/api/team-workflows/{workflow['id']}/steps/{active_steps[0]['id']}",
+        json={"status": "done"},
+    )
+    assert completed_active.status_code == 200
+    listed = client.get(f"/api/projects/{project_id}/team-workflows", params={"status": "all"}).json()["workflows"]
+    current = next(item for item in listed if item["id"] == workflow["id"])
+    assert current["current_role"] == "lead"
+    assert all(step["status"] != "active" for step in current["steps"])
+
 
 def test_team_workflow_rejects_invalid_role_status_and_cross_project_links(tmp_path):
     client, _ = make_client(tmp_path)
@@ -1892,7 +1954,13 @@ def test_helm_ui_removes_today_workspace_and_keeps_agent_status_strip():
     assert "data-status-telegram" in text
     assert "data-status-memory" in text
     assert "data-status-team" in text
+    assert "data-team-workflow-panel" in text
+    assert "data-team-workflow-body" in text
 
+    app_js = Path("/home/filip/ObsidianVault/Bob-File-Share/app.js").read_text(encoding="utf-8")
+    assert "team-workflows?status=all" in app_js
+    assert "team-workflow-template" in app_js
+    assert "updateTeamStepStatus" in app_js
 
 
 def test_memory_update_rejects_cross_project_link_after_partial_patch(tmp_path):

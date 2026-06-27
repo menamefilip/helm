@@ -1,14 +1,14 @@
 # API_INDEX
 
-Generated: 2026-06-18 17:32:08
+Generated: 2026-06-20 14:51:54
 Project: HELM
 
 ## Backend Routes Detected
 
 - `GET /` — defined in `app/main.py`
-- `GET /health` — defined in `app/main.py`
 - `GET /styles.css` — defined in `app/main.py`
 - `GET /app.js` — defined in `app/main.py`
+- `GET /health` — defined in `app/main.py`
 - `GET /api/state` — defined in `app/main.py`
 - `GET /api/settings` — defined in `app/main.py`
 - `PATCH /api/settings` — defined in `app/main.py`
@@ -60,8 +60,6 @@ Project: HELM
 - `GET /api/chats/{chat_id}/runs/latest` — defined in `app/main.py`
 - `GET /api/runs/{run_id}/events` — defined in `app/main.py`
 - `POST /api/runs/{run_id}/telegram-report` — defined in `app/main.py`
-- `GET /api/approvals` — defined in `app/main.py`
-- `GET /api/runs/{run_id}/approvals` — defined in `app/main.py`
 - `GET /api/runs/{run_id}/stages` — defined in `app/main.py`
 - `POST /api/runs/{run_id}/advance-stage` — defined in `app/main.py`
 - `GET /api/runs/{run_id}/artifacts` — defined in `app/main.py`
@@ -71,12 +69,9 @@ Project: HELM
 - `POST /api/runs/{run_id}/approve` — defined in `app/main.py`
 - `POST /api/runs/{run_id}/rerun-stage` — defined in `app/main.py`
 - `POST /api/runs/{run_id}/runtime/start` — defined in `app/main.py`
-- `POST /api/runs/{run_id}/approvals/{approval_id}/approve` — defined in `app/main.py`
-- `POST /api/runs/{run_id}/approvals/{approval_id}/deny` — defined in `app/main.py`
 
 ## Frontend/API Calls Detected
 
-- `/api/approvals` — called from `app/main.py`
 - `/api/chats/{chat_id}/context-meter` — called from `app/main.py`
 - `/api/chats/{chat_id}/context-packet` — called from `app/main.py`
 - `/api/chats/{chat_id}/messages` — called from `app/main.py`
@@ -106,9 +101,6 @@ Project: HELM
 - `/api/projects/{project_id}/team-workflows` — called from `app/main.py`
 - `/api/projects/{project_id}/workspace` — called from `app/main.py`
 - `/api/runs/{run_id}/advance-stage` — called from `app/main.py`
-- `/api/runs/{run_id}/approvals` — called from `app/main.py`
-- `/api/runs/{run_id}/approvals/{approval_id}/approve` — called from `app/main.py`
-- `/api/runs/{run_id}/approvals/{approval_id}/deny` — called from `app/main.py`
 - `/api/runs/{run_id}/approve` — called from `app/main.py`
 - `/api/runs/{run_id}/artifact-versions/{artifact_name:path}` — called from `app/main.py`
 - `/api/runs/{run_id}/artifacts` — called from `app/main.py`
@@ -131,11 +123,11 @@ Project: HELM
 - `/api/telegram/sync` — called from `app/main.py`
 - `/api/telegram/sync/settings` — called from `app/main.py`
 - `/api/workspace/tree` — called from `app/main.py`
-- `/api/projects` — called from `/home/filip/ObsidianVault/Bob-File-Share/index.html`
-- `/api/settings` — called from `/home/filip/ObsidianVault/Bob-File-Share/index.html`
-- `/api/telegram/inbox` — called from `/home/filip/ObsidianVault/Bob-File-Share/index.html`
-- `/api/telegram/sync` — called from `/home/filip/ObsidianVault/Bob-File-Share/index.html`
-- `/api/workspace/tree` — called from `/home/filip/ObsidianVault/Bob-File-Share/index.html`
+- `/api/projects` — called from `shared-ui/app.js`
+- `/api/settings` — called from `shared-ui/app.js`
+- `/api/telegram/inbox` — called from `shared-ui/app.js`
+- `/api/telegram/sync` — called from `shared-ui/app.js`
+- `/api/workspace/tree` — called from `shared-ui/app.js`
 - `/api/approvals` — called from `tests/test_api.py`
 - `/api/chats/999999/context-packet` — called from `tests/test_api.py`
 - `/api/chats/{chat_id}/context-meter` — called from `tests/test_api.py`
@@ -164,12 +156,21 @@ Project: HELM
 - `/api/telegram/outbox` — called from `tests/test_api.py`
 - `/api/telegram/sync` — called from `tests/test_api.py`
 - `/api/telegram/sync/settings` — called from `tests/test_api.py`
+- `/api/tutor/classify` — called from `tests/test_api.py`
 - `/api/workspace/tree` — called from `tests/test_api.py`
+
+## API Semantics / Runtime Notes
+
+- TEAM workflow list supports `status=active|paused|done|archived|all`; Agent Console uses `status=all` and filters by current `run_id` client-side.
+- `POST /api/runs/{run_id}/team-workflow-template` creates planner/executor/reviewer/verifier steps and emits `team_workflow_template_initialized`.
+- `PATCH /api/team-workflows/{workflow_id}/steps/{step_id}` accepts `pending|active|done|blocked`; setting or keeping a step `active` demotes other active steps to `pending` and updates workflow `current_role`.
+- `POST /api/team-workflows/{workflow_id}/steps` also enforces one active step when creating a step with `status: active`.
+- Run creation emits `retrieved_context_chunk` events when hybrid retrieval injects source/docs chunks into `input.md`.
+- `/api/approvals` and `/api/tutor/classify` appear only in negative regression tests expecting 404; they are intentionally not backend routes in live Helm.
 
 ## Database / Table Hints
 
 - `app_settings` — referenced in `app/db.py`
-- `approvals` — referenced in `app/db.py`
 - `chats` — referenced in `app/db.py`
 - `daily_plan_items` — referenced in `app/db.py`
 - `daily_plans` — referenced in `app/db.py`

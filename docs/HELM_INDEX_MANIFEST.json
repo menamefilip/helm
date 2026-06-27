@@ -2,33 +2,35 @@
   "project": "HELM",
   "root": "/home/filip/bob-workspace",
   "docs_dir": "/home/filip/bob-workspace/docs",
-  "generated_at": "2026-06-20 hybrid-retriever",
-  "files_scanned": 17,
-  "routes_detected": 68,
-  "fetches_detected": 91,
-  "tables_detected": 23,
+  "generated_at": "2026-06-20 14:51:54",
+  "files_scanned": 24,
+  "routes_detected": 64,
+  "fetches_detected": 86,
+  "tables_detected": 22,
   "large_files": 3,
-  "runtime_map_order": [
-    "/home/filip/bob-workspace/docs/HELM_SYSTEM_MAP.md",
+  "outputs": [
     "/home/filip/bob-workspace/docs/HELM_CONTEXT.md",
     "/home/filip/bob-workspace/docs/FILE_INDEX.md",
     "/home/filip/bob-workspace/docs/API_INDEX.md",
-    "/home/filip/bob-workspace/docs/UI_INDEX.md",
-    "/home/filip/bob-workspace/docs/TOKEN_USAGE_OPTIMIZATION.md"
+    "/home/filip/bob-workspace/docs/HELM_SYSTEM_MAP.md",
+    "/home/filip/bob-workspace/docs/UI_INDEX.md"
   ],
   "hybrid_retrieval": {
-    "owner": "/home/filip/bob-workspace/app/workspace.py",
-    "allowlist_symbol": "HYBRID_RETRIEVAL_PATHS",
-    "runtime_section": "## Retrieved relevant chunks",
-    "event_type": "retrieved_context_chunk",
-    "method": "deterministic keyword/symbol/heading scoring; no embeddings/vector DB"
+    "enabled": true,
+    "owner": "app/workspace.py",
+    "runtime_event": "retrieved_context_chunk",
+    "max_chunks": 8,
+    "max_terms": 32,
+    "max_chars_per_chunk": 900,
+    "strategy": "deterministic keyword/symbol/heading scoring; no embeddings or vector DB"
   },
-  "outputs": [
-    "/home/filip/bob-workspace/docs/HELM_SYSTEM_MAP.md",
-    "/home/filip/bob-workspace/docs/HELM_CONTEXT.md",
-    "/home/filip/bob-workspace/docs/FILE_INDEX.md",
-    "/home/filip/bob-workspace/docs/API_INDEX.md",
-    "/home/filip/bob-workspace/docs/UI_INDEX.md",
-    "/home/filip/bob-workspace/docs/TOKEN_USAGE_OPTIMIZATION.md"
-  ]
+  "team_workflow_ui": {
+    "enabled": true,
+    "backend_owner": "app/main.py",
+    "ui_owner": "shared-ui/app.js",
+    "dom_selector": "data-team-workflow-panel",
+    "step_statuses": ["pending", "active", "done", "blocked"],
+    "roles": ["planner", "executor", "reviewer", "verifier"],
+    "safety_invariant": "executor/reviewer self-report is not verifier evidence"
+  }
 }

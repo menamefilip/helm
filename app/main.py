@@ -758,6 +758,15 @@ def create_app(
     def create_team_workflow_step(workflow_id: int, body: TeamWorkflowStepCreate):
         with get_conn() as conn:
             workflow = _require_team_workflow(conn, workflow_id)
+            if body.status == "active":
+                conn.execute(
+                    "UPDATE team_workflow_steps SET status = 'pending', updated_at = CURRENT_TIMESTAMP WHERE workflow_id = ? AND status = 'active'",
+                    (workflow_id,),
+                )
+                conn.execute(
+                    "UPDATE team_workflows SET current_role = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                    (body.role, workflow_id),
+                )
             cur = conn.execute(
                 """
                 INSERT INTO team_workflow_steps(workflow_id, role, title, status, notes, sort_order)
@@ -778,10 +787,35 @@ def create_app(
             raise HTTPException(status_code=400, detail="No team workflow step updates provided")
         with get_conn() as conn:
             workflow = _require_team_workflow(conn, workflow_id)
-            _require_team_workflow_step(conn, workflow_id, step_id)
+            existing_step = _require_team_workflow_step(conn, workflow_id, step_id)
+            next_role = fields.get("role") or existing_step["role"]
+            next_status = fields.get("status") or existing_step["status"]
+            if next_status == "active":
+                conn.execute(
+                    "UPDATE team_workflow_steps SET status = 'pending', updated_at = CURRENT_TIMESTAMP WHERE workflow_id = ? AND id != ? AND status = 'active'",
+                    (workflow_id, step_id),
+                )
+                conn.execute(
+                    "UPDATE team_workflows SET current_role = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                    (next_role, workflow_id),
+                )
             assignments = ", ".join(f"{key} = ?" for key in fields) + ", updated_at = CURRENT_TIMESTAMP"
             values = [value.strip() if key == "title" and isinstance(value, str) else value for key, value in fields.items()]
             conn.execute(f"UPDATE team_workflow_steps SET {assignments} WHERE id = ? AND workflow_id = ?", (*values, step_id, workflow_id))
+            if next_status != "active" and existing_step["status"] == "active":
+                active_step = conn.execute(
+                    """
+                    SELECT role FROM team_workflow_steps
+                    WHERE workflow_id = ? AND status = 'active'
+                    ORDER BY sort_order ASC, id ASC
+                    LIMIT 1
+                    """,
+                    (workflow_id,),
+                ).fetchone()
+                conn.execute(
+                    "UPDATE team_workflows SET current_role = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                    (active_step["role"] if active_step else "lead", workflow_id),
+                )
             if workflow.get("run_id"):
                 run = _require_run_with_artifacts(conn, workflow["run_id"])
                 _record_run_event(conn, workflow["run_id"], "team_workflow_step_updated", {"workflow_id": workflow_id, "step_id": step_id, **fields}, run.get("artifact_path") or None)
@@ -1993,6 +2027,7 @@ def _runtime_launcher_prompt(input_path: Path) -> str:
         f"from `HELM_INPUT_PATH` (`{input_path}`) and follow that file as the source of truth. "
         "It contains the user prompt, project context, context navigation maps (including HELM_SYSTEM_MAP), "
         "hybrid retrieved source chunks, file/API/UI indexes, token/chunking rules, workflow governance, runtime contracts, and policies. "
+        "Append safe progress events to HELM_RUNTIME_EVENTS_JSONL (thought_summary/tool_activity/verification/result) when useful; never raw chain-of-thought. "
         "Do not rely only on this launcher prompt."
     )
 

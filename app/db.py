@@ -335,6 +335,21 @@ def init_db(db_path: str | Path) -> None:
             CREATE INDEX IF NOT EXISTS idx_telegram_outbox_status ON telegram_outbox(status);
             CREATE INDEX IF NOT EXISTS idx_telegram_outbox_run_id ON telegram_outbox(run_id);
             CREATE INDEX IF NOT EXISTS idx_telegram_outbox_chat_id ON telegram_outbox(chat_id);
+
+            CREATE TABLE IF NOT EXISTS project_run_summaries (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                run_id INTEGER NOT NULL UNIQUE REFERENCES runs(id) ON DELETE CASCADE,
+                project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+                summary TEXT NOT NULL DEFAULT '',
+                changes TEXT NOT NULL DEFAULT '',
+                tests TEXT NOT NULL DEFAULT '',
+                next_actions TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_project_run_summaries_run_id ON project_run_summaries(run_id);
+            CREATE INDEX IF NOT EXISTS idx_project_run_summaries_project_id ON project_run_summaries(project_id);
             """
         )
         _ensure_column(conn, "runs", "artifact_path", "TEXT NOT NULL DEFAULT ''")
@@ -375,3 +390,57 @@ def init_db(db_path: str | Path) -> None:
                     "INSERT INTO chats(project_id, title, mode) VALUES (?, ?, ?)",
                     (cur.lastrowid, "Main", mode),
                 )
+
+
+# ── project_run_summaries helpers ─────────────────────────────────────────
+
+
+def create_or_update_run_summary(
+    conn: sqlite3.Connection,
+    run_id: int,
+    project_id: int,
+    summary: str,
+    changes: str = "",
+    tests: str = "",
+    next_actions: str = "",
+) -> tuple[dict[str, Any], bool]:
+    """Create or update a run summary. Returns (row_dict, was_update)."""
+    existing = conn.execute(
+        "SELECT id FROM project_run_summaries WHERE run_id = ?", (run_id,)
+    ).fetchone()
+    if existing:
+        conn.execute(
+            """UPDATE project_run_summaries
+               SET summary = ?, changes = ?, tests = ?, next_actions = ?, updated_at = CURRENT_TIMESTAMP
+               WHERE run_id = ?""",
+            (summary, changes, tests, next_actions, run_id),
+        )
+        return row_to_dict(
+            conn.execute("SELECT * FROM project_run_summaries WHERE run_id = ?", (run_id,)).fetchone()
+        ), True
+    conn.execute(
+        """INSERT INTO project_run_summaries(run_id, project_id, summary, changes, tests, next_actions)
+           VALUES (?, ?, ?, ?, ?, ?)""",
+        (run_id, project_id, summary, changes, tests, next_actions),
+    )
+    return row_to_dict(
+        conn.execute("SELECT * FROM project_run_summaries WHERE run_id = ?", (run_id,)).fetchone()
+    ), False
+
+
+def get_run_summary(conn: sqlite3.Connection, run_id: int) -> dict[str, Any] | None:
+    row = conn.execute("SELECT * FROM project_run_summaries WHERE run_id = ?", (run_id,)).fetchone()
+    return None if row is None else row_to_dict(row)
+
+
+def list_run_summaries_by_project(conn: sqlite3.Connection, project_id: int, limit: int = 20) -> list[dict[str, Any]]:
+    return [
+        row_to_dict(row)
+        for row in conn.execute(
+            """SELECT * FROM project_run_summaries
+               WHERE project_id = ?
+               ORDER BY id DESC
+               LIMIT ?""",
+            (project_id, limit),
+        )
+    ]

@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .db import connect, init_db, row_to_dict
+from .db import create_or_update_run_summary, get_run_summary, list_run_summaries_by_project
 from .schemas import (
     ArtifactUpdate,
     ChatCreate,
@@ -40,6 +41,8 @@ from .schemas import (
     ProjectTaskUpdate,
     RerunStageRequest,
     RunCreate,
+    RunSummaryCreate,
+    RunSummaryResponse,
     RuntimeStartRequest,
     SettingsUpdate,
     StageAdvanceRequest,
@@ -1158,6 +1161,43 @@ def create_app(
             updated = row_to_dict(row)
             return {"run": updated, "stages": _stage_progress(updated)}
 
+    @app.post("/api/runs/{run_id}/summary", status_code=201)
+    def create_run_summary(run_id: int, body: RunSummaryCreate):
+        with get_conn() as conn:
+            run = _require_run_with_artifacts(conn, run_id)
+            chat = conn.execute("SELECT project_id FROM chats WHERE id = ?", (run["chat_id"],)).fetchone()
+            if chat is None:
+                raise HTTPException(status_code=404, detail="Chat not found")
+            created, was_update = create_or_update_run_summary(
+                conn,
+                run_id=run_id,
+                project_id=chat["project_id"],
+                summary=body.summary or "",
+                changes=body.changes or "",
+                tests=body.tests or "",
+                next_actions=(body.next_actions or ""),
+            )
+            if was_update:
+                from fastapi import Response
+                return Response(status_code=200, content=RunSummaryResponse(**created).model_dump_json(), media_type="application/json")
+            return RunSummaryResponse(**created)
+
+    @app.get("/api/runs/{run_id}/summary")
+    def read_run_summary(run_id: int):
+        with get_conn() as conn:
+            _require_run_with_artifacts(conn, run_id)
+            summary = get_run_summary(conn, run_id)
+            if summary is None:
+                raise HTTPException(status_code=404, detail="No summary for this run")
+            return RunSummaryResponse(**summary)
+
+    @app.get("/api/projects/{project_id}/run-summaries")
+    def list_run_summaries(project_id: int):
+        with get_conn() as conn:
+            _require_project(conn, project_id)
+            summaries = list_run_summaries_by_project(conn, project_id)
+            return [RunSummaryResponse(**s) for s in summaries]
+
     @app.get("/api/runs/{run_id}/artifacts")
     def get_run_artifacts(run_id: int):
         with get_conn() as conn:
@@ -1675,6 +1715,7 @@ def _project_workspace_payload(conn, project: dict) -> dict:
         "files": [_project_file_to_dict(row) for row in conn.execute("SELECT * FROM project_files WHERE project_id = ? ORDER BY id", (project_id,))],
         "notes": [row_to_dict(row) for row in conn.execute("SELECT * FROM project_notes WHERE project_id = ? ORDER BY id", (project_id,))],
         "stage_defaults": _stage_defaults(conn, project_id),
+        "run_summaries": list_run_summaries_by_project(conn, project_id, limit=10),
         "run_history": run_history,
     }
 
@@ -1949,6 +1990,11 @@ def _recent_runs_context(conn, chat_id: int, limit: int = 5) -> str:
             line += f", error={_short(run['error'], 160)}"
         if run.get("artifact_path"):
             line += f", artifact_path={run['artifact_path']}"
+        summary = get_run_summary(conn, run["id"])
+        if summary:
+            line += f", summary={_short(summary['summary'], 200)}"
+            if summary.get("next_actions"):
+                line += f", next={_short(summary['next_actions'], 100)}"
         if event_rows:
             line += ", latest_events=" + ",".join(event_rows)
         lines.append(line)

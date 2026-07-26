@@ -363,11 +363,6 @@ class ChatRunCreate(BaseModel):
     confirmed_external_runtime: bool = False
     explicit_permission: bool = False
 
-    @field_validator("content")
-    @classmethod
-    def content_must_not_be_blank(cls, value: str) -> str:
-        return _not_blank(value)
-
 
 class ArtifactUpdate(BaseModel):
     content: str
@@ -385,3 +380,22 @@ class StageAdvanceRequest(BaseModel):
 class RuntimeStartRequest(BaseModel):
     timeout_seconds: int = Field(default=900, ge=1, le=1800)
     confirmed_external_runtime: bool = False
+
+
+class RunSummaryCreate(BaseModel):
+    summary: str = Field(default="", max_length=5000)
+    changes: str = Field(default="", max_length=2000)
+    tests: str = Field(default="", max_length=2000)
+    next_actions: str | None = Field(default=None, max_length=2000)
+
+
+class RunSummaryResponse(BaseModel):
+    id: int
+    run_id: int
+    project_id: int
+    summary: str
+    changes: str
+    tests: str
+    next_actions: str
+    created_at: str
+    updated_at: str

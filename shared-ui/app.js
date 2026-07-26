@@ -371,6 +371,11 @@
     renderWorkspaceList('[data-project-files]', (data?.files || []).filter(item => item.pinned !== false).slice(0, 5), item => `${item.label || item.path || 'file'}`);
     renderWorkspaceList('[data-project-notes]', (data?.notes || []).slice(-5), item => `${item.title || 'note'}`);
     renderWorkspaceList('[data-project-run-history]', (data?.run_history || []).slice(0, 5), item => `#${item.id} · ${item.status || 'run'} · ${(item.prompt || '').slice(0, 28)}`);
+    renderWorkspaceList('[data-project-run-summaries]', (data?.run_summaries || []).slice(0, 5), item => {
+      const label = `#${item.run_id}${item.summary ? ' · ' + item.summary.slice(0, 40) : ''}`;
+      const next = item.next_actions ? ` → ${item.next_actions.slice(0, 30)}` : '';
+      return label + next;
+    });
     renderWorkspaceList('[data-project-stage-defaults]', (data?.stage_defaults || []).filter(item => item.instructions || item.artifact_template), item => `${stageLabel(item.stage)} · custom`);
   }
 

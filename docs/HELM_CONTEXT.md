@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-06-27 20:11:58
+Generated: 2026-07-26 19:40 UTC
 Project: HELM
 Root: `/home/filip/bob-workspace`
 
@@ -28,9 +28,10 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Current Milestone / Routing Notes
 
+- **M15a persistent project run summaries is complete.** `project_run_summaries` table added with fields: run_id (unique), project_id, summary, changes, tests, next_actions. API endpoints: POST/GET `/api/runs/{id}/summary`, GET `/api/projects/{id}/run-summaries`. Project Workspace includes `run_summaries` section. Context packet shows summary + next_actions in Recent runs section. 8 TDD tests, 102 total passing.
 - M14c fake/test TEAM execution bridge is complete. `team_workflow_steps` now carries `agent_goal`, `agent_status`, `self_report`, and `verified_evidence`; the TEAM template seeds planner as `running` and other roles as `queued`. Manual UI step transitions sync fake agent status (`active→running`, `done→done`, `blocked→failed`).
 - Keep self-reports and verified evidence separate. Generic `team_workflow_step_updated` events should not include raw long report/evidence bodies; `team_agent_task_updated` carries bridge status/presence metadata for observability.
-- Next main milestone is **M15a persistent project run summaries**: add durable project/run summary records, API/tests, Project Workspace display, and context-packet inclusion. Real TEAM spawning belongs to **M14d** after M15a unless Filip explicitly reorders.
+- Next milestone is **M14d — Real TEAM execution/spawn bridge** after M15a unless Filip explicitly reorders.
 - Tutor policy/gate has been removed from live Helm: no `app/tutor_policy.py`, no `/api/tutor/classify`, no LEARN-mode tutor gating, and no tutor workflow/contract injection. Tests may still probe removed routes as expected-404 regressions.
 - Hybrid runtime retrieval is active: `app/workspace.py` selects bounded relevant source/docs chunks from `HYBRID_RETRIEVAL_PATHS`; `app/main.py` records `retrieved_context_chunk` events and injects chunks into `input.md`.
 - Learning-mode run creation now behaves like normal run creation: it records run/workflow/runtime-contract events without school-specific finished-output blocking.

@@ -10,11 +10,10 @@ Turn Helm from a working AI workspace into Filip's practical personal AI operati
 
 ## Recommended order
 
-1. **M15a — Persistent project run summaries**
-2. **M14d — Real TEAM execution/spawn bridge**
-3. **M16+ — Product polish/dashboard/reliability/security**
+1. **M14d — Real TEAM execution/spawn bridge** (next up)
+2. **M16+ — Product polish/dashboard/reliability/security**
 
-Reasoning: M10/M12/M13-light/M14a–M14c are complete. M11 tutor policy/gate was removed from live Helm, and learning-mode runs now use the normal run path. M15a should add durable project/run summaries before M14d real TEAM spawning so later TEAM work has persistent resume context.
+Reasoning: M10/M12/M13-light/M14a–M14c/M15a are complete. M11 tutor policy/gate was removed from live Helm, and learning-mode runs now use the normal run path. M15a added durable project/run summaries. M14d real TEAM spawning is next.
 
 ---
 
@@ -225,6 +224,8 @@ Agent Console gets:
 
 ## M15 — Persistent Task/Project Memory
 
+**Status:** M15a done on 2026-07-26. M15b/c/d deferred.
+
 ### Objective
 
 Make Helm able to resume projects intelligently without rereading the whole chat or depending on generic memory.
@@ -266,12 +267,11 @@ Make Helm able to resume projects intelligently without rereading the whole chat
 
 ## Suggested next implementation task
 
-Start with **M15a — Persistent project run summaries**:
-
-1. Define `project_run_summaries` minimum: run_id, project_id/chat_id, compact summary, changes, tests, next actions.
-2. Add create/list endpoints and tests before UI.
-3. Show recent run summaries / next actions in Project Workspace.
-4. Make context packet prefer compact recent summaries over raw history where appropriate.
-5. Keep real TEAM spawning as **M14d** after M15a unless explicitly scoped.
+Start with **M14d — Real TEAM execution/spawn bridge**:
+- Replace fake/test TEAM execution with real subagent spawning via delegate_task or Hermes ACP bridge.
+- Keep self-report vs verified evidence distinction from M14c.
+- Wire TEAM workflow steps to actual subagent lifecycle.
+- Update Project Workspace / Agent Console to reflect real agent status.
+- Keep M15a run summaries as the persistence layer for TEAM context resumption.
 
 M14c fake/test TEAM execution bridge is now complete: steps can track agent goal/status/self-report/verified evidence, while verifier evidence stays separate from executor self-report.

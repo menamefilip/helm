@@ -333,11 +333,18 @@ class TeamWorkflowStepUpdate(BaseModel):
     agent_status: str | None = Field(default=None, pattern="^(queued|running|done|failed)$")
     self_report: str | None = Field(default=None, max_length=10000)
     verified_evidence: str | None = Field(default=None, max_length=10000)
+    spawn_command: str | None = Field(default=None, max_length=2000)
+    spawn_status: str | None = Field(default=None, pattern="^(none|spawning|spawned|completed|failed)$")
 
     @field_validator("title")
     @classmethod
     def title_must_not_be_blank(cls, value: str | None) -> str | None:
         return None if value is None else _not_blank(value)
+
+
+class TeamWorkflowStepSpawn(BaseModel):
+    command: str = Field(default="", max_length=2000)
+    timeout_seconds: int = Field(default=900, ge=1, le=1800)
 
 
 class TeamWorkflowTemplateCreate(BaseModel):
@@ -398,4 +405,12 @@ class RunSummaryResponse(BaseModel):
     tests: str
     next_actions: str
     created_at: str
-    updated_at: str
+
+
+class RunTokenRefreshResponse(BaseModel):
+    run_id: int
+    waiting_for_tokens: bool
+    token_refresh_at: str | None
+    token_refresh_seconds: int
+    seconds_remaining: int
+    auto_resume_enabled: bool

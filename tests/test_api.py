@@ -2214,7 +2214,69 @@ def test_run_summaries_appear_in_context_packet(tmp_path):
     assert "Context packet test" in packet_text
 
 
-# ── helpers ──────────────────────────────────────────────────────────────
+# ── M14d Real TEAM spawn bridge tests ────────────────────────────────────
+
+
+def test_team_workflow_spawn_status_default_is_none(tmp_path):
+    client, _ = make_client(tmp_path)
+    helm = _any_project(client)
+    chat_id = helm["chats"][0]["id"]
+    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "spawn test"}).json()
+    tpl = client.post(f"/api/runs/{run['id']}/team-workflow-template", json={"title": "Spawn"}).json()
+    steps = tpl["steps"]
+    executor = next(s for s in steps if s["role"] == "executor")
+    status = client.get(f"/api/team-workflows/{tpl['id']}/steps/{executor['id']}/spawn").json()
+    assert status["spawn_status"] == "none"
+    assert status["spawn_command"] == ""
+    assert status["spawn_pid"] is None
+    assert status["agent_status"] == "queued"
+
+
+def test_team_workflow_spawn_rejects_non_executor_role(tmp_path):
+    client, _ = make_client(tmp_path)
+    helm = _any_project(client)
+    chat_id = helm["chats"][0]["id"]
+    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "spawn role"}).json()
+    tpl = client.post(f"/api/runs/{run['id']}/team-workflow-template", json={"title": "Role"}).json()
+    planner = next(s for s in tpl["steps"] if s["role"] == "planner")
+    resp = client.post(f"/api/team-workflows/{tpl['id']}/steps/{planner['id']}/spawn")
+    assert resp.status_code == 400
+
+
+def test_team_workflow_spawn_requires_active_run(tmp_path):
+    client, _ = make_client(tmp_path)
+    helm = _any_project(client)
+    workflow = client.post(f"/api/projects/{helm['id']}/team-workflows", json={"title": "No run"}).json()
+    resp = client.post(f"/api/team-workflows/{workflow['id']}/steps", json={"role": "executor", "title": "Bad"})
+    assert resp.status_code == 201
+    step_id = resp.json()["id"]
+    spawn = client.post(f"/api/team-workflows/{workflow['id']}/steps/{step_id}/spawn")
+    assert spawn.status_code == 400
+
+
+# ── Token refresh tests ──────────────────────────────────────────────────
+
+
+def test_token_refresh_status_default_not_waiting(tmp_path):
+    client, _ = make_client(tmp_path)
+    helm = _any_project(client)
+    chat_id = helm["chats"][0]["id"]
+    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "token status"}).json()
+    resp = client.get(f"/api/runs/{run['id']}/token-refresh")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["waiting_for_tokens"] is False
+    assert data["token_refresh_at"] is None
+    assert data["seconds_remaining"] == 0
+
+
+def test_is_token_exhaustion_error_detects_patterns():
+    from app.main import _is_token_exhaustion_error
+    assert _is_token_exhaustion_error({"exit_code": 1, "stderr": "Error: rate_limit exceeded", "stdout": ""}) is True
+    assert _is_token_exhaustion_error({"exit_code": 1, "stderr": "", "stdout": "HTTP 429 Too Many Requests"}) is True
+    assert _is_token_exhaustion_error({"exit_code": 1, "stderr": "context_length_exceeded", "stdout": ""}) is True
+    assert _is_token_exhaustion_error({"exit_code": 0, "stderr": "rate_limit", "stdout": ""}) is False
+    assert _is_token_exhaustion_error({"exit_code": 1, "stderr": "SyntaxError", "stdout": ""}) is False
 
 
 def _any_project(client):

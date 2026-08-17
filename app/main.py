@@ -43,6 +43,7 @@ from .schemas import (
     RunCreate,
     RunSummaryCreate,
     RunSummaryResponse,
+    RunTokenRefreshResponse,
     RuntimeStartRequest,
     SettingsUpdate,
     StageAdvanceRequest,
@@ -55,6 +56,7 @@ from .schemas import (
     TelegramSyncSettingsUpdate,
     TeamWorkflowCreate,
     TeamWorkflowStepCreate,
+    TeamWorkflowStepSpawn,
     TeamWorkflowStepUpdate,
     TeamWorkflowTemplateCreate,
 )
@@ -859,6 +861,79 @@ def create_app(
                     )
             return _team_workflow_step_to_dict(conn.execute("SELECT * FROM team_workflow_steps WHERE id = ?", (step_id,)).fetchone())
 
+    @app.post("/api/team-workflows/{workflow_id}/steps/{step_id}/spawn", status_code=202)
+    def spawn_team_workflow_step(workflow_id: int, step_id: int, body: TeamWorkflowStepSpawn = TeamWorkflowStepSpawn()):
+        with get_conn() as conn:
+            workflow = _require_team_workflow(conn, workflow_id)
+            step = _require_team_workflow_step(conn, workflow_id, step_id)
+            if not workflow.get("run_id"):
+                raise HTTPException(status_code=400, detail="Workflow must be linked to a run to spawn executor")
+            run = _require_run_with_artifacts(conn, workflow["run_id"])
+            role = step["role"]
+            if role != "executor":
+                raise HTTPException(status_code=400, detail="Only executor steps can be spawned")
+            if step["spawn_status"] in {"spawning", "spawned"}:
+                raise HTTPException(status_code=409, detail="Step is already spawning or spawned")
+            command = body.command.strip() or "helmdev -z"
+            artifact_path = Path(run["artifact_path"])
+            input_path = artifact_path / "input.md"
+            runtime_prompt = (
+                f"You are the Executor in a Helm TEAM workflow. "
+                f"Step goal: {step['agent_goal'] or step['title']}. "
+                f"Read the run input at `{input_path}` for full context. "
+                f"Complete the assigned work, then save your self-report to `{artifact_path}/executor-report.md`. "
+                f"Append progress events to `{artifact_path}/runtime-events.jsonl`."
+            )
+            conn.execute(
+                "UPDATE team_workflow_steps SET spawn_command = ?, spawn_status = 'spawning', agent_status = 'running', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND workflow_id = ?",
+                (command, step_id, workflow_id),
+            )
+            conn.commit()
+        cwd = str(artifact_path) if artifact_path is not None else None
+        try:
+            proc = subprocess.Popen(
+                [*command.split(), runtime_prompt],
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                cwd=cwd,
+            )
+            with get_conn() as conn:
+                conn.execute(
+                    "UPDATE team_workflow_steps SET spawn_pid = ?, spawn_status = 'spawned', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND workflow_id = ?",
+                    (proc.pid, step_id, workflow_id),
+                )
+            return {
+                "spawned": True,
+                "step_id": step_id,
+                "workflow_id": workflow_id,
+                "role": role,
+                "pid": proc.pid,
+                "command": command,
+            }
+        except OSError as exc:
+            with get_conn() as conn:
+                conn.execute(
+                    "UPDATE team_workflow_steps SET spawn_status = 'failed', agent_status = 'failed', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND workflow_id = ?",
+                    (step_id, workflow_id),
+                )
+            raise HTTPException(status_code=500, detail=f"Failed to spawn executor: {exc}")
+
+    @app.get("/api/team-workflows/{workflow_id}/steps/{step_id}/spawn")
+    def get_team_workflow_spawn_status(workflow_id: int, step_id: int):
+        with get_conn() as conn:
+            step = _require_team_workflow_step(conn, workflow_id, step_id)
+            return {
+                "step_id": step_id,
+                "workflow_id": workflow_id,
+                "role": step["role"],
+                "spawn_status": step["spawn_status"],
+                "spawn_command": step["spawn_command"],
+                "spawn_pid": step["spawn_pid"],
+                "agent_status": step["agent_status"],
+                "agent_goal": step["agent_goal"],
+            }
+
     @app.post("/api/projects/{project_id}/notes", status_code=201)
     def create_project_note(project_id: int, body: ProjectNoteCreate):
         with get_conn() as conn:
@@ -1310,6 +1385,61 @@ def create_app(
             row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
             updated = row_to_dict(row)
             return JSONResponse(status_code=202, content={"run": updated, "runtime": result, "stages": _stage_progress(updated)})
+
+    @app.get("/api/runs/{run_id}/token-refresh")
+    def get_token_refresh_status(run_id: int):
+        with get_conn() as conn:
+            _require_run_with_artifacts(conn, run_id)
+            row = conn.execute(
+                "SELECT waiting_for_tokens, token_refresh_at, token_refresh_seconds FROM runs WHERE id = ?",
+                (run_id,),
+            ).fetchone()
+            if row is None:
+                raise HTTPException(status_code=404, detail="Run not found")
+            waiting = bool(row["waiting_for_tokens"])
+            refresh_at = row["token_refresh_at"]
+            refresh_seconds = row["token_refresh_seconds"] or 0
+            seconds_remaining = 0
+            if waiting and refresh_at:
+                from datetime import datetime, timezone
+                try:
+                    refresh_dt = datetime.fromisoformat(refresh_at)
+                    delta = (refresh_dt - datetime.now(timezone.utc)).total_seconds()
+                    seconds_remaining = max(0, int(delta))
+                except (TypeError, ValueError):
+                    seconds_remaining = 0
+            return RunTokenRefreshResponse(
+                run_id=run_id,
+                waiting_for_tokens=waiting,
+                token_refresh_at=refresh_at,
+                token_refresh_seconds=refresh_seconds,
+                seconds_remaining=seconds_remaining,
+                auto_resume_enabled=bool(os.getenv("HELM_TOKEN_AUTO_RESUME", "0") not in {"0", "false", "False", "", "off"}),
+            )
+
+    @app.post("/api/runs/{run_id}/token-refresh/retry")
+    def retry_after_token_refresh(run_id: int, body: RuntimeStartRequest = RuntimeStartRequest()):
+        with get_conn() as conn:
+            run = _require_run_with_artifacts(conn, run_id)
+            status = str(run.get("status") or "").lower()
+            if status != "waiting_for_tokens":
+                raise HTTPException(status_code=409, detail="Run is not waiting for token refresh")
+            result = _start_runtime_bridge_background(conn, app.state.db_path, run, app.state.runtime_command, body.timeout_seconds)
+            row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+            updated = row_to_dict(row)
+            return JSONResponse(status_code=202, content={"run": updated, "runtime": result, "stages": _stage_progress(updated)})
+
+    @app.on_event("startup")
+    def _start_token_refresh_monitor() -> None:
+        if os.getenv("HELM_TOKEN_AUTO_RESUME", "0") in {"1", "true", "True", "on"}:
+            monitor = threading.Thread(
+                target=_token_refresh_monitor,
+                args=(Path(app.state.db_path), app.state.runtime_command),
+                kwargs={"interval_seconds": 30},
+                daemon=True,
+                name="helm-token-refresh-monitor",
+            )
+            monitor.start()
 
     return app
 
@@ -2046,6 +2176,58 @@ def _require_run_with_artifacts(conn, run_id: int) -> dict:
     return run
 
 
+def _token_refresh_monitor(db_path: Path, runtime_command: tuple[str, ...], interval_seconds: int = 30) -> None:
+    """Background thread: auto-resume runs waiting for token refresh."""
+    import time
+    while True:
+        time.sleep(interval_seconds)
+        try:
+            _process_token_refresh_waiters(db_path, runtime_command)
+        except Exception:
+            pass
+
+
+def _process_token_refresh_waiters(db_path: Path, runtime_command: tuple[str, ...]) -> None:
+    from datetime import datetime, timezone
+    with connect(db_path) as conn:
+        now = datetime.now(timezone.utc).isoformat()
+        rows = conn.execute(
+            """
+            SELECT id, chat_id, artifact_path, token_refresh_at FROM runs
+            WHERE waiting_for_tokens = 1 AND token_refresh_at IS NOT NULL AND token_refresh_at <= ?
+            """,
+            (now,),
+        ).fetchall()
+        for row in rows:
+            run = row_to_dict(row)
+            status = str(run.get("status") or "").lower()
+            if status != "waiting_for_tokens":
+                continue
+            if run.get("artifact_path"):
+                artifact_path = Path(run["artifact_path"])
+                prompt = run.get("prompt") or ""
+                input_path = artifact_path / "input.md"
+                runtime_prompt = (
+                    f"Token quota refreshed — resuming Helm runtime. "
+                    f"Original prompt: {prompt[:500]}. "
+                    f"Read `{input_path}` for full context and continue where you left off."
+                )
+                try:
+                    subprocess.Popen(
+                        [*runtime_command, runtime_prompt],
+                        text=True,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                        cwd=str(artifact_path),
+                    )
+                    conn.execute(
+                        "UPDATE runs SET waiting_for_tokens = 0, token_refresh_at = NULL, status = 'running', current_stage = 'execute', stage_status = 'active', error = NULL WHERE id = ?",
+                        (run["id"],),
+                    )
+                except OSError:
+                    pass
+
+
 def _validated_stage(stage: str) -> str:
     if stage not in STAGE_SEQUENCE:
         raise HTTPException(status_code=400, detail="Invalid stage")
@@ -2164,7 +2346,7 @@ def _finalize_runtime_bridge(conn, run: dict, result: dict[str, object]) -> None
     _ingest_runtime_events(conn, run_id, runtime_events_path, str(artifact_path))
     if result["exit_code"] == 0 and not result["timed_out"]:
         conn.execute(
-            "UPDATE runs SET status = ?, current_stage = ?, stage_status = ?, error = NULL WHERE id = ?",
+            "UPDATE runs SET status = ?, current_stage = ?, stage_status = ?, error = NULL, waiting_for_tokens = 0 WHERE id = ?",
             ("review", "review", "active", run_id),
         )
         assistant_message = _plain_assistant_message(result)
@@ -2186,11 +2368,31 @@ def _finalize_runtime_bridge(conn, run: dict, result: dict[str, object]) -> None
             str(artifact_path),
         )
         _record_run_event(conn, run_id, "stage_started", {"stage": "review", "label": STAGE_LABELS["review"]}, str(artifact_path))
+    elif _is_token_exhaustion_error(result):
+        refresh_seconds = _get_token_refresh_seconds(60)
+        refresh_at = _seconds_from_now_iso(refresh_seconds)
+        conn.execute(
+            "UPDATE runs SET status = ?, waiting_for_tokens = 1, token_refresh_seconds = ?, token_refresh_at = ?, error = NULL WHERE id = ?",
+            ("waiting_for_tokens", refresh_seconds, refresh_at, run_id),
+        )
+        _record_run_event(
+            conn,
+            run_id,
+            "runtime_waiting_for_tokens",
+            {
+                "exit_code": result.get("exit_code"),
+                "timed_out": result.get("timed_out"),
+                "refresh_seconds": refresh_seconds,
+                "refresh_at": refresh_at,
+                "pattern_matched": _matched_token_pattern(result),
+            },
+            str(artifact_path),
+        )
     else:
         exit_code = result["exit_code"]
         error = "Runtime bridge timed out" if result["timed_out"] else f"Runtime bridge failed with exit code {exit_code}"
         conn.execute(
-            "UPDATE runs SET status = ?, current_stage = ?, stage_status = ?, error = ? WHERE id = ?",
+            "UPDATE runs SET status = ?, current_stage = ?, stage_status = ?, error = ?, waiting_for_tokens = 0 WHERE id = ?",
             ("failed", "execute", "failed", error, run_id),
         )
         _record_run_event(
@@ -2286,6 +2488,57 @@ def _stage_progress(run: dict) -> list[dict[str, str]]:
             status = "pending"
         stages.append({"name": stage, "label": STAGE_LABELS[stage], "status": status})
     return stages
+
+
+TOKEN_EXHAUSTION_PATTERNS = (
+    "rate_limit",
+    "rate limit",
+    "429",
+    "quota exceeded",
+    "quota_exceeded",
+    "too many requests",
+    "token limit",
+    "context_length_exceeded",
+    "context length exceeded",
+    "maximum context length",
+    "insufficient_quota",
+    "insufficient quota",
+)
+
+
+def _seconds_from_now_iso(seconds: int) -> str:
+    from datetime import datetime, timedelta, timezone
+    return (datetime.now(timezone.utc) + timedelta(seconds=seconds)).isoformat()
+
+
+def _matched_token_pattern(result: dict[str, object]) -> str:
+    stderr = str(result.get("stderr") or "").lower()
+    stdout = str(result.get("stdout") or "").lower()
+    combined = stderr + "\n" + stdout
+    for pattern in TOKEN_EXHAUSTION_PATTERNS:
+        if pattern in combined:
+            return pattern
+    return "unknown"
+
+
+def _is_token_exhaustion_error(result: dict[str, object]) -> bool:
+    """Detect whether a runtime result looks like a token/quota exhaustion failure."""
+    if result.get("exit_code") == 0:
+        return False
+    stderr = str(result.get("stderr") or "").lower()
+    stdout = str(result.get("stdout") or "").lower()
+    combined = stderr + "\n" + stdout
+    return any(pattern in combined for pattern in TOKEN_EXHAUSTION_PATTERNS)
+
+
+def _get_token_refresh_seconds(default: int = 60) -> int:
+    """Seconds to wait before attempting a token-refresh retry."""
+    raw = os.getenv("HELM_TOKEN_REFRESH_SECONDS", str(default))
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return default
+    return max(10, min(value, 3600))
 
 
 def _safe_artifact_path(artifact_path: str, artifact_name: str) -> Path:

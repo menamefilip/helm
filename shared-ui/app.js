@@ -1683,7 +1683,8 @@
       });
     }
     if (safeView === 'map') {
-      refreshFileTree().catch(() => {});
+      // M21: the MAP tab no longer owns a file tree; the sidebar tree is the
+      // single source. Nothing to refresh here.
     }
     try { localStorage.setItem('helm.workspaceView', safeView); } catch (_) {}
   }
@@ -1781,38 +1782,72 @@
     }
   }
 
-  // ── M16: file tree in MAP tab ───────────────────────────────────────────
-  async function refreshFileTree(path = '') {
-    const body = document.querySelector('[data-file-tree-body]');
-    const pathLabel = document.querySelector('[data-file-tree-path]');
-    if (!body) return;
+  // ── M21: live folder tree in the left sidebar ───────────────────────────
+  // Replaces the M16 MAP-tab tree, which rendered the same /api/workspace/tree
+  // data and became pure duplication once the sidebar tree went live.
+  const expandedFolders = new Set();
+
+  function folderTreeRow(entry, isExpanded) {
+    const indent = Math.max(0, (Number(entry.depth) || 1) - 1) * 12;
+    const isDir = entry.type === 'dir';
+    const icon = isDir ? (isExpanded ? '▾' : '▸') : '·';
+    return `<div class="folder-tree-row ${entry.type}${isExpanded ? ' is-expanded' : ''}"
+      style="padding-left:${indent}px"
+      data-folder-entry="${escapeHtml(entry.path || '')}"
+      data-folder-type="${entry.type}">
+      <span class="folder-tree-icon">${icon}</span>
+      <span class="folder-tree-name">${escapeHtml(entry.name)}</span>
+    </div>`;
+  }
+
+  async function renderFolderTree(selectPath = null) {
+    const box = document.querySelector('[data-folder-tree]');
+    const pathLabel = document.querySelector('[data-folder-path]');
+    if (!box) return;
     if (window.location.protocol === 'file:') {
-      body.innerHTML = '<div class="file-tree-empty">Workspace API nie je dostupné cez file://.</div>';
+      box.innerHTML = '<div class="folder-tree-empty">Workspace API nie je dostupné cez file://.</div>';
       return;
     }
+
+    // Selecting a folder expands it rather than only highlighting it.
+    if (selectPath !== null) {
+      if (expandedFolders.has(selectPath)) expandedFolders.delete(selectPath);
+      else expandedFolders.add(selectPath);
+    }
+
     try {
-      const params = new URLSearchParams({ depth: '2' });
-      if (path) params.set('path', path);
-      const data = await apiFetch(`/api/workspace/tree?${params.toString()}`);
-      if (pathLabel) pathLabel.textContent = data.relative_path || data.root || '—';
-      const entries = Array.isArray(data.entries) ? data.entries : [];
+      const data = await apiFetch('/api/workspace/tree?depth=1');
+      if (pathLabel) pathLabel.textContent = data.root || '—';
+      let entries = Array.isArray(data.entries) ? data.entries : [];
+
+      // Fetch children for each expanded folder and splice them in beneath it.
+      for (const path of Array.from(expandedFolders)) {
+        try {
+          const sub = await apiFetch(`/api/workspace/tree?path=${encodeURIComponent(path)}&depth=1`);
+          const children = (Array.isArray(sub.entries) ? sub.entries : []).map(child => ({
+            ...child,
+            depth: (Number(child.depth) || 1) + path.split('/').length
+          }));
+          const at = entries.findIndex(e => e.path === path);
+          if (at >= 0) entries.splice(at + 1, 0, ...children);
+        } catch (_) { /* a folder that vanished should not break the tree */ }
+      }
+
       if (!entries.length) {
-        body.innerHTML = '<div class="file-tree-empty">Prázdny workspace.</div>';
+        box.innerHTML = '<div class="folder-tree-empty">Prázdny workspace.</div>';
         return;
       }
-      body.innerHTML = entries.slice(0, 300).map(entry => {
-        const indent = Math.max(0, (Number(entry.depth) || 1) - 1) * 14;
-        const icon = entry.type === 'dir' ? '▸' : '·';
-        const size = entry.type === 'file' && entry.size
-          ? `<span class="file-tree-size">${Math.max(1, Math.round(Number(entry.size) / 1024))}k</span>`
-          : '';
-        return `<div class="file-tree-row ${entry.type}" style="padding-left:${indent}px">
-          <span class="file-tree-icon">${icon}</span>
-          <span class="file-tree-name">${escapeHtml(entry.name)}</span>${size}
-        </div>`;
-      }).join('');
+
+      box.innerHTML = entries
+        .slice(0, 300)
+        .map(entry => folderTreeRow(entry, expandedFolders.has(entry.path)))
+        .join('');
+
+      box.querySelectorAll('[data-folder-type="dir"]').forEach(row => {
+        row.addEventListener('click', () => renderFolderTree(row.dataset.folderEntry));
+      });
     } catch (error) {
-      body.innerHTML = `<div class="file-tree-empty">Tree zlyhal: ${escapeHtml(error.message || 'error')}</div>`;
+      box.innerHTML = `<div class="folder-tree-empty">Tree zlyhal: ${escapeHtml(error.message || 'error')}</div>`;
     }
   }
 
@@ -2157,8 +2192,8 @@
     if (packetButton) packetButton.addEventListener('click', () => refreshContextPacket().catch(() => renderContextPacket(null)));
     const diffButton = document.querySelector('[data-refresh-diff]');
     if (diffButton) diffButton.addEventListener('click', () => refreshDiff().catch(() => {}));
-    const treeButton = document.querySelector('[data-file-tree-refresh]');
-    if (treeButton) treeButton.addEventListener('click', () => refreshFileTree().catch(() => {}));
+    // M21: the MAP-tab tree refresh button is gone; the sidebar's `rescan map`
+    // button now re-renders the folder tree.
     document.querySelectorAll('[data-console-mode]').forEach(button => {
       button.addEventListener('click', () => setConsoleMode(button.dataset.consoleMode));
     });
@@ -2188,7 +2223,7 @@
     const mapExpand = document.querySelector('[data-map-expand]');
     if (mapExpand) mapExpand.addEventListener('click', () => renderNoActiveRun('MAP preview je pripravený. Funkčný codebase map explorer bude ďalší krok.'));
     const rescanMap = document.querySelector('[data-rescan-map]');
-    if (rescanMap) rescanMap.addEventListener('click', () => renderNoActiveRun('Rescan Map je zatiaľ placeholder. Backend scanner bude ďalší krok.'));
+    if (rescanMap) rescanMap.addEventListener('click', () => renderFolderTree().catch(() => {}));
     applyConsoleMode();
     initLayoutControls();
     const promptInput = document.querySelector('[data-prompt-input]');
@@ -2218,6 +2253,7 @@
     if (window.location.protocol !== 'file:') {
       hydrateState('sideprojekt').catch(() => {});
       hydrateWorkspaceTree().catch(() => {});
+      renderFolderTree().catch(() => {});
       refreshTelegramSyncPanel().catch(() => {});
       refreshSettings().catch(() => {});
     } else {

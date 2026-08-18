@@ -187,6 +187,24 @@
       line-height: 1.25;
     }
     .folder-tree span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    /* M21: live tree rows (replaces the duplicated MAP-tab file tree) */
+    .folder-tree { max-height: 220px; overflow-y: auto; }
+    .folder-tree-empty { color: var(--muted); font-size: 11px; }
+    .folder-tree-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .folder-tree-row.dir { cursor: pointer; }
+    .folder-tree-row.dir:hover { background: rgba(255,255,255,.06); }
+    .folder-tree-row.dir .folder-tree-name { color: var(--blue); font-weight: 700; }
+    .folder-tree-row.file .folder-tree-name { color: #b8c5d8; }
+    .folder-tree-icon { color: var(--muted); width: 9px; flex: 0 0 auto; }
+    .folder-tree-name { overflow: hidden; text-overflow: ellipsis; }
     .chat-row {
       display: flex;
       align-items: center;

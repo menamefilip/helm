@@ -3,6 +3,46 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 APP_JS = ROOT / "shared-ui" / "app.js"
 STYLES = ROOT / "shared-ui" / "styles.css"
+INDEX = ROOT / "shared-ui" / "index.html"
+
+
+def test_sidebar_folder_tree_is_live_not_hardcoded():
+    """The Open folder tree must be rendered from the API, not baked into HTML.
+
+    M21: index.html shipped a hardcoded placeholder listing (app/main.py, db.py,
+    Bob-File-Share/index.html, tests, scripts) that never reflected the real
+    workspace. Filip asked for the selected folder to actually expand, which is
+    impossible while the markup is static.
+    """
+    html = INDEX.read_text(encoding="utf-8")
+    tree_start = html.index("data-folder-tree")
+    tree_block = html[tree_start:tree_start + 400]
+
+    assert "main.py" not in tree_block, "hardcoded placeholder entries still in folder tree markup"
+    assert "Bob-File-Share" not in tree_block, "hardcoded placeholder entries still in folder tree markup"
+
+
+def test_sidebar_folder_tree_renders_and_expands_from_api():
+    js = APP_JS.read_text(encoding="utf-8")
+
+    assert "renderFolderTree" in js, "no renderer for the sidebar folder tree"
+    assert "data-folder-tree" in js, "renderer never targets the sidebar tree container"
+    # Selecting a folder must expand it, not merely highlight it.
+    assert "expandedFolders" in js, "no expanded-folder state, so selection cannot auto-expand"
+
+
+def test_duplicate_map_tab_tree_removed():
+    """MAP tab tree was a duplicate of the sidebar tree; Filip asked to remove it.
+
+    Both rendered the same `/api/workspace/tree` data, so the MAP copy was pure
+    duplication once the sidebar tree became live. The real markup hook is
+    `data-file-tree-shell` (an earlier version of this test asserted on a
+    non-existent `data-map-tree` and therefore passed vacuously).
+    """
+    html = INDEX.read_text(encoding="utf-8")
+    assert "data-file-tree-shell" not in html, "duplicate MAP tab file tree still present"
+    js = APP_JS.read_text(encoding="utf-8")
+    assert "data-file-tree-body" not in js, "MAP tab tree renderer still wired up"
 
 
 def test_quest_tab_uses_theme_variables_for_shell_and_rows():
@@ -49,11 +89,18 @@ def test_agent_console_has_live_progress_and_diff_panels():
     assert "data-refresh-diff" in html
 
 
-def test_map_tab_has_real_file_tree_shell():
+def test_map_tab_has_no_duplicate_file_tree():
+    """M21 replaced this: the MAP tab's tree duplicated the sidebar tree.
+
+    Was `test_map_tab_has_real_file_tree_shell`, asserting the M16 MAP-tab tree
+    exists. Filip asked for it to be removed once the sidebar tree became live,
+    since both rendered the same /api/workspace/tree data. The MAP tab keeps its
+    mind-map preview.
+    """
     html = INDEX.read_text(encoding="utf-8")
-    assert "data-file-tree-shell" in html
-    assert "data-file-tree-body" in html
-    assert "data-file-tree-refresh" in html
+    assert "data-file-tree-shell" not in html
+    assert "data-file-tree-body" not in html
+    assert "data-map-preview" in html, "MAP tab lost its mind-map preview"
 
 
 def test_app_js_wires_live_progress_diff_and_tree():
@@ -62,7 +109,8 @@ def test_app_js_wires_live_progress_diff_and_tree():
     assert "function startLiveProgressPolling" in js
     assert "function stopLiveProgressPolling" in js
     assert "async function refreshDiff" in js
-    assert "async function refreshFileTree" in js
+    # M21: refreshFileTree (MAP tab) became renderFolderTree (sidebar).
+    assert "async function renderFolderTree" in js
     assert "/live`" in js
     assert "/diff`" in js
     assert "/api/workspace/tree?" in js

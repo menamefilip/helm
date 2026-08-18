@@ -1300,7 +1300,70 @@ def create_app(
     def get_run_stages(run_id: int):
         with get_conn() as conn:
             run = _require_run_with_artifacts(conn, run_id)
-        return {"run": run, "stages": _stage_progress(run)}
+        return {
+            "run": run,
+            "stages": _stage_progress(run),
+            "needs_attention": bool(run.get("needs_attention")),
+            "attention_reason": str(run.get("attention_reason") or ""),
+        }
+
+    @app.get("/api/runs/needs-attention")
+    def runs_needing_attention(limit: int = 20):
+        """Runs that finished but genuinely need Filip: failing tests, errors,
+        or external actions. Distinguishes 'waiting for you' from 'done'."""
+        with get_conn() as conn:
+            rows = conn.execute(
+                """SELECT id, chat_id, status, current_stage, prompt, attention_reason, started_at
+                   FROM runs
+                   WHERE needs_attention = 1 AND status NOT IN ('approved', 'completed')
+                   ORDER BY id DESC LIMIT ?""",
+                (max(1, min(limit, 100)),),
+            ).fetchall()
+        runs = [row_to_dict(row) for row in rows]
+        return {"count": len(runs), "runs": runs}
+
+    @app.get("/api/runs/{run_id}/terminal")
+    def get_run_terminal(run_id: int, lines: int = 200):
+        """Tail the runtime stdout log.
+
+        Deliberately bounded: the panel shows the newest N lines only, because
+        dumping a full log is what makes a console unusable. Secrets are scrubbed
+        since this is rendered straight into the UI.
+        """
+        with get_conn() as conn:
+            row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+            if row is None:
+                raise HTTPException(status_code=404, detail="Run not found")
+            run = row_to_dict(row)
+
+        limit = max(1, min(int(lines or 200), 1000))
+        artifact_path = str(run.get("artifact_path") or "")
+        log_path = Path(artifact_path) / "runtime-stdout.log" if artifact_path else None
+        if log_path is None or not log_path.exists() or not log_path.is_file():
+            return {
+                "output": "",
+                "line_count": 0,
+                "truncated": False,
+                "total_lines": 0,
+                "status": run.get("status"),
+            }
+        try:
+            with log_path.open("r", encoding="utf-8", errors="replace") as handle:
+                all_lines = handle.readlines()
+        except OSError as exc:
+            logger.warning("terminal tail failed for run %s: %s", run_id, exc)
+            return {"output": "", "line_count": 0, "truncated": False, "total_lines": 0, "status": run.get("status")}
+
+        tail = all_lines[-limit:]
+        # Cap individual line length too: one pathological line shouldn't blow up the panel.
+        rendered = "".join(line[:2000] for line in tail)
+        return {
+            "output": _scrub_secrets(rendered),
+            "line_count": len(tail),
+            "truncated": len(all_lines) > len(tail),
+            "total_lines": len(all_lines),
+            "status": run.get("status"),
+        }
 
     @app.post("/api/runs/{run_id}/advance-stage")
     def advance_stage(run_id: int, body: StageAdvanceRequest = StageAdvanceRequest()):
@@ -2659,6 +2722,52 @@ def _auto_run_summary(conn, run: dict, result: dict[str, object]) -> None:
         logger.warning("auto run summary failed for run %s: %s", run_id, exc)
 
 
+_TEST_FAILURE_RE = re.compile(r"\b(\d+)\s+failed\b", re.IGNORECASE)
+_ERROR_MARKERS = re.compile(
+    r"(?i)\b(traceback \(most recent call last\)|fatal error|unhandled exception)\b"
+)
+# Signals that a run touched the outside world. Filip's standing rule is that
+# external actions always need explicit approval, so these never auto-complete.
+_EXTERNAL_ACTION_RE = re.compile(
+    r"(?i)\b(?:POST|PUT|DELETE|PATCH)\s+https?://"
+    r"|\bgit\s+push\b"
+    r"|\bcurl\b[^\n]*\bhttps?://"
+    r"|\bsend_message\b|\bpublish\b|\bdeploy(?:ed|ing)?\s+to\s+prod"
+)
+
+
+def _assess_run_completion(result: dict[str, object]) -> dict[str, object]:
+    """Decide whether a finished run is safe to auto-complete.
+
+    Returns {"auto_complete": bool, "needs_attention": bool, "reason": str}.
+    Conservative by design: anything ambiguous stays in review for a human.
+    """
+    stdout = str(result.get("stdout") or "")
+    stderr = str(result.get("stderr") or "")
+    blob = f"{stdout}\n{stderr}"
+
+    failures = _TEST_FAILURE_RE.search(blob)
+    if failures and failures.group(1) != "0":
+        return {
+            "auto_complete": False,
+            "needs_attention": True,
+            "reason": f"{failures.group(1)} failing test(s) — needs your review",
+        }
+    if _ERROR_MARKERS.search(blob):
+        return {
+            "auto_complete": False,
+            "needs_attention": True,
+            "reason": "error/traceback in runtime output",
+        }
+    if _EXTERNAL_ACTION_RE.search(blob):
+        return {
+            "auto_complete": False,
+            "needs_attention": True,
+            "reason": "external action detected — approval required",
+        }
+    return {"auto_complete": True, "needs_attention": False, "reason": "clean run, no failures detected"}
+
+
 def _finalize_runtime_bridge(conn, run: dict, result: dict[str, object]) -> None:
     run_id = run["id"]
     artifact_path = Path(run["artifact_path"])
@@ -2691,6 +2800,41 @@ def _finalize_runtime_bridge(conn, run: dict, result: dict[str, object]) -> None
         _record_run_event(conn, run_id, "stage_started", {"stage": "review", "label": STAGE_LABELS["review"]}, str(artifact_path))
         _harvest_runtime_tool_events(conn, run_id, str(artifact_path))
         _auto_run_summary(conn, run, result)
+        # M18: a clean run must finish on its own. Previously every run parked
+        # in `review` waiting for a manual approve that never came (live DB had
+        # 16/18 stuck there, 0 ever reaching final_output).
+        assessment = _assess_run_completion(result)
+        if assessment["auto_complete"]:
+            conn.execute(
+                "UPDATE runs SET status = ?, current_stage = ?, stage_status = ?, needs_attention = 0, attention_reason = '' WHERE id = ?",
+                ("completed", "final_output", "done", run_id),
+            )
+            _record_run_event(
+                conn,
+                run_id,
+                "run_auto_completed",
+                {"reason": assessment["reason"], "from_stage": "review"},
+                str(artifact_path),
+            )
+            _record_run_event(
+                conn,
+                run_id,
+                "stage_started",
+                {"stage": "final_output", "label": STAGE_LABELS["final_output"]},
+                str(artifact_path),
+            )
+        else:
+            conn.execute(
+                "UPDATE runs SET needs_attention = 1, attention_reason = ? WHERE id = ?",
+                (str(assessment["reason"]), run_id),
+            )
+            _record_run_event(
+                conn,
+                run_id,
+                "run_needs_attention",
+                {"reason": assessment["reason"]},
+                str(artifact_path),
+            )
     elif _is_token_exhaustion_error(result):
         refresh_seconds = _get_token_refresh_seconds(60)
         refresh_at = _seconds_from_now_iso(refresh_seconds)

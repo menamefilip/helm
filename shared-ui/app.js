@@ -1033,22 +1033,85 @@
     }
   }
 
+  const ACTIVITY_TABS = ['tools', 'actions', 'terminal'];
+  const ACTIVITY_TAB_TITLES = { tools: 'Tools', actions: 'Actions', terminal: 'Terminal' };
+
+  function normalizeActivityTab(tab) {
+    return ACTIVITY_TABS.includes(tab) ? tab : 'tools';
+  }
+
   function applyConsoleActivityTab() {
-    consoleActivityTab = consoleActivityTab === 'actions' ? 'actions' : 'tools';
+    consoleActivityTab = normalizeActivityTab(consoleActivityTab);
     document.querySelectorAll('[data-console-activity-tab]').forEach(button => {
       const active = button.dataset.consoleActivityTab === consoleActivityTab;
       button.classList.toggle('is-active', active);
       button.setAttribute('aria-selected', active ? 'true' : 'false');
     });
     const title = document.querySelector('[data-activity-title]');
-    if (title) title.textContent = consoleActivityTab === 'tools' ? 'Tools' : 'Actions';
+    if (title) title.textContent = ACTIVITY_TAB_TITLES[consoleActivityTab] || 'Tools';
+
+    // Terminal replaces the activity feed rather than stacking below it, so the
+    // console never shows two scrolling lists at once.
+    const isTerminal = consoleActivityTab === 'terminal';
+    const feed = document.querySelector('[data-activity-feed]');
+    const terminal = document.querySelector('[data-terminal-output]');
+    if (feed) feed.hidden = isTerminal;
+    if (terminal) terminal.hidden = !isTerminal;
+    if (isTerminal) refreshTerminalOutput().catch(() => {});
+    syncTerminalPolling();
   }
 
   function setConsoleActivityTab(tab) {
-    consoleActivityTab = tab === 'actions' ? 'actions' : 'tools';
+    consoleActivityTab = normalizeActivityTab(tab);
     selectedConsoleEventKey = '';
     localStorage.setItem('helm-console-activity-tab', consoleActivityTab);
     renderRunEvents(lastConsoleEvents, lastConsoleRun);
+    applyConsoleActivityTab();
+  }
+
+  // ── M18b: terminal tail ──────────────────────────────────────────────
+  let terminalPollTimer = null;
+
+  function renderTerminalOutput(data) {
+    const target = document.querySelector('[data-terminal-output]');
+    if (!target) return;
+    const output = (data && data.output) || '';
+    if (!output.trim()) {
+      target.textContent = 'Žiadny runtime výstup.';
+    } else {
+      const meta = data.truncated
+        ? `— posledných ${data.line_count} z ${data.total_lines} riadkov —\n`
+        : '';
+      target.textContent = meta + output;
+      target.scrollTop = target.scrollHeight;
+    }
+    const count = document.querySelector('[data-terminal-tab-count]');
+    if (count) count.textContent = (data && data.total_lines) || 0;
+  }
+
+  async function refreshTerminalOutput() {
+    const run = lastConsoleRun;
+    if (!run || !run.id) {
+      renderTerminalOutput(null);
+      return;
+    }
+    try {
+      renderTerminalOutput(await apiFetch(`/api/runs/${run.id}/terminal?lines=200`));
+    } catch (error) {
+      renderTerminalOutput(null);
+    }
+  }
+
+  function syncTerminalPolling() {
+    const shouldPoll = consoleActivityTab === 'terminal'
+      && lastConsoleRun
+      && ['running', 'queued'].includes(lastConsoleRun.status);
+    if (shouldPoll && !terminalPollTimer) {
+      terminalPollTimer = setInterval(() => refreshTerminalOutput().catch(() => {}), 2000);
+    } else if (!shouldPoll && terminalPollTimer) {
+      clearInterval(terminalPollTimer);
+      terminalPollTimer = null;
+    }
   }
 
   function closeActivityDetail() {

@@ -18,6 +18,14 @@ def make_client(tmp_path, **app_kwargs):
 
 
 def wait_for_run_status(client, run_id: int, expected: str, timeout: float = 5.0):
+    """Wait for a run status.
+
+    Since M18 a clean run no longer parks in `review` — it auto-advances to
+    completed/final_output. Tests that wait for `review` therefore accept any
+    terminal success state, so they assert "the runtime finished OK" rather than
+    pinning an intermediate stage.
+    """
+    terminal_success = {"review", "approved", "completed"}
     deadline = time.time() + timeout
     last = None
     while time.time() < deadline:
@@ -25,6 +33,8 @@ def wait_for_run_status(client, run_id: int, expected: str, timeout: float = 5.0
         assert response.status_code == 200
         last = response.json()["run"]
         if last["status"] == expected:
+            return last
+        if expected == "review" and last["status"] in terminal_success:
             return last
         time.sleep(0.05)
     raise AssertionError(f"Run {run_id} did not reach {expected}; last={last}")
@@ -1048,7 +1058,8 @@ def test_runtime_bridge_runs_configured_command_and_writes_output_artifact(tmp_p
     assert data["run"]["status"] == "running"
     assert data["runtime"]["background"] is True
     final_run = wait_for_run_status(client, run["id"], "review")
-    assert final_run["current_stage"] == "review"
+    # M18: a clean run auto-advances past review to final_output
+    assert final_run["current_stage"] == "final_output"
 
     output = client.get(f"/api/runs/{run['id']}/artifacts/output.md")
     assert "Bob runtime saw run" in output.json()["content"]

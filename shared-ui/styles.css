@@ -1983,3 +1983,21 @@ body.theme-helm-rpg .stage-view[data-view="quest"] .quest-reward-card { border-r
 }
 .tier-badge[data-tier="XS"] { opacity: .72; }
 .tier-badge[data-tier="L"] { font-weight: 700; }
+
+/* ── M18b: terminal tab output ─────────────────────────────────────── */
+.terminal-output {
+  margin: 0;
+  padding: 8px 10px;
+  max-height: 260px;
+  overflow: auto;
+  font: 11px/1.5 var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  color: var(--text-dim, #b9c2c0);
+  background: color-mix(in srgb, var(--bg, #101412) 82%, #000);
+  border: 1px solid color-mix(in srgb, var(--accent, #7fd1c0) 22%, transparent);
+  border-radius: 6px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  tab-size: 2;
+}
+.terminal-output:empty::before { content: 'Žiadny runtime výstup.'; opacity: .6; }
+.terminal-output .term-meta { color: var(--accent, #7fd1c0); opacity: .75; }

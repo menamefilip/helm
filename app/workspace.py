@@ -650,10 +650,34 @@ def discover_symbol_index_paths(root: str | Path) -> list[str]:
             break
     return found or list(SYMBOL_INDEX_PATHS)
 
+# JS: module-level declarations only. Indentation is the discriminator, and the
+# limit is derived from the real file rather than guessed -- in shared-ui/app.js
+# (an IIFE, so "top level" is 2 spaces) *all* 132 function declarations sit at
+# indent 2, while `const`/`let`/`var` appear at 2 (41x) and at 4/6/8/10 (374x,
+# i.e. function-locals).
+#
+# Matching any indentation indexed locals such as
+# `    const command = (raw || '').toLowerCase();` as navigable symbols, so a
+# prompt containing the ordinary word "command" pulled an offset into context --
+# exactly the noise this feature removes. Requiring indent 0 was the opposite
+# error: it dropped every real symbol in the file.
+_JS_MAX_SYMBOL_INDENT = 2
 _PY_SYMBOL_RE = re.compile(r"^\s*(?:async\s+)?(def|class)\s+(\w+)")
 _JS_SYMBOL_RE = re.compile(
-    r"^\s*(?:async\s+)?function\s+(\w+)|^\s*(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?\("
+    r"^(?P<indent> *)(?:export\s+)?(?:async\s+)?"
+    r"(?:function\s+(?P<fn>\w+)"
+    r"|(?:const|let|var)\s+(?P<var>\w+)\s*=\s*(?:async\s*)?(?:\(|function\b))"
 )
+
+
+def _js_symbol_name(line: str) -> str | None:
+    """Return a module-level JS symbol name, or None for locals/non-declarations."""
+    match = _JS_SYMBOL_RE.match(line)
+    if not match:
+        return None
+    if len(match.group("indent")) > _JS_MAX_SYMBOL_INDENT:
+        return None
+    return match.group("fn") or match.group("var")
 
 # Score awarded when a prompt term equals a symbol name exactly.
 SYMBOL_EXACT_SCORE = 10
@@ -718,9 +742,9 @@ def load_symbol_index(
                     if m:
                         found.append((lineno, m.group(1), m.group(2)))
                 else:
-                    m = _JS_SYMBOL_RE.match(line)
-                    if m:
-                        found.append((lineno, "function", m.group(1) or m.group(2)))
+                    js_name = _js_symbol_name(line)
+                    if js_name:
+                        found.append((lineno, "function", js_name))
 
             for idx, (lineno, kind, name) in enumerate(found):
                 lowered = name.lower()

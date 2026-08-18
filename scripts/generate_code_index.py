@@ -39,12 +39,31 @@ MIN_LINES = 400
 PY_GLOBS = ["app/*.py", "scripts/*.py"]
 JS_GLOBS = ["shared-ui/*.js"]
 
-# JS: top-level function declarations, including `async function` and
-# `const name = (...) => {`. Deliberately simple -- a full JS parser is not
-# worth the dependency for an index.
+# JS: module-level declarations only. Indentation is the discriminator, and the
+# limit is derived from the real file, not guessed: in shared-ui/app.js (an IIFE,
+# so "top level" is 2 spaces) all 132 function declarations sit at indent 2,
+# while const/let/var appear at 2 (41x) and at 4/6/8/10 (374x -- locals).
+# Matching any indentation indexed locals like
+# `    const command = (raw || '').toLowerCase();` as navigable symbols, which
+# made ordinary English words in a prompt resolve to an offset. Requiring indent
+# 0 was the opposite error and dropped every real symbol.
+# Must stay in step with app/workspace.py -- pinned by tests/test_symbol_index.py.
+JS_MAX_INDENT = 2
 JS_FN = re.compile(
-    r"^\s*(?:async\s+)?function\s+(\w+)|^\s*(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?\(",
+    r"^(?P<indent> *)(?:export\s+)?(?:async\s+)?"
+    r"(?:function\s+(?P<fn>\w+)"
+    r"|(?:const|let|var)\s+(?P<var>\w+)\s*=\s*(?:async\s*)?(?:\(|function\b))",
 )
+
+
+def js_symbol_name(line: str) -> str | None:
+    """Return a module-level JS symbol name, or None for locals."""
+    match = JS_FN.match(line)
+    if not match:
+        return None
+    if len(match.group("indent")) > JS_MAX_INDENT:
+        return None
+    return match.group("fn") or match.group("var")
 
 
 def python_symbols(path: Path) -> list[tuple[int, int, str, str]]:
@@ -66,9 +85,9 @@ def js_symbols(path: Path) -> list[tuple[int, int, str, str]]:
     lines = path.read_text(encoding="utf-8").splitlines()
     hits: list[tuple[int, str]] = []
     for i, line in enumerate(lines, start=1):
-        m = JS_FN.match(line)
-        if m:
-            hits.append((i, m.group(1) or m.group(2)))
+        name = js_symbol_name(line)
+        if name:
+            hits.append((i, name))
     out: list[tuple[int, int, str, str]] = []
     for idx, (lineno, name) in enumerate(hits):
         end = hits[idx + 1][0] - 1 if idx + 1 < len(hits) else len(lines)

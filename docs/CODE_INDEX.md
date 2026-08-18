@@ -264,7 +264,7 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `RunSummaryResponse` — class, line 406, span 9
 - `RunTokenRefreshResponse` — class, line 417, span 7
 
-## `app/workspace.py` — 996 lines
+## `app/workspace.py` — 1,020 lines
 
 - `bootstrap_workspace` — def, line 45, span 11
 - `ensure_file` — def, line 58, span 4
@@ -286,26 +286,27 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `_file_chunks` — def, line 558, span 29
 - `_score_chunk` — def, line 589, span 16
 - `discover_symbol_index_paths` — def, line 621, span 31
-- `load_symbol_index` — def, line 679, span 69
-- `render_symbol_index` — def, line 750, span 20
-- `load_retrieved_context_chunks` — def, line 772, span 34
-- `_markdown_fence` — def, line 808, span 3
-- `render_retrieved_context` — def, line 813, span 23
-- `render_workflow_policies` — def, line 838, span 8
-- `render_run_contract` — def, line 848, span 14
-- `runtime_contract_paths` — def, line 864, span 5
-- `load_runtime_contracts` — def, line 871, span 14
-- `render_runtime_contracts` — def, line 887, span 8
-- `list_artifacts` — def, line 897, span 7
-- `save_artifact_version` — def, line 906, span 13
-- `list_artifact_versions` — def, line 921, span 5
-- `resolve_artifact_version` — def, line 928, span 8
-- `resolve_artifact` — def, line 938, span 8
-- `_artifact_versions_dir` — def, line 948, span 10
-- `_ensure_under_versions_root` — def, line 960, span 4
-- `_version_metadata` — def, line 966, span 14
-- `append_event` — def, line 982, span 8
-- `slugify` — def, line 992, span 5
+- `_js_symbol_name` — def, line 673, span 8
+- `load_symbol_index` — def, line 703, span 69
+- `render_symbol_index` — def, line 774, span 20
+- `load_retrieved_context_chunks` — def, line 796, span 34
+- `_markdown_fence` — def, line 832, span 3
+- `render_retrieved_context` — def, line 837, span 23
+- `render_workflow_policies` — def, line 862, span 8
+- `render_run_contract` — def, line 872, span 14
+- `runtime_contract_paths` — def, line 888, span 5
+- `load_runtime_contracts` — def, line 895, span 14
+- `render_runtime_contracts` — def, line 911, span 8
+- `list_artifacts` — def, line 921, span 7
+- `save_artifact_version` — def, line 930, span 13
+- `list_artifact_versions` — def, line 945, span 5
+- `resolve_artifact_version` — def, line 952, span 8
+- `resolve_artifact` — def, line 962, span 8
+- `_artifact_versions_dir` — def, line 972, span 10
+- `_ensure_under_versions_root` — def, line 984, span 4
+- `_version_metadata` — def, line 990, span 14
+- `append_event` — def, line 1006, span 8
+- `slugify` — def, line 1016, span 5
 
 ## `shared-ui/app.js` — 2,264 lines
 
@@ -321,41 +322,31 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `updateChatHeader` — function, line 212, span 12
 - `refreshContextMeter` — function, line 224, span 6
 - `refreshContextPacket` — function, line 230, span 6
-- `renderContextPacket` — function, line 236, span 9
-- `rows` — function, line 245, span 9
+- `renderContextPacket` — function, line 236, span 18
 - `renderContextMeter` — function, line 254, span 14
 - `refreshEverydayWorkspace` — function, line 268, span 5
 - `refreshTelegramSyncPanel` — function, line 273, span 7
 - `renderTelegramSyncPanel` — function, line 280, span 27
-- `renderTelegramList` — function, line 307, span 3
-- `rows` — function, line 310, span 10
-- `simulateTelegramIngestFromUi` — function, line 320, span 4
-- `content` — function, line 324, span 18
+- `renderTelegramList` — function, line 307, span 13
+- `simulateTelegramIngestFromUi` — function, line 320, span 22
 - `prepareTelegramReportOutboxFromUi` — function, line 342, span 20
 - `refreshProjectWorkspace` — function, line 362, span 8
 - `renderProjectWorkspace` — function, line 370, span 18
 - `questXpForTask` — function, line 388, span 7
-- `renderQuestTaskRows` — function, line 395, span 3
-- `rows` — function, line 398, span 18
+- `renderQuestTaskRows` — function, line 395, span 21
 - `questDemoRow` — function, line 416, span 6
-- `renderWorkspaceList` — function, line 422, span 4
-- `rows` — function, line 426, span 4
-- `renderProjectGoals` — function, line 430, span 3
-- `rows` — function, line 433, span 15
-- `createProjectGoalFromUi` — function, line 448, span 4
-- `title` — function, line 452, span 11
+- `renderWorkspaceList` — function, line 422, span 8
+- `renderProjectGoals` — function, line 430, span 18
+- `createProjectGoalFromUi` — function, line 448, span 15
 - `saveProjectContext` — function, line 463, span 12
 - `refreshMessages` — function, line 475, span 9
-- `renderChatMessages` — function, line 484, span 3
-- `rows` — function, line 487, span 17
+- `renderChatMessages` — function, line 484, span 20
 - `scrollChatThreadAfterRender` — function, line 504, span 14
 - `renderMessageBubble` — function, line 518, span 11
 - `renderMarkdown` — function, line 529, span 19
 - `renderTypingBubble` — function, line 548, span 9
 - `appendLocalMessage` — function, line 557, span 5
-- `handleSlashCommand` — function, line 562, span 4
-- `command` — function, line 566, span 22
-- `requested` — function, line 588, span 16
+- `handleSlashCommand` — function, line 562, span 42
 - `renderNoActiveRun` — function, line 604, span 18
 - `renderActiveRun` — function, line 622, span 28
 - `el` — function, line 650, span 7
@@ -379,8 +370,7 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `formatElapsed` — function, line 893, span 7
 - `setRuntimeProgress` — function, line 900, span 5
 - `stopRuntimePolling` — function, line 905, span 7
-- `startRuntimePolling` — function, line 912, span 5
-- `tick` — function, line 917, span 27
+- `startRuntimePolling` — function, line 912, span 32
 - `setEditorStatus` — function, line 944, span 5
 - `refreshLatestRun` — function, line 949, span 50
 - `renderRunEvents` — function, line 999, span 17
@@ -388,8 +378,7 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `normalizeActivityTab` — function, line 1039, span 4
 - `applyConsoleActivityTab` — function, line 1043, span 21
 - `setConsoleActivityTab` — function, line 1064, span 11
-- `renderTerminalOutput` — function, line 1075, span 3
-- `output` — function, line 1078, span 14
+- `renderTerminalOutput` — function, line 1075, span 17
 - `refreshTerminalOutput` — function, line 1092, span 13
 - `syncTerminalPolling` — function, line 1105, span 12
 - `closeActivityDetail` — function, line 1117, span 5
@@ -425,8 +414,7 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `previewTier` — function, line 1533, span 19
 - `initTierBadge` — function, line 1552, span 12
 - `consumeTierOverride` — function, line 1564, span 4
-- `createMessageAndRun` — function, line 1568, span 3
-- `prompt` — function, line 1571, span 50
+- `createMessageAndRun` — function, line 1568, span 53
 - `apiFetch` — function, line 1621, span 6
 - `renderSafetyToggle` — function, line 1627, span 13
 - `applyTheme` — function, line 1640, span 11
@@ -438,8 +426,7 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `stopLiveProgressPolling` — function, line 1740, span 8
 - `refreshDiff` — function, line 1748, span 42
 - `folderTreeRow` — function, line 1790, span 13
-- `renderFolderTree` — function, line 1803, span 24
-- `children` — function, line 1827, span 27
+- `renderFolderTree` — function, line 1803, span 51
 - `setSettingsOpen` — function, line 1854, span 7
 - `refreshSettings` — function, line 1861, span 11
 - `toggleSafetyPolicy` — function, line 1872, span 10
@@ -447,15 +434,12 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `currentApiMode` — function, line 1893, span 4
 - `formatBytes` — function, line 1897, span 5
 - `escapeHtml` — function, line 1902, span 4
-- `hydrateState` — function, line 1906, span 40
-- `nextChat` — function, line 1946, span 5
+- `hydrateState` — function, line 1906, span 45
 - `createNewChat` — function, line 1951, span 16
 - `createNewProject` — function, line 1967, span 17
 - `hydrateWorkspaceTree` — function, line 1984, span 15
 - `setProjectWorkspaceCollapsed` — function, line 1999, span 10
 - `setPanelHidden` — function, line 2009, span 10
 - `setAgentConsoleCollapsed` — function, line 2019, span 22
-- `initLayoutControls` — function, line 2041, span 73
-- `currentWidth` — function, line 2114, span 117
-- `autoGrow` — function, line 2231, span 34
+- `initLayoutControls` — function, line 2041, span 224
 

@@ -29,6 +29,8 @@ from app.workspace import (
     SYMBOL_INDEX_GLOBS,
     SYMBOL_INDEX_MIN_LINES,
     SYMBOL_MATCH_MIN_SCORE,
+    _JS_MAX_SYMBOL_INDENT,
+    _js_symbol_name,
     discover_symbol_index_paths,
     load_symbol_index,
     render_symbol_index,
@@ -189,6 +191,55 @@ def test_prompt_naming_no_real_symbol_costs_nothing(tmp_path):
     assert load_symbol_index(root, "dorob backend a otestuj to poriadne") == []
 
 
+def test_local_variables_are_not_indexed_as_symbols(tmp_path):
+    """Indented `const x = ...` is a local variable, not a navigable symbol.
+
+    Found while building a demo of the measured saving: the JS regex accepted any
+    indentation, so `    const command = (rawCommand || '').toLowerCase();` inside
+    a function was indexed as a top-level symbol named `command`. Common English
+    words then matched it -- a Hermes notification containing the word "command"
+    pulled an offset into the prompt. That is noise indistinguishable from the
+    grep noise this feature exists to remove, and it inflated the measured saving.
+    """
+    root = tmp_path
+    ui = root / "shared-ui"
+    ui.mkdir()
+    (ui / "app.js").write_text(
+        "\n".join(
+            [
+                "function handleSlashCommand(rawCommand) {",
+                "    const command = (rawCommand || '').toLowerCase();",
+                "    let result = null;",
+                "    return command;",
+                "}",
+                "",
+                "const exportedHelper = (a) => a + 1;",
+            ]
+            + ["// pad"] * 450
+        ),
+        encoding="utf-8",
+    )
+
+    names = {h["name"] for h in load_symbol_index(root, "oprav command a result")}
+    assert "command" not in names, "indexed a function-local variable as a symbol"
+    assert "result" not in names, "indexed a function-local variable as a symbol"
+
+    # Top-level declarations remain navigable.
+    top = {h["name"] for h in load_symbol_index(root, "uprav exportedHelper")}
+    assert "exportedHelper" in top, f"lost a real top-level symbol, got {top}"
+
+
+def test_generator_also_excludes_local_variables():
+    """Runtime and generated doc must agree, so the doc must exclude locals too."""
+    content = (Path(__file__).resolve().parents[1] / "docs" / "CODE_INDEX.md").read_text(
+        encoding="utf-8"
+    )
+    for noisy in ("`command` —", "`response` —", "`payload` —"):
+        assert noisy not in content, (
+            f"generated index still lists local variable {noisy!r}"
+        )
+
+
 # --- Zero-maintenance guarantees --------------------------------------------
 #
 # The failure this whole feature replaced was a *stale hand-written index*:
@@ -245,6 +296,19 @@ def test_runtime_and_generator_share_discovery_rules():
         f"glob drift: generator={sorted(gen.PY_GLOBS + gen.JS_GLOBS)} "
         f"runtime={sorted(SYMBOL_INDEX_GLOBS)}"
     )
+    assert gen.JS_MAX_INDENT == _JS_MAX_SYMBOL_INDENT, (
+        f"JS indent limit drift: generator={gen.JS_MAX_INDENT} "
+        f"runtime={_JS_MAX_SYMBOL_INDENT} -- the two would index different symbols"
+    )
+    # Same input must classify identically in both implementations.
+    for line, expected in [
+        ("  function renderFolderTree(selectPath) {", "renderFolderTree"),
+        ("    const command = (raw || '').toLowerCase();", None),
+        ("      let result = null;", None),
+        ("  const helper = (a) => a + 1;", "helper"),
+    ]:
+        assert gen.js_symbol_name(line) == expected, f"generator: {line!r}"
+        assert _js_symbol_name(line) == expected, f"runtime: {line!r}"
 
 
 def test_discovery_on_real_repo_covers_the_known_hot_files():

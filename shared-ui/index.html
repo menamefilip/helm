@@ -138,6 +138,16 @@
       </div>
 
       <div class="stage-view" data-view="map">
+        <div class="file-tree-shell" data-file-tree-shell>
+          <div class="file-tree-head">
+            <strong>CODEBASE</strong>
+            <span class="file-tree-path" data-file-tree-path>—</span>
+            <button class="mini-action" data-file-tree-refresh type="button">refresh</button>
+          </div>
+          <div class="file-tree-body" data-file-tree-body>
+            <div class="file-tree-empty">Načítavam workspace…</div>
+          </div>
+        </div>
         <div class="map-preview" data-map-preview>
           <div class="map-title">MIND MAP · preview</div>
           <button class="map-expand" data-map-expand type="button" title="Full map bude ďalší krok">⛶</button>
@@ -235,6 +245,17 @@
             <span class="activity-count">—</span>
           </button>
         </div>
+      </div>
+
+      <div class="console-section live-progress-panel" data-live-progress-panel>
+        <div class="console-section-title"><span>Live progress</span><span data-live-progress-badge>idle</span></div>
+        <pre class="live-progress-box" data-live-progress-box>Zatiaľ žiadny bežiaci run.</pre>
+      </div>
+
+      <div class="console-section diff-panel" data-diff-panel>
+        <div class="console-section-title"><span>Diff</span><span class="diff-scope-note">repo</span><button class="mini-action" data-refresh-diff type="button">refresh</button></div>
+        <div class="diff-files" data-diff-files><div class="diff-empty">Žiadne zmeny v repo.</div></div>
+        <pre class="diff-patch" data-diff-patch data-console-expert-only></pre>
       </div>
 
       <div class="console-section" data-thinking-panel>

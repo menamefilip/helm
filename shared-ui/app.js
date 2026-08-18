@@ -985,6 +985,14 @@
     renderActiveRun(latest.run, artifacts);
     renderTeamWorkflowPanel(teamWorkflows, latest.run);
     refreshTelegramSyncPanel().catch(() => {});
+    refreshDiff().catch(() => {});
+    const liveStatus = String(latest.run.status || '');
+    if (liveStatus === 'running' || liveStatus === 'queued') {
+      startLiveProgressPolling();
+    } else {
+      stopLiveProgressPolling();
+      refreshLiveProgress().catch(() => {});
+    }
     return latest.run;
   }
 
@@ -1466,6 +1474,7 @@
       }
       await refreshMessages().catch(() => {});
       await refreshLatestRun();
+      if (run) startLiveProgressPolling();
       if (run && data.runtime?.started) startRuntimePolling(run.id);
       await refreshProjectWorkspace().catch(() => {});
       await refreshContextMeter().catch(() => {});
@@ -1549,7 +1558,138 @@
         if (thread) thread.scrollTop = thread.scrollHeight;
       });
     }
+    if (safeView === 'map') {
+      refreshFileTree().catch(() => {});
+    }
     try { localStorage.setItem('helm.workspaceView', safeView); } catch (_) {}
+  }
+
+  // ── M16: live run progress ──────────────────────────────────────────────
+  let liveProgressTimer = null;
+
+  function renderLiveProgress(data) {
+    const box = document.querySelector('[data-live-progress-box]');
+    const badge = document.querySelector('[data-live-progress-badge]');
+    if (!box || !badge) return;
+    if (!data) {
+      box.textContent = 'Zatiaľ žiadny bežiaci run.';
+      badge.textContent = 'idle';
+      badge.classList.remove('is-running');
+      return;
+    }
+    const status = String(data.status || 'idle');
+    const running = status === 'running' || status === 'queued';
+    badge.textContent = data.waiting_for_tokens
+      ? 'waiting for tokens'
+      : `${status} · ${data.tool_count || 0} tools`;
+    badge.classList.toggle('is-running', running);
+    const tail = String(data.stdout_tail || '').trim();
+    const tools = Array.isArray(data.tools_recent) ? data.tools_recent : [];
+    const toolLines = tools.slice(-6).map(t => `· ${t.tool}${t.summary ? ' ' + t.summary : ''}`);
+    box.textContent = [toolLines.join('\n'), tail].filter(Boolean).join('\n\n')
+      || 'Run beží, zatiaľ bez výstupu…';
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function refreshLiveProgress() {
+    if (window.location.protocol === 'file:' || !activeRun) {
+      renderLiveProgress(null);
+      return;
+    }
+    try {
+      const data = await apiFetch(`/api/runs/${activeRun.id}/live`);
+      renderLiveProgress(data);
+      const status = String(data.status || '');
+      if (status !== 'running' && status !== 'queued') stopLiveProgressPolling();
+    } catch (_) {
+      stopLiveProgressPolling();
+    }
+  }
+
+  function startLiveProgressPolling() {
+    stopLiveProgressPolling();
+    refreshLiveProgress();
+    liveProgressTimer = setInterval(refreshLiveProgress, 2500);
+  }
+
+  function stopLiveProgressPolling() {
+    if (liveProgressTimer) {
+      clearInterval(liveProgressTimer);
+      liveProgressTimer = null;
+    }
+  }
+
+  // ── M16: diff view ──────────────────────────────────────────────────────
+  async function refreshDiff() {
+    const filesBox = document.querySelector('[data-diff-files]');
+    const patchBox = document.querySelector('[data-diff-patch]');
+    if (!filesBox) return;
+    if (window.location.protocol === 'file:' || !activeRun) {
+      filesBox.innerHTML = '<div class="diff-empty">Žiadny aktívny run.</div>';
+      if (patchBox) patchBox.textContent = '';
+      return;
+    }
+    try {
+      const data = await apiFetch(`/api/runs/${activeRun.id}/diff`);
+      const files = Array.isArray(data.files) ? data.files : [];
+      if (!data.available) {
+        filesBox.innerHTML = '<div class="diff-empty">Git diff nie je dostupný.</div>';
+        if (patchBox) patchBox.textContent = '';
+        return;
+      }
+      if (!files.length) {
+        filesBox.innerHTML = '<div class="diff-empty">Žiadne zmeny v repo.</div>';
+        if (patchBox) patchBox.textContent = '';
+        return;
+      }
+      filesBox.innerHTML = files.slice(0, 40).map(f => `
+        <div class="diff-row">
+          <span class="diff-path">${escapeHtml(f.path)}</span>
+          <span class="diff-added">+${Number(f.added) || 0}</span>
+          <span class="diff-removed">−${Number(f.removed) || 0}</span>
+        </div>`).join('');
+      if (patchBox) {
+        patchBox.textContent = String(data.patch || '')
+          + (data.truncated ? '\n\n… (diff skrátený)' : '');
+      }
+    } catch (error) {
+      filesBox.innerHTML = `<div class="diff-empty">Diff zlyhal: ${escapeHtml(error.message || 'error')}</div>`;
+    }
+  }
+
+  // ── M16: file tree in MAP tab ───────────────────────────────────────────
+  async function refreshFileTree(path = '') {
+    const body = document.querySelector('[data-file-tree-body]');
+    const pathLabel = document.querySelector('[data-file-tree-path]');
+    if (!body) return;
+    if (window.location.protocol === 'file:') {
+      body.innerHTML = '<div class="file-tree-empty">Workspace API nie je dostupné cez file://.</div>';
+      return;
+    }
+    try {
+      const params = new URLSearchParams({ depth: '2' });
+      if (path) params.set('path', path);
+      const data = await apiFetch(`/api/workspace/tree?${params.toString()}`);
+      if (pathLabel) pathLabel.textContent = data.relative_path || data.root || '—';
+      const entries = Array.isArray(data.entries) ? data.entries : [];
+      if (!entries.length) {
+        body.innerHTML = '<div class="file-tree-empty">Prázdny workspace.</div>';
+        return;
+      }
+      body.innerHTML = entries.slice(0, 300).map(entry => {
+        const indent = Math.max(0, (Number(entry.depth) || 1) - 1) * 14;
+        const icon = entry.type === 'dir' ? '▸' : '·';
+        const size = entry.type === 'file' && entry.size
+          ? `<span class="file-tree-size">${Math.max(1, Math.round(Number(entry.size) / 1024))}k</span>`
+          : '';
+        return `<div class="file-tree-row ${entry.type}" style="padding-left:${indent}px">
+          <span class="file-tree-icon">${icon}</span>
+          <span class="file-tree-name">${escapeHtml(entry.name)}</span>${size}
+        </div>`;
+      }).join('');
+    } catch (error) {
+      body.innerHTML = `<div class="file-tree-empty">Tree zlyhal: ${escapeHtml(error.message || 'error')}</div>`;
+    }
   }
 
   function setSettingsOpen(open) {
@@ -1891,6 +2031,10 @@
     if (sendButton) sendButton.addEventListener('click', createMessageAndRun);
     const packetButton = document.querySelector('[data-refresh-context-packet]');
     if (packetButton) packetButton.addEventListener('click', () => refreshContextPacket().catch(() => renderContextPacket(null)));
+    const diffButton = document.querySelector('[data-refresh-diff]');
+    if (diffButton) diffButton.addEventListener('click', () => refreshDiff().catch(() => {}));
+    const treeButton = document.querySelector('[data-file-tree-refresh]');
+    if (treeButton) treeButton.addEventListener('click', () => refreshFileTree().catch(() => {}));
     document.querySelectorAll('[data-console-mode]').forEach(button => {
       button.addEventListener('click', () => setConsoleMode(button.dataset.consoleMode));
     });

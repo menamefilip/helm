@@ -396,7 +396,7 @@
     .map-preview {
       position: relative;
       flex: 1 1 auto;
-      min-height: 360px;
+      min-height: 200px;
       border: 1px solid rgba(255,255,255,.08);
       border-radius: 22px;
       background:
@@ -1040,6 +1040,112 @@
     .context-inline .meter { width: 70px; height: 7px; }
     .context-inline.is-warn { color: var(--orange); }
     .context-inline.is-hot { color: var(--red); }
+    /* ── M16: live progress, diff view, file tree ─────────────────────── */
+    .live-progress-box {
+      margin: 0;
+      max-height: 150px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      line-height: 1.45;
+      color: #cfe0f5;
+      background: rgba(0,0,0,.32);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 10px;
+      padding: 8px;
+    }
+    [data-live-progress-badge] { font-size: 10px; color: var(--muted); }
+    [data-live-progress-badge].is-running { color: var(--green); font-weight: 800; }
+
+    .diff-files { display: grid; gap: 3px; }
+    .diff-scope-note {
+      font-size: 9px;
+      color: var(--muted);
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 999px;
+      padding: 1px 6px;
+      margin-left: 6px;
+    }
+    .diff-empty { color: var(--muted); font-size: 11px; }
+    .diff-row {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 8px;
+      align-items: center;
+      font-size: 10px;
+      padding: 3px 6px;
+      border-radius: 8px;
+      background: rgba(255,255,255,.035);
+      border: 1px solid rgba(255,255,255,.06);
+    }
+    .diff-path {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #d7e4f5;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .diff-added { color: var(--green); font-weight: 800; }
+    .diff-removed { color: var(--red); font-weight: 800; }
+    .diff-patch {
+      margin: 6px 0 0;
+      max-height: 180px;
+      overflow: auto;
+      white-space: pre;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 9px;
+      line-height: 1.4;
+      color: #b9cbe2;
+      background: rgba(0,0,0,.34);
+      border: 1px solid rgba(255,255,255,.07);
+      border-radius: 10px;
+      padding: 8px;
+    }
+    .diff-patch:empty { display: none; }
+
+    .file-tree-shell {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border: 1px solid var(--stroke);
+      border-radius: 16px;
+      background: rgba(255,255,255,.03);
+      padding: 12px;
+      flex: 1 1 55%;
+      min-height: 180px;
+      overflow: hidden;
+    }
+    .file-tree-head { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+    .file-tree-head strong { font-size: 11px; letter-spacing: .12em; color: var(--blue); }
+    .file-tree-path {
+      flex: 1;
+      font-size: 10px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .file-tree-body { overflow: auto; display: grid; gap: 1px; flex: 1 1 auto; min-height: 0; align-content: start; }
+    .file-tree-empty { color: var(--muted); font-size: 11px; }
+    .file-tree-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .file-tree-row:hover { background: rgba(255,255,255,.05); }
+    .file-tree-row.dir .file-tree-name { color: var(--blue); font-weight: 700; }
+    .file-tree-row.file .file-tree-name { color: #cbd8ea; }
+    .file-tree-icon { color: var(--muted); width: 10px; }
+    .file-tree-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-tree-size { margin-left: auto; color: var(--muted); font-size: 9px; }
+
     .context-packet-box { display: grid; gap: 8px; color: var(--muted); font-size: 11px; }
     .context-packet-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
     .context-packet-head b { color: var(--text); }

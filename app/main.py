@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import sqlite3
 import subprocess
 import threading
+import time
 from pathlib import Path
 from collections.abc import Sequence
 from datetime import date as dt_date
@@ -975,8 +977,77 @@ def create_app(
             return row_to_dict(conn.execute("SELECT * FROM project_stage_defaults WHERE project_id = ? AND stage = ?", (project_id, stage)).fetchone())
 
     @app.get("/api/workspace/tree")
-    def get_workspace_tree():
-        return {"root": str(app.state.workspace_root), "items": workspace_tree(app.state.workspace_root)}
+    def get_workspace_tree(path: str = "", depth: int = 2):
+        root = Path(app.state.workspace_root).resolve()
+        target = root
+        if path.strip():
+            candidate = (root / path.strip()).resolve()
+            try:
+                candidate.relative_to(root)
+            except ValueError:
+                raise HTTPException(status_code=400, detail="Path escapes workspace root")
+            target = candidate
+        if not target.exists() or not target.is_dir():
+            raise HTTPException(status_code=404, detail="Directory not found")
+        depth = max(1, min(int(depth or 1), 4))
+        return {
+            "root": str(root),
+            "path": str(target),
+            "relative_path": "" if target == root else str(target.relative_to(root)),
+            "depth": depth,
+            "entries": _workspace_entries(root, target, depth),
+            "items": workspace_tree(app.state.workspace_root),
+        }
+
+    @app.get("/api/runs/{run_id}/live")
+    def get_run_live_progress(run_id: int):
+        with get_conn() as conn:
+            row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+            if row is None:
+                raise HTTPException(status_code=404, detail="Run not found")
+            run = row_to_dict(row)
+            artifact_path = str(run.get("artifact_path") or "")
+            if artifact_path:
+                _ingest_runtime_events(conn, run_id, Path(artifact_path) / "runtime-events.jsonl", artifact_path)
+                _harvest_runtime_tool_events(conn, run_id, artifact_path)
+            tool_rows = [
+                row_to_dict(event)
+                for event in conn.execute(
+                    "SELECT * FROM run_events WHERE run_id = ? AND type = 'tool_activity' ORDER BY id",
+                    (run_id,),
+                )
+            ]
+            tools_recent = []
+            for event in tool_rows[-LIVE_TOOLS_RECENT:]:
+                try:
+                    payload = json.loads(event.get("payload_json") or "{}")
+                except json.JSONDecodeError:
+                    payload = {}
+                tools_recent.append(
+                    {
+                        "tool": payload.get("tool") or "tool",
+                        "summary": payload.get("summary") or "",
+                        "source": payload.get("source") or "",
+                    }
+                )
+            return {
+                "run_id": run_id,
+                "status": run.get("status"),
+                "current_stage": run.get("current_stage"),
+                "stage_status": run.get("stage_status"),
+                "waiting_for_tokens": bool(run.get("waiting_for_tokens")),
+                "stdout_tail": _read_stdout_tail(artifact_path),
+                "tool_count": len(tool_rows),
+                "tools_recent": tools_recent,
+            }
+
+    @app.get("/api/runs/{run_id}/diff")
+    def get_run_diff(run_id: int):
+        with get_conn() as conn:
+            row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+            if row is None:
+                raise HTTPException(status_code=404, detail="Run not found")
+        return _repo_diff_payload(run_id)
 
     def _create_run_for_chat(conn, chat_id: int, prompt: str, explicit_permission: bool = False) -> dict:
         chat = _require_chat(conn, chat_id)
@@ -1147,6 +1218,7 @@ def create_app(
             if run.get("artifact_path"):
                 artifact_path = Path(run["artifact_path"])
                 _ingest_runtime_events(conn, run_id, artifact_path / "runtime-events.jsonl", str(artifact_path))
+                _harvest_runtime_tool_events(conn, run_id, str(artifact_path))
             events = [
                 row_to_dict(event)
                 for event in conn.execute("SELECT * FROM run_events WHERE run_id = ? ORDER BY id", (run_id,))
@@ -2314,28 +2386,88 @@ def _execute_runtime_process(run: dict, command: Sequence[str], timeout_seconds:
             "HELM_RUNTIME_EVENTS_JSONL": str(runtime_events_path),
         }
     )
+    stdout_log = artifact_path / "runtime-stdout.log"
+    chunks: list[str] = []
+    stderr_chunks: list[str] = []
     try:
-        completed = subprocess.run(
+        proc = subprocess.Popen(
             [*command, runtime_prompt],
             cwd=str(artifact_path),
             env=env,
             text=True,
-            capture_output=True,
-            timeout=timeout_seconds,
-            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            bufsize=1,
         )
-        return {
-            "exit_code": completed.returncode,
-            "stdout": completed.stdout,
-            "stderr": completed.stderr,
-            "timed_out": False,
-        }
-    except subprocess.TimeoutExpired as exc:
-        stdout = exc.stdout if isinstance(exc.stdout, str) else (exc.stdout or b"").decode("utf-8", errors="replace")
-        stderr = exc.stderr if isinstance(exc.stderr, str) else (exc.stderr or b"").decode("utf-8", errors="replace")
-        return {"exit_code": None, "stdout": stdout, "stderr": stderr, "timed_out": True}
     except OSError as exc:
         return {"exit_code": None, "stdout": "", "stderr": str(exc), "timed_out": False}
+
+    def _drain_stderr() -> None:
+        # Must run concurrently: stderr is a pipe with a ~64KB kernel buffer.
+        # Reading it only after the stdout loop deadlocks a child that is
+        # verbose on stderr (AI runtimes routinely are).
+        if proc.stderr is None:
+            return
+        try:
+            for line in proc.stderr:
+                stderr_chunks.append(line)
+        except (OSError, ValueError):
+            pass
+
+    stderr_thread = threading.Thread(target=_drain_stderr, daemon=True)
+    stderr_thread.start()
+
+    timeout_flag: list[bool] = [False]
+
+    def _on_deadline() -> None:
+        # The stdout iterator blocks until the next line arrives, so an
+        # in-loop deadline check cannot catch a child that stalls after
+        # printing. A watchdog kill closes the pipes and unblocks the loop.
+        if proc.poll() is None:
+            timeout_flag[0] = True
+            try:
+                proc.kill()
+            except OSError:
+                pass
+
+    watchdog = threading.Timer(max(1.0, float(timeout_seconds or 1)), _on_deadline)
+    watchdog.daemon = True
+    watchdog.start()
+    try:
+        # Tee stdout to disk line-by-line so /api/runs/{id}/live can stream it
+        # while the run is still executing.
+        with stdout_log.open("w", encoding="utf-8") as log_handle:
+            if proc.stdout is not None:
+                for line in proc.stdout:
+                    chunks.append(line)
+                    log_handle.write(line)
+                    log_handle.flush()
+        proc.wait()
+    except OSError as exc:
+        stderr_chunks.append(str(exc))
+    finally:
+        watchdog.cancel()
+        if proc.poll() is None:
+            proc.kill()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                pass
+        stderr_thread.join(timeout=5)
+        for stream in (proc.stdout, proc.stderr):
+            if stream is not None:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
+
+    timed_out = timeout_flag[0]
+    return {
+        "exit_code": None if timed_out else proc.returncode,
+        "stdout": "".join(chunks),
+        "stderr": "".join(stderr_chunks),
+        "timed_out": timed_out,
+    }
 
 
 def _finalize_runtime_bridge(conn, run: dict, result: dict[str, object]) -> None:
@@ -2447,6 +2579,311 @@ def _ingest_runtime_events(conn, run_id: int, events_path: Path, artifact_path: 
         offset_path.write_text(str(new_offset), encoding="utf-8")
     except OSError:
         pass
+
+
+TOOL_SUMMARY_ARG_KEYS = ("path", "command", "pattern", "file_path", "url", "query", "goal")
+# Values under these keys routinely carry secrets (API keys in shell commands,
+# tokens in URLs, PII in prompts). Summaries are persisted and served over the
+# events/live APIs, so redact rather than truncate.
+TOOL_SUMMARY_REDACT_KEYS = frozenset({"command", "url", "query", "goal"})
+TOOL_HARVEST_MAX_ROWS = 400
+LIVE_TOOLS_RECENT = 12
+LIVE_STDOUT_TAIL_BYTES = 8000
+WORKSPACE_TREE_MAX_ENTRIES = 400
+WORKSPACE_TREE_SKIP_DIRS = {".git", "__pycache__", "node_modules", ".pytest_cache", ".venv", "venv", "snapshots"}
+DIFF_MAX_PATCH_BYTES = 40_000
+
+
+def _workspace_entries(root: Path, target: Path, depth: int) -> list[dict[str, object]]:
+    """List bounded directory entries under target, relative to root."""
+    entries: list[dict[str, object]] = []
+    visited: set[Path] = set()
+
+    def walk(current: Path, level: int) -> None:
+        if level > depth or len(entries) >= WORKSPACE_TREE_MAX_ENTRIES:
+            return
+        try:
+            real = current.resolve()
+        except OSError:
+            return
+        if real in visited:
+            return  # symlink cycle guard
+        visited.add(real)
+        try:
+            children = sorted(current.iterdir(), key=lambda p: (p.is_file(), p.name.lower()))
+        except OSError:
+            return
+        for child in children:
+            if len(entries) >= WORKSPACE_TREE_MAX_ENTRIES:
+                return
+            if child.name.startswith(".") or child.name in WORKSPACE_TREE_SKIP_DIRS:
+                continue
+            try:
+                relative = str(child.relative_to(root))
+            except ValueError:
+                continue
+            is_dir = child.is_dir()
+            record: dict[str, object] = {
+                "name": child.name,
+                "path": relative,
+                "type": "dir" if is_dir else "file",
+                "depth": level,
+            }
+            if not is_dir:
+                try:
+                    record["size"] = child.stat().st_size
+                except OSError:
+                    record["size"] = 0
+            entries.append(record)
+            if is_dir:
+                walk(child, level + 1)
+
+    walk(target, 1)
+    return entries
+
+
+def _read_stdout_tail(artifact_path: str) -> str:
+    """Return the tail of live runtime stdout, or the finished output.md fallback."""
+    if not artifact_path:
+        return ""
+    base = Path(artifact_path)
+    for name in ("runtime-stdout.log", "output.md"):
+        candidate = base / name
+        if not candidate.exists() or not candidate.is_file():
+            continue
+        try:
+            size = candidate.stat().st_size
+            with candidate.open("r", encoding="utf-8", errors="replace") as handle:
+                if size > LIVE_STDOUT_TAIL_BYTES:
+                    handle.seek(size - LIVE_STDOUT_TAIL_BYTES)
+                    handle.readline()
+                return handle.read()
+        except OSError:
+            continue
+    return ""
+
+
+def _repo_diff_payload(run_id: int) -> dict[str, object]:
+    """Return the CURRENT git working-tree diff for the Helm dev repo.
+
+    Scope note: this is repo-wide (`git diff HEAD`), not per-run. Runs do not
+    record a base commit, so `run_id` is contextual only and the payload
+    reports `scope: "repo_working_tree"` so the UI cannot imply run isolation.
+    Never raises: missing git or a non-repo path returns available=False.
+    """
+    repo = Path(__file__).resolve().parents[1]
+    payload: dict[str, object] = {
+        "run_id": run_id,
+        "repo": str(repo),
+        "scope": "repo_working_tree",
+        "available": False,
+        "files": [],
+        "patch": "",
+        "truncated": False,
+    }
+    try:
+        inside = subprocess.run(
+            ["git", "-C", str(repo), "rev-parse", "--is-inside-work-tree"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        if inside.returncode != 0 or inside.stdout.strip() != "true":
+            return payload
+
+        stat = subprocess.run(
+            ["git", "-C", str(repo), "diff", "--numstat", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        files: list[dict[str, object]] = []
+        for line in (stat.stdout or "").splitlines():
+            parts = line.split("\t")
+            if len(parts) != 3:
+                continue
+            added, removed, path = parts
+            files.append(
+                {
+                    "path": path,
+                    "added": int(added) if added.isdigit() else 0,
+                    "removed": int(removed) if removed.isdigit() else 0,
+                }
+            )
+
+        patch = subprocess.run(
+            ["git", "-C", str(repo), "diff", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        body = patch.stdout or ""
+        truncated = len(body) > DIFF_MAX_PATCH_BYTES
+        payload.update(
+            {
+                "available": True,
+                "files": files,
+                "patch": body[:DIFF_MAX_PATCH_BYTES],
+                "truncated": truncated,
+            }
+        )
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return payload
+    return payload
+
+
+
+def _runtime_state_db_path() -> Path | None:
+    """Resolve the runtime agent's own session DB.
+
+    Helm harvests real tool activity from here instead of depending on the
+    runtime agent voluntarily appending events to runtime-events.jsonl.
+    """
+    explicit = os.getenv("HELM_RUNTIME_STATE_DB", "").strip()
+    if explicit:
+        candidate = Path(explicit)
+        return candidate if candidate.exists() else None
+    default = Path.home() / ".hermes" / "profiles" / "helmdev" / "state.db"
+    return default if default.exists() else None
+
+
+def _scrub_secrets(value: str) -> str:
+    """Mask secret-looking substrings while keeping the text useful to read."""
+    scrubbed = re.sub(
+        r"\b(sk|pk|gsk|ghp|xoxb|xoxp|hf)[-_][A-Za-z0-9_\-]{6,}",
+        "<redacted>",
+        value,
+    )
+    scrubbed = re.sub(
+        r"(?i)\b(authorization|bearer|api[-_]?key|token|secret|password|passwd)\b"
+        r"(\s*[:=]\s*|\s+)(\"|')?[^\s\"']{4,}",
+        r"\1\2<redacted>",
+        scrubbed,
+    )
+    scrubbed = re.sub(
+        r"(?i)([?&](?:token|key|api_key|access_token|secret)=)[^&\s]+",
+        r"\1<redacted>",
+        scrubbed,
+    )
+    return scrubbed
+
+
+def _tool_call_summary(name: str, arguments: object) -> str:
+    """Build a short, secret-scrubbed one-line summary for a tool call."""
+    args: dict = {}
+    if isinstance(arguments, dict):
+        args = arguments
+    elif isinstance(arguments, str) and arguments.strip():
+        try:
+            parsed = json.loads(arguments)
+            if isinstance(parsed, dict):
+                args = parsed
+        except json.JSONDecodeError:
+            return _scrub_secrets(arguments[:120])
+    for key in TOOL_SUMMARY_ARG_KEYS:
+        value = args.get(key)
+        if isinstance(value, str) and value.strip():
+            text = value.strip()[:120]
+            if key in TOOL_SUMMARY_REDACT_KEYS:
+                text = _scrub_secrets(text)
+            return f"{key}={text}"
+    return name
+
+
+_TOOL_HARVEST_LOCK = threading.Lock()
+
+
+def _harvest_runtime_tool_events(conn, run_id: int, artifact_path: str) -> None:
+    """Import tool calls recorded by the runtime agent for this run's artifact dir.
+
+    Sessions are matched by the artifact path appearing in their system prompt
+    (the runtime runs with cwd set to the artifact dir). Import is idempotent:
+    already-recorded (run_id, external message id) pairs are skipped. A process
+    lock serialises the read-then-insert so concurrent polling of
+    /api/runs/{id}/events and /api/runs/{id}/live cannot double-insert.
+    """
+    if not artifact_path:
+        return
+    state_db = _runtime_state_db_path()
+    if state_db is None:
+        return
+
+    with _TOOL_HARVEST_LOCK:
+        already: set[int] = set()
+        for row in conn.execute(
+            "SELECT payload_json FROM run_events WHERE run_id = ? AND type = 'tool_activity'",
+            (run_id,),
+        ):
+            try:
+                payload = json.loads(row[0] or "{}")
+            except (json.JSONDecodeError, TypeError):
+                continue
+            external_id = payload.get("external_message_id")
+            if isinstance(external_id, int):
+                already.add(external_id)
+
+        try:
+            source = sqlite3.connect(f"file:{state_db}?mode=ro", uri=True)
+            source.row_factory = sqlite3.Row
+        except sqlite3.Error:
+            return
+
+        try:
+            session_ids = [
+                row["id"]
+                for row in source.execute(
+                    "SELECT id, system_prompt FROM sessions WHERE system_prompt LIKE ?",
+                    (f"%{artifact_path}%",),
+                )
+            ]
+            if not session_ids:
+                return
+            placeholders = ",".join("?" for _ in session_ids)
+            rows = source.execute(
+                f"SELECT id, tool_calls FROM messages WHERE session_id IN ({placeholders}) "
+                "AND tool_calls IS NOT NULL AND tool_calls != '' ORDER BY id LIMIT ?",
+                (*session_ids, TOOL_HARVEST_MAX_ROWS),
+            ).fetchall()
+        except sqlite3.Error:
+            return
+        finally:
+            source.close()
+
+        for row in rows:
+            external_id = row["id"]
+            if external_id in already:
+                continue
+            try:
+                calls = json.loads(row["tool_calls"] or "[]")
+            except (json.JSONDecodeError, TypeError):
+                continue
+            if not isinstance(calls, list):
+                continue
+            for call in calls:
+                if not isinstance(call, dict):
+                    continue
+                raw_function = call.get("function")
+                function: dict = raw_function if isinstance(raw_function, dict) else {}
+                name = str(function.get("name") or call.get("name") or "").strip()
+                if not name:
+                    continue
+                _record_run_event(
+                    conn,
+                    run_id,
+                    "tool_activity",
+                    {
+                        "tool": name,
+                        "summary": _tool_call_summary(name, function.get("arguments")),
+                        "source": "runtime_state_db",
+                        "external_message_id": external_id,
+                    },
+                    artifact_path,
+                )
+            already.add(external_id)
+        conn.commit()
 
 
 def _write_runtime_output(artifact_path: Path, run: dict, result: dict[str, object]) -> None:

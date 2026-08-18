@@ -1061,8 +1061,8 @@ def create_app(
         run_mode = project["mode_default"]
         project_context = _read_project_context(project)
         cur = conn.execute(
-            "INSERT INTO runs(chat_id, status, mode, prompt, current_stage, stage_status) VALUES (?, ?, ?, ?, ?, ?)",
-            (chat_id, "queued", run_mode, prompt, "input", "active"),
+            "INSERT INTO runs(chat_id, status, mode, prompt, current_stage, stage_status, base_commit) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (chat_id, "queued", run_mode, prompt, "input", "active", _git_head_commit() or None),
         )
         run_id = cur.lastrowid
         project_map_docs = load_project_map_docs(app.state.workspace_root)
@@ -2652,6 +2652,54 @@ def _summarise_runtime_stdout(text: str, limit: int = 600) -> str:
     return summary
 
 
+def _git_head_commit() -> str:
+    """Current HEAD of the Helm dev repo, or '' when unavailable.
+
+    Recorded at run creation so a run's changes can later be diffed against the
+    state the run actually started from.
+    """
+    repo = Path(__file__).resolve().parents[1]
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(repo), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        if proc.returncode == 0:
+            return proc.stdout.strip()
+    except Exception:  # pragma: no cover - baseline capture is best-effort
+        pass
+    return ""
+
+
+def _run_scoped_changed_files(base_commit: str | None) -> list[str] | None:
+    """Files changed since `base_commit`, or None when it cannot be determined.
+
+    Returning None (rather than an empty list) is deliberate: it distinguishes
+    "this run changed nothing" from "we have no idea what this run changed".
+    Callers must not present the latter as a file list -- that is how the M19
+    backfill ended up attributing the developer's dirty working tree to 10 runs.
+    """
+    if not base_commit:
+        return None
+    repo = Path(__file__).resolve().parents[1]
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(repo), "diff", "--name-only", base_commit],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        if proc.returncode != 0:
+            return None
+        return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+    except Exception:  # pragma: no cover - diff is best-effort context
+        return None
+
+
 def _auto_run_summary(conn, run: dict, result: dict[str, object]) -> None:
     """Generate a run summary from artifacts already on disk.
 
@@ -2671,24 +2719,36 @@ def _auto_run_summary(conn, run: dict, result: dict[str, object]) -> None:
         # Scrub BEFORE summarising: summaries are persisted and re-injected into
         # later prompts, so an unredacted secret would propagate across runs.
         stdout = _scrub_secrets(str(result.get("stdout") or ""))
+
+        tool_count = conn.execute(
+            "SELECT COUNT(*) FROM run_events WHERE run_id = ? AND type = 'tool_activity'",
+            (run_id,),
+        ).fetchone()[0]
+
+        # M20 guard: require evidence the runtime actually produced something.
+        # A run that never dispatched has no stdout and no tool activity; its
+        # artifacts are still untouched templates ("_TODO: vystup stage._").
+        # Summarising those persists a fabricated result which then gets
+        # re-injected into later prompts as project context.
+        if not stdout.strip() and not tool_count:
+            return
+
         summary_text = _summarise_runtime_stdout(stdout) or _scrub_secrets(
             (run.get("prompt") or "").strip()[:600]
         )
         tests = _extract_test_results(stdout)
 
         changes = ""
-        try:
-            diff_payload = _repo_diff_payload(run_id)
-            raw_files = diff_payload.get("files") if isinstance(diff_payload, dict) else None
-            files: list[dict] = [f for f in raw_files if isinstance(f, dict)] if isinstance(raw_files, list) else []
-            if files:
-                names = [str(f.get("path") or f.get("file") or "") for f in files[:8]]
-                names = [n for n in names if n]
-                changes = f"{len(files)} file(s): " + ", ".join(names)
-                if len(files) > 8:
-                    changes += f", +{len(files) - 8} more"
-        except Exception:  # pragma: no cover - diff is best-effort context
-            changes = ""
+        # Scope to what THIS run changed, using the baseline captured at run
+        # creation. None means no baseline (legacy run) -> report no file list
+        # rather than falling back to a repo-wide `git diff HEAD`, which would
+        # attribute unrelated working-tree edits to this run.
+        changed_files = _run_scoped_changed_files(run.get("base_commit"))
+        if changed_files:
+            names = changed_files[:8]
+            changes = f"{len(changed_files)} file(s): " + ", ".join(names)
+            if len(changed_files) > 8:
+                changes += f", +{len(changed_files) - 8} more"
 
         tool_count = conn.execute(
             "SELECT COUNT(*) FROM run_events WHERE run_id = ? AND type = 'tool_activity'",

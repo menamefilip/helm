@@ -369,6 +369,10 @@ def init_db(db_path: str | Path) -> None:
         _ensure_column(conn, "runs", "waiting_for_tokens", "INTEGER NOT NULL DEFAULT 0")
         _ensure_column(conn, "runs", "needs_attention", "INTEGER NOT NULL DEFAULT 0")
         _ensure_column(conn, "runs", "attention_reason", "TEXT NOT NULL DEFAULT ''")
+        # M20: git HEAD at run creation, so a run's diff can be scoped to what the
+        # run actually changed. NULL means "no baseline captured" (legacy runs) and
+        # must never be reported as a file list -- see _auto_run_summary.
+        _ensure_column(conn, "runs", "base_commit", "TEXT")
         _ensure_column(conn, "runs", "token_refresh_at", "TEXT")
         _ensure_column(conn, "runs", "token_refresh_seconds", "INTEGER NOT NULL DEFAULT 0")
         conn.execute("INSERT OR IGNORE INTO app_settings(key, value) VALUES ('safety_policy_enabled', '1')")

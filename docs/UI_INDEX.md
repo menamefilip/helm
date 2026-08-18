@@ -2,6 +2,27 @@
 
 Generated after the shared UI split. Use this as the first-stop map before opening UI files.
 
+## M16 coding-tool panels (2026-08-18)
+
+Agent Console (`shared-ui/index.html`):
+
+- `[data-live-progress-panel]` / `[data-live-progress-box]` / `[data-live-progress-badge]`
+  — streaming run progress; badge gets `.is-running` while polling.
+- `[data-diff-panel]` / `[data-diff-files]` / `[data-diff-patch]` / `[data-refresh-diff]`
+  — repo diff; `.diff-scope-note` renders the "repo" badge so scope is not misread.
+
+MAP tab:
+
+- `[data-file-tree-shell]` / `[data-file-tree-body]` / `[data-file-tree-path]` /
+  `[data-file-tree-refresh]` — real CODEBASE tree.
+
+`shared-ui/app.js` owners: `renderLiveProgress`, `startLiveProgressPolling`,
+`stopLiveProgressPolling`, `refreshDiff`, `refreshFileTree`.
+
+Layout pitfall: the file tree shell needs `flex: 1 1 55%` + `min-height`, and
+`.map-preview` must not keep `min-height: 360px`, or the tree collapses to 0 height
+inside the flex-column stage view.
+
 ## Files
 
 - `shared-ui/index.html` — HTML shell only (~300 lines). Layout markup, panel structure, settings modal, script/style includes.

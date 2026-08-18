@@ -160,6 +160,26 @@ Project: HELM
 - `/api/workspace/tree` — called from `tests/test_api.py`
 
 
+## M16 Coding-Tool Endpoints
+
+- `GET /api/runs/{run_id}/live` — streaming progress: `status`, `current_stage`,
+  `waiting_for_tokens`, `stdout_tail` (last ~8KB of `runtime-stdout.log`, falls back to
+  `output.md`), `tool_count`, `tools_recent` (last 12, secret-scrubbed summaries).
+  Triggers runtime-event ingest + tool harvest. 404 for unknown run.
+- `GET /api/runs/{run_id}/diff` — `git diff HEAD` for the Helm dev repo. Returns
+  `scope: "repo_working_tree"`, `available`, `files[{path,added,removed}]`,
+  `patch` (40KB cap), `truncated`. **Repo-wide, not run-isolated** — `run_id` is contextual.
+- `GET /api/workspace/tree?path=&depth=` — bounded listing. `depth` clamped 1-4,
+  max 400 entries, skips `.git`/`node_modules`/`snapshots`/dotfiles, symlink-cycle guarded.
+  `400` when `path` escapes the workspace root. Returns `root`, `path`, `relative_path`,
+  `depth`, `entries[{name,path,type,depth,size}]`; legacy `items` key retained.
+
+Invariants:
+
+- `tool_activity` events harvested from the runtime state DB carry
+  `source: "runtime_state_db"` plus `external_message_id` for idempotency.
+- Concurrent polling of `/events` and `/live` must not duplicate tool events.
+
 ## Semantic Notes / Current Contracts
 
 - TEAM workflow routes: `GET/POST /api/projects/{project_id}/team-workflows`, `POST /api/runs/{run_id}/team-workflow-template`, `POST /api/team-workflows/{workflow_id}/steps`, and `PATCH /api/team-workflows/{workflow_id}/steps/{step_id}` are the active M14 surface.

@@ -132,7 +132,10 @@ def test_precommit_hook_regenerates_and_stages_the_index():
         run("git", "config", "user.name", "test")
         run("bash", "scripts/install_hooks.sh")
         run("git", "add", "-A")
-        run("git", "commit", "-q", "-m", "baseline")
+        # --allow-empty: once the files copied above are themselves committed in
+        # the source repo, the clone has nothing to stage and a plain commit
+        # exits 1. The baseline only needs to exist, not to contain changes.
+        run("git", "commit", "-q", "--allow-empty", "-m", "baseline")
 
         probe = clone / "app" / "zz_hook_test_module.py"
         probe.write_text(

@@ -78,6 +78,7 @@ from .workspace import (
     list_artifacts,
     load_project_map_docs,
     load_retrieved_context_chunks,
+    load_symbol_index,
     load_runtime_contracts,
     load_workflow_policies,
     resolve_artifact,
@@ -1067,6 +1068,7 @@ def create_app(
         run_id = cur.lastrowid
         project_map_docs = load_project_map_docs(app.state.workspace_root)
         retrieved_context_chunks = load_retrieved_context_chunks(app.state.workspace_root, prompt)
+        symbol_index = load_symbol_index(app.state.workspace_root, prompt)
         workflow_policies = load_workflow_policies(app.state.workspace_root)
         runtime_contracts = load_runtime_contracts()
         # M15a -> M17 bridge: auto-generated summaries are fresher than any
@@ -1080,6 +1082,7 @@ def create_app(
             project_context,
             project_map_docs=project_map_docs,
             retrieved_context_chunks=retrieved_context_chunks,
+            symbol_index=symbol_index,
             workflow_policies=workflow_policies,
             runtime_contracts=runtime_contracts,
             context_tier=context_tier,
@@ -1144,6 +1147,22 @@ def create_app(
                     "size": len(str(map_doc["content"])),
                     "original_size": map_doc["original_size"],
                     "truncated": map_doc["truncated"],
+                },
+                str(artifact_dir),
+            )
+        if symbol_index:
+            # M22: log the decision so the grep-avoidance benefit is measurable
+            # later rather than assumed.
+            _record_run_event(
+                conn,
+                run_id,
+                "symbol_index_loaded",
+                {
+                    "count": len(symbol_index),
+                    "symbols": [
+                        {"name": hit["name"], "path": hit["path"], "line": hit["line"]}
+                        for hit in symbol_index[:12]
+                    ],
                 },
                 str(artifact_dir),
             )

@@ -134,6 +134,7 @@ def create_run_artifacts(
     project_context: str = "",
     project_map_docs: list[dict[str, object]] | None = None,
     retrieved_context_chunks: list[dict[str, object]] | None = None,
+    symbol_index: list[dict[str, object]] | None = None,
     workflow_policies: list[dict[str, str]] | None = None,
     runtime_contracts: list[dict[str, str]] | None = None,
     context_tier: str | None = None,
@@ -196,11 +197,22 @@ def create_run_artifacts(
         else ""
     )
 
+    # M22: prompt-targeted symbol locations. Tiny (a few hundred chars) and the
+    # highest value per token in the whole body, because each line replaces a
+    # grep round-trip plus its match noise.
+    symbol_section = (
+        render_symbol_index(
+            symbol_index if symbol_index is not None else load_symbol_index(root, prompt)
+        )
+        if include_retrieved
+        else ""
+    )
+
     # Ordered by value density: prompt-specific context first so that budget
     # trimming (which cuts from the end) sacrifices generic docs, not the
     # material actually relevant to this prompt.
     body = (
-        f"{context_section}{summaries_section}{retrieved_section}"
+        f"{context_section}{summaries_section}{symbol_section}{retrieved_section}"
         f"{contracts_section}{navigation_section}{workflow_section}"
     )
     body, trimmed = _trim_to_budget(body, budget)
@@ -590,6 +602,115 @@ def _score_chunk(chunk: dict[str, object], terms: set[str]) -> int:
             if term in str(chunk.get("title", "")).lower():
                 score += 4
     return score
+
+
+SYMBOL_INDEX_PATHS = [
+    "app/main.py",
+    "app/workspace.py",
+    "app/db.py",
+    "app/schemas.py",
+    "shared-ui/app.js",
+]
+
+_PY_SYMBOL_RE = re.compile(r"^\s*(?:async\s+)?(def|class)\s+(\w+)")
+_JS_SYMBOL_RE = re.compile(
+    r"^\s*(?:async\s+)?function\s+(\w+)|^\s*(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?\("
+)
+
+
+def load_symbol_index(
+    root: str | Path,
+    prompt: str,
+    max_symbols: int = 12,
+) -> list[dict[str, object]]:
+    """Return symbols relevant to `prompt`, each with its exact line number.
+
+    Purpose (M22): remove grep round-trips. Measured on the 2026-08-18 sessions,
+    58 of 106 `terminal` calls were `grep`/`sed -n` used only to locate a symbol,
+    and code lookup consumed ~59 % of all tool output entering context.
+
+    Deliberately prompt-targeted rather than a static document: the full symbol
+    index for this repo is ~22k chars / 430 symbols, and project map docs are
+    capped at 2500 chars, so a static doc loses ~89 % of its content (and drops
+    whole files). Selecting per prompt keeps it a handful of lines.
+
+    Cheap by construction: line-regex scan, no AST, no LLM, no embeddings --
+    consistent with the deterministic low-overhead retrieval already used here.
+    """
+    terms = _query_terms(prompt)
+    if not terms:
+        return []
+
+    hits: list[dict[str, object]] = []
+    for rel in SYMBOL_INDEX_PATHS:
+        for base in _retrieval_roots(root):
+            path = base / rel
+            if not path.exists() or not path.is_file():
+                continue
+            try:
+                lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+            except OSError:
+                break
+
+            is_py = path.suffix == ".py"
+            found: list[tuple[int, str, str]] = []
+            for lineno, line in enumerate(lines, start=1):
+                if is_py:
+                    m = _PY_SYMBOL_RE.match(line)
+                    if m:
+                        found.append((lineno, m.group(1), m.group(2)))
+                else:
+                    m = _JS_SYMBOL_RE.match(line)
+                    if m:
+                        found.append((lineno, "function", m.group(1) or m.group(2)))
+
+            for idx, (lineno, kind, name) in enumerate(found):
+                lowered = name.lower()
+                # Match on the symbol name only: matching file contents here
+                # would re-introduce the noise this is meant to replace.
+                score = 0
+                for term in terms:
+                    if term == lowered:
+                        score += 10
+                    elif term in lowered:
+                        score += 4
+                if not score:
+                    continue
+                end = found[idx + 1][0] - 1 if idx + 1 < len(found) else len(lines)
+                hits.append({
+                    "path": rel,
+                    "name": name,
+                    "kind": kind,
+                    "line": lineno,
+                    "span": max(1, end - lineno + 1),
+                    "score": score,
+                })
+            break
+
+    hits.sort(key=lambda h: (-int(str(h["score"])), str(h["path"]), int(str(h["line"]))))
+    return hits[:max_symbols]
+
+
+def render_symbol_index(hits: list[dict[str, object]]) -> str:
+    """Render symbol hits as an actionable read instruction.
+
+    Returns '' for no hits so an unrelated prompt costs zero tokens.
+    """
+    if not hits:
+        return ""
+    lines = [
+        "## Symbol index (prompt-targeted)",
+        "",
+        "Exact locations for symbols mentioned in this task. Read them directly with",
+        "`read_file(path, offset=<line>, limit=<span>)` — do NOT grep to find them.",
+        "",
+    ]
+    for hit in hits:
+        lines.append(
+            f"- `{hit['name']}` ({hit['kind']}) — `{hit['path']}` "
+            f"offset={hit['line']} limit={hit['span']}"
+        )
+    return "\n".join(lines) + "\n"
 
 
 def load_retrieved_context_chunks(

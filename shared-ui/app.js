@@ -76,6 +76,12 @@
   }
   const todayIsoDate = localIsoDate();
   const EDITABLE_ARTIFACTS = new Set(['input.md', 'run-contract.md', 'plan.md', 'output.md', 'review.md']);
+  const CHAT_COMMANDS = [
+    '/help — zobrazí tieto lokálne commandy',
+    '/clear — vyčistí aktuálny chat view bez mazania server histórie',
+    '/quest · /map · /chat — prepne stredný workspace tab',
+    '/theme default|rpg — prepne appearance theme lokálne aj cez settings API, keď je dostupné'
+  ];
 
   function normalizeMode(mode) {
     return API_MODE_TO_UI[mode] || mode || 'praca';
@@ -480,12 +486,16 @@
     if (!thread) return;
     const rows = (Array.isArray(messages) ? messages : []).map(message => renderMessageBubble(message));
     if (!rows.length) {
-      rows.push(
-        renderMessageBubble({ role: 'user', content: 'Nechajme to takto a hore pridaj Chat.' }),
-        renderMessageBubble({ role: 'assistant', content: 'Jasné. Quest, Map a Chat budú tri hlavné režimy stredného panelu.' }),
-        renderMessageBubble({ role: 'user', content: 'Bob, vysvetli planner.ts' }),
-        renderMessageBubble({ role: 'assistant', content: 'planner.ts rieši plánovanie úloh, priority a XP. Viem z neho rovno vytvoriť refactor quest.' })
-      );
+      if (emptyText) {
+        rows.push(renderMessageBubble({ role: 'assistant', content: emptyText }));
+      } else {
+        rows.push(
+          renderMessageBubble({ role: 'user', content: 'Nechajme to takto a hore pridaj Chat.' }),
+          renderMessageBubble({ role: 'assistant', content: 'Jasné. Quest, Map a Chat budú tri hlavné režimy stredného panelu.' }),
+          renderMessageBubble({ role: 'user', content: 'Bob, vysvetli planner.ts' }),
+          renderMessageBubble({ role: 'assistant', content: 'planner.ts rieši plánovanie úloh, priority a XP. Viem z neho rovno vytvoriť refactor quest.' })
+        );
+      }
     }
     thread.replaceChildren(...rows);
     scrollChatThreadAfterRender(thread);
@@ -510,9 +520,29 @@
     const bubble = el('div', '', `msg ${role}`);
     const label = el('div', role === 'assistant' ? 'BOB' : 'FILIP', 'role');
     const content = String(message?.content || '');
-    const body = el('div', content, 'msg-body');
+    const body = el('div', '', 'msg-body');
+    body.innerHTML = renderMarkdown(content);
     bubble.append(label, body);
     return bubble;
+  }
+
+  function renderMarkdown(text) {
+    if (!text) return '';
+    const escaped = text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    return escaped
+      .replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>')
+      .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+      .replace(/^### (.+)$/gm, '<h4>$1</h4>')
+      .replace(/^## (.+)$/gm, '<h3>$1</h3>')
+      .replace(/^# (.+)$/gm, '<h2>$1</h2>')
+      .replace(/^- (.+)$/gm, '<li>$1</li>')
+      .replace(/(<li>.*<\/li>\n?)+/g, match => `<ul>${match}</ul>`)
+      .replace(/\n/g, '<br>');
   }
 
   function renderTypingBubble(text = 'Bob píše…') {
@@ -527,6 +557,48 @@
   function appendLocalMessage(role, content) {
     activeMessages = [...activeMessages, { role, content, created_at: new Date().toISOString() }];
     renderChatMessages(activeMessages);
+  }
+
+  function handleSlashCommand(prompt) {
+    const text = String(prompt || '').trim();
+    if (!text.startsWith('/')) return false;
+    const [rawCommand, ...args] = text.slice(1).split(/\s+/);
+    const command = (rawCommand || '').toLowerCase();
+    const reply = message => {
+      activeMessages = [...activeMessages, { role: 'assistant', content: message, created_at: new Date().toISOString() }];
+      renderChatMessages(activeMessages);
+    };
+
+    switch (command) {
+      case 'clear':
+        activeMessages = [];
+        renderChatMessages([], 'Chat view vyčistený lokálne. Server história ostáva nezmazaná.');
+        return true;
+      case 'help':
+      case 'commands':
+        reply(`Dostupné lokálne commandy:\n${CHAT_COMMANDS.join('\n')}`);
+        return true;
+      case 'quest':
+      case 'map':
+      case 'chat':
+        setWorkspaceView(command);
+        reply(`Prepnuté na ${command.toUpperCase()} tab.`);
+        return true;
+      case 'theme': {
+        const requested = (args[0] || '').toLowerCase();
+        const nextTheme = requested === 'rpg' || requested === 'helm-rpg'
+          ? 'helm-rpg'
+          : requested === 'default' || requested === 'helm-default'
+            ? 'helm-default'
+            : currentThemeId === 'helm-rpg' ? 'helm-default' : 'helm-rpg';
+        updateTheme(nextTheme).catch(error => renderNoActiveRun(error.message || 'Theme command zlyhal.'));
+        reply(`Theme prepnutý na ${nextTheme === 'helm-rpg' ? 'Helm RPG' : 'Helm Default'}.`);
+        return true;
+      }
+      default:
+        reply(`Neznámy command /${command || ''}. Skús /help.`);
+        return true;
+    }
   }
 
   function renderNoActiveRun(message = 'Žiadny aktívny run pre vybraný chat.') {
@@ -948,6 +1020,9 @@
     document.querySelectorAll('[data-console-basic-only]').forEach(node => node.classList.toggle('is-hidden', mode !== 'basic'));
     document.querySelectorAll('[data-console-expert-only]').forEach(node => node.classList.toggle('is-hidden', mode !== 'expert'));
     applyConsoleActivityTab();
+    if (lastConsoleEvents.length || lastConsoleRun) {
+      renderToolbox(lastConsoleEvents, lastConsoleRun);
+    }
   }
 
   function applyConsoleActivityTab() {
@@ -1362,14 +1437,19 @@
   }
 
   async function createMessageAndRun() {
-    if (window.location.protocol === 'file:' || !activeChat) return;
+    if (window.location.protocol === 'file:') return;
     const input = document.querySelector('[data-prompt-input]');
     const prompt = (input?.value || '').trim();
     if (!prompt) return;
+    if (handleSlashCommand(prompt)) {
+      if (input) { input.value = ''; input.style.height = 'auto'; }
+      return;
+    }
+    if (!activeChat) return;
     const chatId = activeChat.id;
     const button = document.querySelector('[data-send-run]');
     if (button) button.disabled = true;
-    if (input) input.value = '';
+    if (input) { input.value = ''; input.style.height = 'auto'; }
     setWorkspaceView('chat');
     appendLocalMessage('user', prompt);
     renderTypingBubble('Bob run-loop sa spúšťa…');
@@ -1845,9 +1925,19 @@
     initLayoutControls();
     const promptInput = document.querySelector('[data-prompt-input]');
     if (promptInput) {
+      const autoGrow = () => {
+        promptInput.style.height = 'auto';
+        promptInput.style.height = Math.min(promptInput.scrollHeight, 200) + 'px';
+      };
+      promptInput.addEventListener('input', autoGrow);
       promptInput.addEventListener('keydown', event => {
-        if (event.key === 'Enter') createMessageAndRun();
+        if (event.key === 'Enter' && !event.shiftKey) {
+          event.preventDefault();
+          createMessageAndRun();
+          if (promptInput) promptInput.style.height = 'auto';
+        }
       });
+      autoGrow();
     }
 
     // Nastav default a skus hydrataciu cez API. Pri file:// zostane staticky fallback.

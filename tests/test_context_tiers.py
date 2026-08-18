@@ -241,3 +241,38 @@ class TestAutoSummarySecretHygiene:
         assert "supersecretvalue" not in blob
         # useful signal must survive redaction
         assert "3 passed" in data["tests"]
+
+
+class TestTunedAgainstRealPromptHistory:
+    """Tuned against 19 real prompts from the live DB. Two defects showed up
+    only against real data:
+      1. `word_count > 40` alone pushed chatty-but-simple prompts to L
+      2. bare "vsetko"/"celu" read as complexity, but in Slovak they are usually
+         descriptive ("nevidim celu spravu", "vypis co vsetko tam je")
+    """
+
+    @pytest.mark.parametrize("prompt", [
+        "nevidim celu tvoju spravu iba toto",
+        "dal si to do helm live? lebo neopravilo sa to stale nevidim celu spravu",
+        "podme trochu vycistit agent console zacnime s basic modom, vypis co vsetko tam je",
+    ])
+    def test_descriptive_cely_vsetko_is_not_complexity(self, prompt):
+        assert classify_context_tier(prompt)["tier"] != TIER_L
+
+    def test_long_chatty_prompt_without_edit_intent_is_not_large(self):
+        prompt = " ".join(["toto"] * 60) + " a este mi povedz ako to vidis"
+        assert classify_context_tier(prompt)["tier"] != TIER_L
+
+    @pytest.mark.parametrize("prompt", [
+        "vymen kniznicu za novu vo vsetkych suboroch",
+        "uprav to na vsetkych miestach",
+        "prepracuj cely projekt",
+        "refactor all files in the module",
+    ])
+    def test_explicit_broad_scope_still_reaches_large(self, prompt):
+        assert classify_context_tier(prompt)["tier"] == TIER_L
+
+    def test_broad_scope_signal_is_exposed(self):
+        signals = classify_context_tier("uprav to vo vsetkych suboroch")["signals"]
+        assert signals["broad_scope"] is True
+        assert classify_context_tier("nevidim celu spravu")["signals"]["broad_scope"] is False

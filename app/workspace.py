@@ -266,8 +266,7 @@ _COMPLEX_STEMS = (
     "refaktor", "refactor", "prepis", "rewrite", "migr",
     "architekt", "architect", "rozdel", "split", "modulariz",
     "implement", "navrh", "design", "optimaliz", "optimiz",
-    "e2e", "cely", "cela", "cele", "celu", "celeho", "celej",
-    "vsetk", "všetk", "komplet", "complete",
+    "e2e", "komplet",
     "prerob", "preprac", "redesign", "od zaciatku", "od základu",
 )
 
@@ -299,6 +298,15 @@ def _stem_hits(words: list[str], stems: tuple[str, ...]) -> list[str]:
 
 _PATH_RE = re.compile(r"\b[\w./-]+\.(?:py|js|css|html|md|json|ya?ml|sh|toml|txt)\b")
 
+# Phrases that genuinely mean "this spans many files". A bare "vsetko"/"celu" is
+# usually descriptive in Slovak ("nevidim celu spravu"), so only the explicit
+# scope phrasing counts as a complexity signal.
+_BROAD_SCOPE_RE = re.compile(
+    r"(?i)\b(?:vo\s+)?(?:vsetk|všetk)\w*\s+(?:suborov|súborov|suboroch|súboroch|modulov|miestach|endpointov)"
+    r"|\ball\s+(?:files|modules|endpoints)\b"
+    r"|\bcel(?:y|ý|u|ú|e|é|om|eho)\s+(?:projekt|codebase|backend|frontend|modul|system|systém|architektur\w*)"
+)
+
 
 def _normalise_words(text: str) -> list[str]:
     return re.findall(r"[a-zá-žA-ZÁ-Ž_]+", (text or "").lower())
@@ -327,6 +335,7 @@ def classify_context_tier(
         "is_slash_command": bool(SLASH_COMMAND_RE.match(text)),
         "has_active_run": bool(has_active_run),
         "complex_hits": _stem_hits(words, _COMPLEX_STEMS),
+        "broad_scope": bool(_BROAD_SCOPE_RE.search(text)),
         "task_hits": _stem_hits(words, _TASK_STEMS),
         "question_lead": bool(words) and words[0] in _QUESTION_WORDS,
         "ends_with_question_mark": text.endswith("?"),
@@ -354,8 +363,13 @@ def classify_context_tier(
         # Questions want an answer, not an edit: never escalate a short question
         # to a heavy tier just because it mentions a word like "celkovy".
         tier, reason = TIER_S, "informational question, no edit expected"
-    elif signals["complex_hits"] or len(paths) >= 3 or word_count > 40:
+    elif signals["complex_hits"] or signals["broad_scope"] or len(paths) >= 3:
         tier, reason = TIER_L, "complex/multi-file work detected"
+    elif word_count > 70 and (signals["task_hits"] or paths):
+        # Length ALONE is a weak signal: real prompt history showed long
+        # conversational messages with zero complexity markers getting L.
+        # Require an actual edit signal alongside the length.
+        tier, reason = TIER_L, "long prompt with edit intent"
     elif signals["task_hits"] or paths:
         tier, reason = TIER_M, "bounded edit task detected"
     elif is_question:

@@ -2308,7 +2308,13 @@ def _any_project(client):
 
 
 def _make_runtime_state_db(path: Path, artifact_path: str, tool_calls: list[dict]) -> None:
-    """Build a minimal Hermes-profile-shaped state.db with tool calls."""
+    """Build a minimal Hermes-profile-shaped state.db with tool calls.
+
+    NOTE: this fixture writes the assistant `tool_calls` JSON shape only. Real
+    Hermes also records executed tools as role='tool' rows with tool_calls NULL;
+    see tests/test_tool_harvest_fix.py for that shape (it is the common case and
+    was silently dropped until M19).
+    """
     import sqlite3
 
     conn = sqlite3.connect(path)

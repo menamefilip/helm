@@ -3177,9 +3177,16 @@ def _harvest_runtime_tool_events(conn, run_id: int, artifact_path: str) -> None:
             if not session_ids:
                 return
             placeholders = ",".join("?" for _ in session_ids)
+            # Two distinct shapes carry tool information and BOTH matter:
+            #   * assistant rows with a tool_calls JSON array (planned calls)
+            #   * role='tool' rows where tool_calls is NULL and the executed
+            #     tool name sits in tool_name (this is the common case)
+            # Filtering on tool_calls alone dropped ~96% of real tool activity.
             rows = source.execute(
-                f"SELECT id, tool_calls FROM messages WHERE session_id IN ({placeholders}) "
-                "AND tool_calls IS NOT NULL AND tool_calls != '' ORDER BY id LIMIT ?",
+                f"SELECT id, tool_calls, tool_name, role FROM messages WHERE session_id IN ({placeholders}) "
+                "AND ((tool_calls IS NOT NULL AND tool_calls != '') "
+                "     OR (tool_name IS NOT NULL AND tool_name != '')) "
+                "ORDER BY id LIMIT ?",
                 (*session_ids, TOOL_HARVEST_MAX_ROWS),
             ).fetchall()
         except sqlite3.Error:
@@ -3191,8 +3198,30 @@ def _harvest_runtime_tool_events(conn, run_id: int, artifact_path: str) -> None:
             external_id = row["id"]
             if external_id in already:
                 continue
+
+            keys = row.keys()
+            raw_tool_calls = row["tool_calls"] if "tool_calls" in keys else None
+            executed_name = str((row["tool_name"] if "tool_name" in keys else "") or "").strip()
+
+            # role='tool' row: the tool already ran, name is in tool_name.
+            if executed_name and not raw_tool_calls:
+                _record_run_event(
+                    conn,
+                    run_id,
+                    "tool_activity",
+                    {
+                        "tool": executed_name,
+                        "summary": _tool_call_summary(executed_name, None),
+                        "source": "runtime_state_db",
+                        "external_message_id": external_id,
+                    },
+                    artifact_path,
+                )
+                already.add(external_id)
+                continue
+
             try:
-                calls = json.loads(row["tool_calls"] or "[]")
+                calls = json.loads(raw_tool_calls or "[]")
             except (json.JSONDecodeError, TypeError):
                 continue
             if not isinstance(calls, list):

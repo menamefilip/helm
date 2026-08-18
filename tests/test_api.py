@@ -46,7 +46,14 @@ def test_health_returns_ok(tmp_path):
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "service": "helm-api"}
+    payload = response.json()
+    # Asserted by subset, not equality: /health also reports which instance
+    # answered (`env`, `label`) since the M23 dev/prod split, and an exact-match
+    # assertion here would block any future additive field.
+    assert payload["status"] == "ok"
+    assert payload["service"] == "helm-api"
+    assert payload["env"] in {"dev", "live"}
+    assert payload["label"]
 
 
 def test_index_serves_shared_helm_ui(tmp_path):

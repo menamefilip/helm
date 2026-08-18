@@ -2143,7 +2143,38 @@
     }
   }
 
+  async function applyEnvBadge() {
+    // Non-production instances get a visible marker in the topbar. Deliberately
+    // fail-soft: a missing /health field must never block the UI from booting.
+    let info = null;
+    try {
+      const response = await fetch('/health');
+      if (!response.ok) return;
+      info = await response.json();
+    } catch (err) {
+      return;
+    }
+    if (!info || !info.env || String(info.env).toLowerCase() === 'live') return;
+
+    const brand = document.querySelector('.brand');
+    if (!brand || brand.querySelector('[data-env-badge]')) return;
+
+    const badge = el('span', String(info.label || info.env).toUpperCase());
+    badge.setAttribute('data-env-badge', String(info.env));
+    badge.className = 'env-badge';
+    badge.title = `Instance: ${info.label || info.env} — not production`;
+    brand.appendChild(badge);
+    document.body.setAttribute('data-helm-env', String(info.env));
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
+    // Mark non-production instances visibly. Dev (8791) and Live (8790) are
+    // otherwise identical on screen, which makes it easy to test against the
+    // wrong one -- the same confusion that made the missing dev/prod split risky.
+    if (window.location.protocol !== 'file:') {
+      applyEnvBadge().catch(() => {});
+    }
+
     // Pridaj click handlery na mode buttony
     const modeMap = { 'Učenie': 'ucenie', 'Práca': 'praca', 'Sideprojekt': 'sideprojekt', 'LEARN': 'ucenie', 'WORK': 'praca', 'SIDE': 'sideprojekt' };
     document.querySelectorAll('.mode').forEach(btn => {

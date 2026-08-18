@@ -11,6 +11,7 @@ generated-not-hand-edited, and line numbers that actually resolve.
 """
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -80,11 +81,53 @@ def test_index_covers_the_files_that_drove_the_grep_cost():
     assert "`shared-ui/app.js`" in content
 
 
-def test_generator_is_idempotent():
-    """Running twice must not change the output (no timestamps/ordering churn)."""
-    first = INDEX.read_text(encoding="utf-8")
-    subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True, cwd=ROOT, check=True)
-    assert INDEX.read_text(encoding="utf-8") == first, "generator output is not stable"
+def test_generator_is_idempotent(tmp_path):
+    """Running twice must not change the output (no timestamps/ordering churn).
+
+    Runs the generator against a COPY of the repo, never the repo itself. Writing
+    to the real docs/CODE_INDEX.md from a test made the suite order-dependent: if
+    the committed index happened to be stale (e.g. app/main.py was edited and not
+    yet regenerated), this test silently rewrote it, so
+    test_code_index_exists_and_is_current passed or failed depending on which ran
+    first. Four tests failed that way on a full run while passing in isolation.
+    """
+    import shutil
+
+    clone = tmp_path / "repo"
+    clone.mkdir()
+    for rel in ("app", "scripts", "shared-ui"):
+        src = ROOT / rel
+        if src.exists():
+            shutil.copytree(src, clone / rel, dirs_exist_ok=True)
+    (clone / "docs").mkdir(exist_ok=True)
+
+    script = clone / "scripts" / "generate_code_index.py"
+    index = clone / "docs" / "CODE_INDEX.md"
+
+    subprocess.run([sys.executable, str(script)], capture_output=True, text=True,
+                   cwd=clone, check=True)
+    first = index.read_text(encoding="utf-8")
+    subprocess.run([sys.executable, str(script)], capture_output=True, text=True,
+                   cwd=clone, check=True)
+    assert index.read_text(encoding="utf-8") == first, "generator output is not stable"
+
+
+def test_no_test_writes_the_committed_index():
+    """Guard the guard: a test that regenerates the real index hides staleness.
+
+    `--check` exists precisely so staleness is a failure. A test that quietly
+    fixes the file instead converts that signal into a race between tests.
+    """
+    body = Path(__file__).read_text(encoding="utf-8")
+    # The only permitted invocation against the real repo is --check.
+    for match in re.finditer(r"subprocess\.run\(\s*\[([^\]]*)\]", body):
+        call = match.group(1)
+        if "SCRIPT" not in call:
+            continue
+        assert '"--check"' in call, (
+            "a test runs the index generator against the real repo without "
+            f"--check, which would rewrite the committed index: {call.strip()}"
+        )
 
 
 # --- The index must stay fresh without anyone remembering ---------------------

@@ -90,7 +90,20 @@ from .workspace import (
 
 DEFAULT_DB = Path(os.getenv("BOB_WORKSPACE_DB", "/home/filip/bob-workspace/data/workspace.db"))
 DEFAULT_WORKSPACE_ROOT = Path(os.getenv("HELM_WORKSPACE_ROOT", "/home/filip/helm"))
-SHARED_UI_ROOT = Path("/home/filip/ObsidianVault/Bob-File-Share")
+# UI source root. Overridable so Dev and Live can serve *different* UI files:
+# with this hardcoded to Bob-File-Share, both instances served the same app.js,
+# which silently defeated the dev/prod split for all UI work (an edit in the dev
+# repo either showed up on Live too, or -- once synced -- on neither).
+# Default stays Bob-File-Share for backwards compatibility.
+SHARED_UI_ROOT = Path(
+    os.getenv("HELM_SHARED_UI_ROOT", "/home/filip/ObsidianVault/Bob-File-Share")
+)
+# Which instance is this? Dev (8791) and Live (8790) serve a visually identical
+# UI, so without this it is easy to act on the wrong one -- exactly the confusion
+# that made the missing dev/prod split dangerous. These were already set in both
+# systemd units but read by no code, i.e. dead configuration.
+HELM_ENV = os.getenv("HELM_ENV", "live")
+HELM_ENV_LABEL = os.getenv("HELM_ENV_LABEL", "Helm")
 SHARED_UI = SHARED_UI_ROOT / "index.html"
 SHARED_UI_STYLES = SHARED_UI_ROOT / "styles.css"
 SHARED_UI_SCRIPT = SHARED_UI_ROOT / "app.js"
@@ -157,7 +170,12 @@ def create_app(
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "service": "helm-api"}
+        return {
+            "status": "ok",
+            "service": "helm-api",
+            "env": HELM_ENV,
+            "label": HELM_ENV_LABEL,
+        }
 
     @app.get("/api/state")
     def state(mode: str | None = None):

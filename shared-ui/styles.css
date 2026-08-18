@@ -2019,3 +2019,24 @@ body.theme-helm-rpg .stage-view[data-view="quest"] .quest-reward-card { border-r
 }
 .terminal-output:empty::before { content: 'Žiadny runtime výstup.'; opacity: .6; }
 .terminal-output .term-meta { color: var(--accent, #7fd1c0); opacity: .75; }
+
+/* Dev/prod split (M23): mark non-production instances.
+   Dev (8791) and Live (8790) are otherwise pixel-identical, which makes it easy
+   to test against the wrong one. Applied only when /health reports env != live. */
+.env-badge {
+  align-self: center;
+  margin-left: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #1b1200;
+  background: #f5b301;
+  border: 1px solid #a87900;
+  white-space: nowrap;
+}
+
+body[data-helm-env="dev"] .topbar {
+  box-shadow: inset 0 -2px 0 #f5b301;
+}

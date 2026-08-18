@@ -1444,6 +1444,64 @@
     return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }
 
+  // ── M17: context tier badge ──────────────────────────────────────────
+  // Shows which context tier the prompt will get, before sending. Click to
+  // cycle through manual overrides (auto -> XS -> S -> M -> L -> auto).
+  const TIER_CYCLE = [null, 'XS', 'S', 'M', 'L'];
+  let manualTier = null;
+  let tierPreviewTimer = null;
+  let lastAutoTier = 'M';
+
+  function renderTierBadge(tier, reason, isManual) {
+    const badge = document.querySelector('[data-tier-badge]');
+    if (!badge) return;
+    badge.textContent = tier;
+    badge.dataset.tier = tier;
+    badge.classList.toggle('is-manual', !!isManual);
+    const prefix = isManual ? 'Manuálny tier' : 'Auto tier';
+    badge.title = `${prefix}: ${tier} — ${reason || ''}\nKlikni pre prepnutie.`;
+  }
+
+  function scheduleTierPreview(text) {
+    if (tierPreviewTimer) clearTimeout(tierPreviewTimer);
+    tierPreviewTimer = setTimeout(() => previewTier(text), 220);
+  }
+
+  async function previewTier(text) {
+    if (manualTier) {
+      renderTierBadge(manualTier, 'nastavené ručne', true);
+      return;
+    }
+    try {
+      const data = await apiFetch('/api/context/classify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: text || '' })
+      });
+      lastAutoTier = data.tier;
+      renderTierBadge(data.tier, data.reason, false);
+    } catch (error) {
+      // Offline/file:// fallback — keep the last known tier, never break input.
+      renderTierBadge(lastAutoTier, 'offline fallback', false);
+    }
+  }
+
+  function initTierBadge() {
+    const badge = document.querySelector('[data-tier-badge]');
+    if (!badge) return;
+    badge.addEventListener('click', () => {
+      const index = TIER_CYCLE.indexOf(manualTier);
+      manualTier = TIER_CYCLE[(index + 1) % TIER_CYCLE.length];
+      const input = document.querySelector('[data-prompt-input]');
+      if (manualTier) renderTierBadge(manualTier, 'nastavené ručne', true);
+      else previewTier(input ? input.value : '');
+    });
+  }
+
+  function consumeTierOverride() {
+    return manualTier;
+  }
+
   async function createMessageAndRun() {
     if (window.location.protocol === 'file:') return;
     const input = document.querySelector('[data-prompt-input]');
@@ -1462,10 +1520,13 @@
     appendLocalMessage('user', prompt);
     renderTypingBubble('Bob run-loop sa spúšťa…');
     try {
+      const tierOverride = consumeTierOverride();
+      const runBody = { content: prompt, start_runtime: true, timeout_seconds: 900 };
+      if (tierOverride) runBody.context_tier = tierOverride;
       const data = await apiFetch(`/api/chats/${chatId}/run-loop`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content: prompt, start_runtime: true, timeout_seconds: 900 })
+        body: JSON.stringify(runBody)
       });
       const run = data.run;
       const summary = document.querySelector('[data-bob-summary]');
@@ -2074,6 +2135,7 @@
         promptInput.style.height = Math.min(promptInput.scrollHeight, 200) + 'px';
       };
       promptInput.addEventListener('input', autoGrow);
+      promptInput.addEventListener('input', () => scheduleTierPreview(promptInput.value));
       promptInput.addEventListener('keydown', event => {
         if (event.key === 'Enter' && !event.shiftKey) {
           event.preventDefault();
@@ -2082,7 +2144,9 @@
         }
       });
       autoGrow();
+      scheduleTierPreview(promptInput.value);
     }
+    initTierBadge();
 
     // Nastav default a skus hydrataciu cez API. Pri file:// zostane staticky fallback.
     applyTheme(localStorage.getItem('helm.themeId') || 'helm-default');

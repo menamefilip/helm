@@ -1959,3 +1959,27 @@ body.theme-helm-rpg .stage-view[data-view="quest"] .quest-reward-card { border-r
 .stage-view[data-view="quest"] .quest-xp { color: var(--quest-accent); font-size: 12px; }
 .stage-view[data-view="quest"] .quest-row.done .quest-title { color: var(--quest-muted); text-decoration: line-through; }
 .stage-view[data-view="quest"] .quest-hidden-workspace { display: none; }
+
+/* ── M17: context tier badge ───────────────────────────────────────── */
+.tier-badge {
+  flex: 0 0 auto;
+  min-width: 30px;
+  padding: 3px 7px;
+  margin-right: 6px;
+  font: 600 11px/1.2 var(--font-mono, ui-monospace, monospace);
+  letter-spacing: .04em;
+  color: var(--accent, #7fd1c0);
+  background: color-mix(in srgb, var(--accent, #7fd1c0) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, #7fd1c0) 45%, transparent);
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.tier-badge:hover { background: color-mix(in srgb, var(--accent, #7fd1c0) 24%, transparent); }
+.tier-badge.is-manual {
+  color: var(--orange, #e8a33d);
+  border-color: color-mix(in srgb, var(--orange, #e8a33d) 60%, transparent);
+  background: color-mix(in srgb, var(--orange, #e8a33d) 16%, transparent);
+}
+.tier-badge[data-tier="XS"] { opacity: .72; }
+.tier-badge[data-tier="L"] { font-weight: 700; }

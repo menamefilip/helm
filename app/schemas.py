@@ -361,6 +361,7 @@ class RunCreate(BaseModel):
     mode: str = Field(default="work", pattern="^(learning|work|sideproject)$")
     prompt: str = ""
     explicit_permission: bool = False
+    context_tier: str | None = Field(default=None, pattern="^(XS|S|M|L)$")
 
 
 class ChatRunCreate(BaseModel):
@@ -369,6 +370,12 @@ class ChatRunCreate(BaseModel):
     timeout_seconds: int = Field(default=900, ge=1, le=1800)
     confirmed_external_runtime: bool = False
     explicit_permission: bool = False
+    context_tier: str | None = Field(default=None, pattern="^(XS|S|M|L)$")
+
+
+class ContextClassifyRequest(BaseModel):
+    prompt: str = ""
+    context_tier: str | None = Field(default=None, pattern="^(XS|S|M|L)$")
 
 
 class ArtifactUpdate(BaseModel):

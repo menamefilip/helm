@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import shlex
@@ -16,12 +17,15 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+logger = logging.getLogger("helm")
+
 from .db import connect, init_db, row_to_dict
 from .db import create_or_update_run_summary, get_run_summary, list_run_summaries_by_project
 from .schemas import (
     ArtifactUpdate,
     ChatCreate,
     ChatRunCreate,
+    ContextClassifyRequest,
     DailyPlanItemCreate,
     DailyPlanItemUpdate,
     DailyPlanUpdate,
@@ -63,8 +67,10 @@ from .schemas import (
     TeamWorkflowTemplateCreate,
 )
 from .workspace import (
+    TIER_SEQUENCE,
     WRITABLE_ARTIFACTS,
     append_event,
+    classify_context_tier,
     bootstrap_workspace,
     create_project_workspace,
     create_run_artifacts,
@@ -1049,7 +1055,7 @@ def create_app(
                 raise HTTPException(status_code=404, detail="Run not found")
         return _repo_diff_payload(run_id)
 
-    def _create_run_for_chat(conn, chat_id: int, prompt: str, explicit_permission: bool = False) -> dict:
+    def _create_run_for_chat(conn, chat_id: int, prompt: str, explicit_permission: bool = False, context_tier: str | None = None) -> dict:
         chat = _require_chat(conn, chat_id)
         project = _require_project(conn, chat["project_id"])
         run_mode = project["mode_default"]
@@ -1063,6 +1069,9 @@ def create_app(
         retrieved_context_chunks = load_retrieved_context_chunks(app.state.workspace_root, prompt)
         workflow_policies = load_workflow_policies(app.state.workspace_root)
         runtime_contracts = load_runtime_contracts()
+        # M15a -> M17 bridge: auto-generated summaries are fresher than any
+        # hand-maintained "current milestone" prose, so feed them as context.
+        recent_run_summaries = list_run_summaries_by_project(conn, project["id"], limit=3)
         artifact_dir = create_run_artifacts(
             app.state.workspace_root,
             run_id,
@@ -1073,6 +1082,8 @@ def create_app(
             retrieved_context_chunks=retrieved_context_chunks,
             workflow_policies=workflow_policies,
             runtime_contracts=runtime_contracts,
+            context_tier=context_tier,
+            recent_run_summaries=recent_run_summaries,
         )
         conn.execute("UPDATE runs SET artifact_path = ? WHERE id = ?", (str(artifact_dir), run_id))
         conn.execute(
@@ -1092,6 +1103,26 @@ def create_app(
         conn.execute(
             "INSERT INTO run_events(run_id, type, payload_json) VALUES (?, ?, ?)",
             (run_id, "artifacts_initialized", json.dumps({"artifact_path": str(artifact_dir)}, ensure_ascii=False)),
+        )
+        # Log the tier decision for every run so thresholds can be tuned from
+        # real data later (see GET /api/context/tier-stats).
+        tier_decision = classify_context_tier(prompt, override=context_tier)
+        _record_run_event(
+            conn,
+            run_id,
+            "context_tier_selected",
+            {
+                "tier": tier_decision["tier"],
+                "budget_tokens": tier_decision["budget_tokens"],
+                "override": tier_decision["override"],
+                "reason": tier_decision["reason"],
+                "signals": tier_decision["signals"],
+                "rendered_chars": len((Path(artifact_dir) / "input.md").read_text(encoding="utf-8"))
+                if (Path(artifact_dir) / "input.md").exists()
+                else 0,
+                "summaries_injected": len(recent_run_summaries),
+            },
+            str(artifact_dir),
         )
         _record_run_event(
             conn,
@@ -1181,7 +1212,7 @@ def create_app(
     @app.post("/api/chats/{chat_id}/runs", status_code=201)
     def create_run(chat_id: int, body: RunCreate):
         with get_conn() as conn:
-            return _create_run_for_chat(conn, chat_id, body.prompt, explicit_permission=body.explicit_permission)
+            return _create_run_for_chat(conn, chat_id, body.prompt, explicit_permission=body.explicit_permission, context_tier=body.context_tier)
 
     @app.post("/api/chats/{chat_id}/run-loop", status_code=201)
     def create_chat_run_loop(chat_id: int, body: ChatRunCreate):
@@ -1192,7 +1223,7 @@ def create_app(
                 (chat_id, "user", body.content),
             )
             message = row_to_dict(conn.execute("SELECT * FROM messages WHERE id = ?", (cur.lastrowid,)).fetchone())
-            run = _create_run_for_chat(conn, chat_id, body.content, explicit_permission=body.explicit_permission)
+            run = _create_run_for_chat(conn, chat_id, body.content, explicit_permission=body.explicit_permission, context_tier=body.context_tier)
             response: dict[str, object] = {"message": message, "run": run, "runtime": None}
             if not body.start_runtime:
                 return response
@@ -1344,6 +1375,59 @@ def create_app(
             _require_project(conn, project_id)
             summaries = list_run_summaries_by_project(conn, project_id)
             return [RunSummaryResponse(**s) for s in summaries]
+
+    @app.post("/api/context/classify")
+    def classify_context(body: ContextClassifyRequest):
+        """Preview which context tier a prompt would get. Used by the UI badge.
+
+        Deterministic and LLM-free, so it is safe to call on every keystroke.
+        """
+        decision = classify_context_tier(body.prompt, override=body.context_tier)
+        return {
+            "tier": decision["tier"],
+            "budget_tokens": decision["budget_tokens"],
+            "override": decision["override"],
+            "reason": decision["reason"],
+            "signals": decision["signals"],
+            "tiers": list(TIER_SEQUENCE),
+        }
+
+    @app.get("/api/context/tier-stats")
+    def context_tier_stats(limit: int = 100):
+        """Observed tier distribution (dry-run data for tuning thresholds)."""
+        with get_conn() as conn:
+            rows = conn.execute(
+                """SELECT payload_json FROM run_events
+                   WHERE type = 'context_tier_selected'
+                   ORDER BY id DESC LIMIT ?""",
+                (max(1, min(limit, 1000)),),
+            ).fetchall()
+        counts: dict[str, int] = {}
+        overrides = 0
+        trimmed = 0
+        total_chars = 0
+        samples: list[dict[str, object]] = []
+        for row in rows:
+            try:
+                payload = json.loads(row["payload_json"])
+            except (json.JSONDecodeError, TypeError):
+                continue
+            tier = str(payload.get("tier") or "?")
+            counts[tier] = counts.get(tier, 0) + 1
+            overrides += 1 if payload.get("override") else 0
+            trimmed += 1 if payload.get("trimmed") else 0
+            total_chars += int(payload.get("rendered_chars") or 0)
+            if len(samples) < 20:
+                samples.append(payload)
+        sampled = sum(counts.values())
+        return {
+            "sampled_runs": sampled,
+            "counts": counts,
+            "override_count": overrides,
+            "trimmed_count": trimmed,
+            "avg_rendered_tokens": (total_chars // 4 // sampled) if sampled else 0,
+            "samples": samples,
+        }
 
     @app.get("/api/runs/{run_id}/artifacts")
     def get_run_artifacts(run_id: int):
@@ -2470,6 +2554,111 @@ def _execute_runtime_process(run: dict, command: Sequence[str], timeout_seconds:
     }
 
 
+TEST_RESULT_PATTERNS = (
+    re.compile(r"\b(\d+)\s+passed(?:[^\n]*?\b(\d+)\s+failed)?[^\n]*", re.IGNORECASE),
+    re.compile(r"\bTests?:\s*(\d+)\s+passed[^\n]*", re.IGNORECASE),
+    re.compile(r"\bok\s+(\d+)\s+tests?\b[^\n]*", re.IGNORECASE),
+)
+
+_SUMMARY_NEXT_HINTS = re.compile(
+    r"^\s*(?:next steps?|next|todo|remaining|ďalšie kroky|next actions?)\s*[:\-]\s*(.+)$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def _extract_test_results(text: str) -> str:
+    """Pull a pytest/jest-style result line out of runtime stdout. Deterministic, no LLM."""
+    if not text:
+        return ""
+    for pattern in TEST_RESULT_PATTERNS:
+        match = pattern.search(text)
+        if match:
+            return match.group(0).strip()[:300]
+    return ""
+
+
+def _summarise_runtime_stdout(text: str, limit: int = 600) -> str:
+    """Prefer the agent's own closing lines; they read as a human summary."""
+    lines = [line.rstrip() for line in (text or "").splitlines() if line.strip()]
+    if not lines:
+        return ""
+    tail = lines[-12:]
+    summary = "\n".join(tail).strip()
+    if len(summary) > limit:
+        summary = summary[: limit - 1].rstrip() + "…"
+    return summary
+
+
+def _auto_run_summary(conn, run: dict, result: dict[str, object]) -> None:
+    """Generate a run summary from artifacts already on disk.
+
+    Deliberately LLM-free: everything here is harvested from data the run
+    already produced (stdout, diff, tool activity). Never overwrites a summary
+    that already exists, so a human-authored summary always wins and repeated
+    finalisation stays idempotent.
+    """
+    run_id = run["id"]
+    try:
+        if get_run_summary(conn, run_id) is not None:
+            return
+        chat = conn.execute("SELECT project_id FROM chats WHERE id = ?", (run["chat_id"],)).fetchone()
+        if chat is None:
+            return
+
+        # Scrub BEFORE summarising: summaries are persisted and re-injected into
+        # later prompts, so an unredacted secret would propagate across runs.
+        stdout = _scrub_secrets(str(result.get("stdout") or ""))
+        summary_text = _summarise_runtime_stdout(stdout) or _scrub_secrets(
+            (run.get("prompt") or "").strip()[:600]
+        )
+        tests = _extract_test_results(stdout)
+
+        changes = ""
+        try:
+            diff_payload = _repo_diff_payload(run_id)
+            raw_files = diff_payload.get("files") if isinstance(diff_payload, dict) else None
+            files: list[dict] = [f for f in raw_files if isinstance(f, dict)] if isinstance(raw_files, list) else []
+            if files:
+                names = [str(f.get("path") or f.get("file") or "") for f in files[:8]]
+                names = [n for n in names if n]
+                changes = f"{len(files)} file(s): " + ", ".join(names)
+                if len(files) > 8:
+                    changes += f", +{len(files) - 8} more"
+        except Exception:  # pragma: no cover - diff is best-effort context
+            changes = ""
+
+        tool_count = conn.execute(
+            "SELECT COUNT(*) FROM run_events WHERE run_id = ? AND type = 'tool_activity'",
+            (run_id,),
+        ).fetchone()[0]
+        if tool_count:
+            changes = (changes + " | " if changes else "") + f"{tool_count} tool call(s)"
+
+        next_actions = ""
+        hint = _SUMMARY_NEXT_HINTS.search(stdout)
+        if hint:
+            next_actions = _scrub_secrets(hint.group(1).strip())[:300]
+
+        create_or_update_run_summary(
+            conn,
+            run_id=run_id,
+            project_id=chat["project_id"],
+            summary=summary_text,
+            changes=changes,
+            tests=tests,
+            next_actions=next_actions,
+        )
+        _record_run_event(
+            conn,
+            run_id,
+            "run_summary_generated",
+            {"auto": True, "has_tests": bool(tests), "has_changes": bool(changes)},
+            str(run.get("artifact_path") or ""),
+        )
+    except Exception as exc:  # pragma: no cover - summary must never fail a run
+        logger.warning("auto run summary failed for run %s: %s", run_id, exc)
+
+
 def _finalize_runtime_bridge(conn, run: dict, result: dict[str, object]) -> None:
     run_id = run["id"]
     artifact_path = Path(run["artifact_path"])
@@ -2500,6 +2689,8 @@ def _finalize_runtime_bridge(conn, run: dict, result: dict[str, object]) -> None
             str(artifact_path),
         )
         _record_run_event(conn, run_id, "stage_started", {"stage": "review", "label": STAGE_LABELS["review"]}, str(artifact_path))
+        _harvest_runtime_tool_events(conn, run_id, str(artifact_path))
+        _auto_run_summary(conn, run, result)
     elif _is_token_exhaustion_error(result):
         refresh_seconds = _get_token_refresh_seconds(60)
         refresh_at = _seconds_from_now_iso(refresh_seconds)

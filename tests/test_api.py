@@ -302,7 +302,7 @@ def test_run_creation_loads_workflow_governance_into_input_contract_and_events(t
     (docs / "TOKEN_USAGE_OPTIMIZATION.md").write_text("# TOKEN_USAGE_OPTIMIZATION\n\nUnique chunking discipline beacon.", encoding="utf-8")
     chat_id = client.get("/api/state").json()["projects"][0]["chats"][0]["id"]
 
-    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "sideproject", "prompt": "build reliability layer"}).json()
+    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "sideproject", "prompt": "build reliability layer", "context_tier": "L"}).json()
 
     input_md = client.get(f"/api/runs/{run['id']}/artifacts/input.md").json()["content"]
     assert "## Workflow governance" in input_md
@@ -474,7 +474,7 @@ def test_run_creation_truncates_large_context_map_doc_in_input_and_events(tmp_pa
     (docs / "UI_INDEX.md").write_text(large_ui_index, encoding="utf-8")
     chat_id = client.get("/api/state").json()["projects"][0]["chats"][0]["id"]
 
-    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "sideproject", "prompt": "truncate map"}).json()
+    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "sideproject", "prompt": "truncate map", "context_tier": "L"}).json()
 
     input_md = client.get(f"/api/runs/{run['id']}/artifacts/input.md").json()["content"]
     assert "docs/UI_INDEX.md" in input_md
@@ -494,7 +494,7 @@ def test_run_creation_truncates_large_workflow_policy_in_input(tmp_path):
     large_policy.write_text("# Knowledge Routing\n\n" + ("A" * 5000), encoding="utf-8")
     chat_id = client.get("/api/state").json()["projects"][0]["chats"][0]["id"]
 
-    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "sideproject", "prompt": "truncate policy"}).json()
+    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "sideproject", "prompt": "truncate policy", "context_tier": "L"}).json()
 
     input_md = client.get(f"/api/runs/{run['id']}/artifacts/input.md").json()["content"]
     assert "system/policies/knowledge-routing.md" in input_md
@@ -1060,8 +1060,12 @@ def test_runtime_bridge_runs_configured_command_and_writes_output_artifact(tmp_p
 
     events = client.get(f"/api/runs/{run['id']}/events").json()["events"]
     event_types = [event["type"] for event in events]
-    assert event_types[-4:] == ["runtime_started", "stage_started", "runtime_completed", "stage_started"]
-    completed_payload = json.loads(events[-2]["payload_json"])
+    expected_sequence = ["runtime_started", "stage_started", "runtime_completed", "stage_started"]
+    start = event_types.index("runtime_started")
+    assert event_types[start : start + len(expected_sequence)] == expected_sequence
+    # auto-summary (M15a) fires after the review stage starts
+    assert "run_summary_generated" in event_types
+    completed_payload = json.loads(next(e for e in events if e["type"] == "runtime_completed")["payload_json"])
     assert completed_payload["exit_code"] == 0
 
 
@@ -2567,3 +2571,91 @@ def test_run_diff_declares_repo_wide_scope(tmp_path):
 
     data = client.get(f"/api/runs/{run['id']}/diff").json()
     assert data["scope"] == "repo_working_tree"
+
+
+# ── M15a: automatic run summaries ─────────────────────────────────────────
+
+
+def test_summary_generated_automatically_on_runtime_success(tmp_path):
+    """A completed runtime run must produce a project_run_summaries row without any HTTP POST."""
+    client, workspace_root = make_client(tmp_path)
+    helm = _any_project(client)
+    chat_id = helm["chats"][0]["id"]
+    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "add feature X"}).json()
+
+    import sys
+    from app.main import _execute_runtime_process, _finalize_runtime_bridge
+    from app.db import connect
+
+    script = "import sys; print('Implemented feature X'); print('3 passed'); sys.exit(0)"
+    with connect(tmp_path / "workspace.db") as conn:
+        row = conn.execute("SELECT * FROM runs WHERE id = ?", (run["id"],)).fetchone()
+        run_row = dict(row)
+        result = _execute_runtime_process(run_row, [sys.executable, "-c", script], timeout_seconds=30)
+        _finalize_runtime_bridge(conn, run_row, result)
+
+    response = client.get(f"/api/runs/{run['id']}/summary")
+    assert response.status_code == 200, "auto-summary should exist after successful runtime"
+    data = response.json()
+    assert data["summary"], "summary text must not be empty"
+    assert data["run_id"] == run["id"]
+
+
+def test_auto_summary_is_idempotent_and_does_not_clobber_manual(tmp_path):
+    """Manual summary must win over a later auto-generated one."""
+    client, workspace_root = make_client(tmp_path)
+    helm = _any_project(client)
+    chat_id = helm["chats"][0]["id"]
+    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "manual first"}).json()
+    client.post(f"/api/runs/{run['id']}/summary", json={"summary": "HUMAN WROTE THIS", "changes": "", "tests": "", "next_actions": None})
+
+    import sys
+    from app.main import _execute_runtime_process, _finalize_runtime_bridge
+    from app.db import connect
+
+    with connect(tmp_path / "workspace.db") as conn:
+        run_row = dict(conn.execute("SELECT * FROM runs WHERE id = ?", (run["id"],)).fetchone())
+        result = _execute_runtime_process(run_row, [sys.executable, "-c", "print('auto text')"], timeout_seconds=30)
+        _finalize_runtime_bridge(conn, run_row, result)
+
+    data = client.get(f"/api/runs/{run['id']}/summary").json()
+    assert data["summary"] == "HUMAN WROTE THIS", "auto-summary must not overwrite a human-authored summary"
+
+
+def test_no_auto_summary_on_failed_run(tmp_path):
+    """Failed runs should not produce a misleading success summary."""
+    client, workspace_root = make_client(tmp_path)
+    helm = _any_project(client)
+    chat_id = helm["chats"][0]["id"]
+    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "will fail"}).json()
+
+    import sys
+    from app.main import _execute_runtime_process, _finalize_runtime_bridge
+    from app.db import connect
+
+    with connect(tmp_path / "workspace.db") as conn:
+        run_row = dict(conn.execute("SELECT * FROM runs WHERE id = ?", (run["id"],)).fetchone())
+        result = _execute_runtime_process(run_row, [sys.executable, "-c", "import sys; sys.exit(1)"], timeout_seconds=30)
+        _finalize_runtime_bridge(conn, run_row, result)
+
+    assert client.get(f"/api/runs/{run['id']}/summary").status_code == 404
+
+
+def test_auto_summary_extracts_test_results(tmp_path):
+    """Test counts in runtime stdout should land in the tests column."""
+    client, workspace_root = make_client(tmp_path)
+    helm = _any_project(client)
+    chat_id = helm["chats"][0]["id"]
+    run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "run tests"}).json()
+
+    import sys
+    from app.main import _execute_runtime_process, _finalize_runtime_bridge
+    from app.db import connect
+
+    with connect(tmp_path / "workspace.db") as conn:
+        run_row = dict(conn.execute("SELECT * FROM runs WHERE id = ?", (run["id"],)).fetchone())
+        result = _execute_runtime_process(run_row, [sys.executable, "-c", "print('127 passed in 4.40s')"], timeout_seconds=30)
+        _finalize_runtime_bridge(conn, run_row, result)
+
+    data = client.get(f"/api/runs/{run['id']}/summary").json()
+    assert "127 passed" in data["tests"], f"expected test counts harvested, got {data['tests']!r}"

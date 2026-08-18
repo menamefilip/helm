@@ -76,3 +76,22 @@ def test_m16_panels_have_styles():
     assert ".diff-row" in css
     assert ".file-tree-shell" in css
     assert ".file-tree-row" in css
+
+
+def test_tier_badge_present_in_ui():
+    html = (ROOT / "shared-ui" / "index.html").read_text(encoding="utf-8")
+    assert "data-tier-badge" in html
+
+
+def test_tier_badge_styled():
+    css = STYLES.read_text(encoding="utf-8")
+    assert ".tier-badge" in css
+    assert ".tier-badge.is-manual" in css
+
+
+def test_tier_preview_and_override_wired():
+    js = APP_JS.read_text(encoding="utf-8")
+    assert "/api/context/classify" in js
+    assert "scheduleTierPreview" in js
+    assert "consumeTierOverride" in js
+    assert "runBody.context_tier" in js

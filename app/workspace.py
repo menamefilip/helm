@@ -87,6 +87,45 @@ def create_project_workspace(root: str | Path, slug: str, name: str, mode: str) 
     return project_dir
 
 
+def render_recent_run_summaries(summaries: list[dict[str, object]], limit: int = 3) -> str:
+    """Render recent auto-generated run summaries (M15a) as fresh project context.
+
+    This replaces hand-maintained "current milestone" prose that always goes
+    stale: summaries are produced automatically at the end of every run.
+    """
+    if not summaries:
+        return ""
+    lines = ["\n## Recent run summaries\n"]
+    for item in summaries[:limit]:
+        summary = str(item.get("summary") or "").strip()
+        if not summary:
+            continue
+        run_id = item.get("run_id")
+        head = summary.splitlines()[0][:200]
+        lines.append(f"- **run {run_id}**: {head}")
+        tests = str(item.get("tests") or "").strip()
+        if tests:
+            lines.append(f"  - tests: {tests[:120]}")
+        next_actions = str(item.get("next_actions") or "").strip()
+        if next_actions:
+            lines.append(f"  - next: {next_actions[:160]}")
+    if len(lines) == 1:
+        return ""
+    return "\n".join(lines) + "\n"
+
+
+def _trim_to_budget(text: str, budget_tokens: int) -> tuple[str, bool]:
+    """Hard cap on rendered context. Returns (text, was_trimmed)."""
+    limit_chars = max(0, budget_tokens) * 4
+    if len(text) <= limit_chars:
+        return text, False
+    cut = text[:limit_chars]
+    boundary = cut.rfind("\n## ")
+    if boundary > limit_chars // 2:
+        cut = cut[:boundary]
+    return cut.rstrip() + "\n\n_[context trimmed to fit tier budget]_\n", True
+
+
 def create_run_artifacts(
     root: str | Path,
     run_id: int,
@@ -97,25 +136,242 @@ def create_run_artifacts(
     retrieved_context_chunks: list[dict[str, object]] | None = None,
     workflow_policies: list[dict[str, str]] | None = None,
     runtime_contracts: list[dict[str, str]] | None = None,
+    context_tier: str | None = None,
+    recent_run_summaries: list[dict[str, object]] | None = None,
 ) -> Path:
     root = bootstrap_workspace(root)
     slug = slugify(prompt) or "run"
     date = datetime.now().strftime("%Y-%m-%d")
     run_dir = root / "runs" / f"{date}-{run_id:04d}-{slug}"
     run_dir.mkdir(parents=True, exist_ok=True)
-    context_section = f"\n## Project context\n\n{project_context}\n" if project_context else ""
-    navigation_section = render_context_navigation(project_map_docs if project_map_docs is not None else load_project_map_docs(root))
-    retrieved_section = render_retrieved_context(retrieved_context_chunks if retrieved_context_chunks is not None else load_retrieved_context_chunks(root, prompt))
-    workflow_section = render_workflow_policies(workflow_policies if workflow_policies is not None else load_workflow_policies(root))
-    contracts_section = render_runtime_contracts(runtime_contracts if runtime_contracts is not None else load_runtime_contracts())
+
+    decision = classify_context_tier(prompt, override=context_tier)
+    tier = str(decision["tier"])
+    budget = int(decision["budget_tokens"])  # type: ignore[arg-type]
+
+    # Which sections each tier is allowed to include. Retrieved chunks are
+    # prompt-targeted (highest value per token) so they join at M, while bulky
+    # static navigation/workflow docs are the first thing trimming discards.
+    include_project_ctx = tier != TIER_XS
+    include_summaries = tier != TIER_XS
+    include_contracts = tier in {TIER_S, TIER_M, TIER_L}
+    include_retrieved = tier in {TIER_M, TIER_L}
+    include_navigation = tier in {TIER_M, TIER_L}
+    include_workflow = tier == TIER_L
+
+    context_section = (
+        f"\n## Project context\n\n{project_context}\n" if project_context and include_project_ctx else ""
+    )
+    summaries_section = (
+        render_recent_run_summaries(recent_run_summaries or []) if include_summaries else ""
+    )
+    navigation_section = (
+        render_context_navigation(
+            project_map_docs if project_map_docs is not None else load_project_map_docs(root)
+        )
+        if include_navigation
+        else ""
+    )
+    retrieved_section = (
+        render_retrieved_context(
+            retrieved_context_chunks
+            if retrieved_context_chunks is not None
+            else load_retrieved_context_chunks(root, prompt)
+        )
+        if include_retrieved
+        else ""
+    )
+    workflow_section = (
+        render_workflow_policies(
+            workflow_policies if workflow_policies is not None else load_workflow_policies(root)
+        )
+        if include_workflow
+        else ""
+    )
+    contracts_section = (
+        render_runtime_contracts(
+            runtime_contracts if runtime_contracts is not None else load_runtime_contracts()
+        )
+        if include_contracts
+        else ""
+    )
+
+    # Ordered by value density: prompt-specific context first so that budget
+    # trimming (which cuts from the end) sacrifices generic docs, not the
+    # material actually relevant to this prompt.
+    body = (
+        f"{context_section}{summaries_section}{retrieved_section}"
+        f"{contracts_section}{navigation_section}{workflow_section}"
+    )
+    body, trimmed = _trim_to_budget(body, budget)
+
+    # Stable prefix (identity/mode/tier) keeps prompt caching effective; only
+    # the body and prompt vary between runs.
+    header = f"# Input\n\nMode: {mode}\nContext tier: {tier} (~{budget} tok budget)\n"
     (run_dir / "events.jsonl").write_text("", encoding="utf-8")
-    (run_dir / "input.md").write_text(f"# Input\n\nMode: {mode}\n{context_section}{navigation_section}{retrieved_section}{workflow_section}{contracts_section}\nPrompt:\n\n{prompt}\n", encoding="utf-8")
+    (run_dir / "input.md").write_text(
+        f"{header}{body}\nPrompt:\n\n{prompt}\n", encoding="utf-8"
+    )
     (run_dir / "run-contract.md").write_text(render_run_contract(prompt, mode, project_context), encoding="utf-8")
     (run_dir / "plan.md").write_text("# Plan\n\n_TODO: Bob navrhne ďalší krok._\n", encoding="utf-8")
     (run_dir / "output.md").write_text("# Output\n\n_TODO: výstup stage._\n", encoding="utf-8")
     (run_dir / "review.md").write_text("# Review\n\n_TODO: review gate._\n", encoding="utf-8")
-    append_event(run_dir, "artifacts_initialized", {"mode": mode})
+    append_event(
+        run_dir,
+        "artifacts_initialized",
+        {
+            "mode": mode,
+            "context_tier": tier,
+            "tier_reason": decision["reason"],
+            "tier_override": decision["override"],
+            "budget_tokens": budget,
+            "rendered_chars": len(body),
+            "trimmed": trimmed,
+            "signals": decision["signals"],
+        },
+    )
     return run_dir
+
+
+# ── M17: adaptive context tiers ───────────────────────────────────────────
+#
+# Deliberately deterministic: no LLM call decides the tier, so classification
+# is free, instant, and unit-testable. Misclassification is recoverable by
+# design — the runtime agent has file/search tools and can pull more context
+# on demand, so a too-small tier degrades to "agent reads a file" rather than
+# "agent is blind".
+
+TIER_XS = "XS"
+TIER_S = "S"
+TIER_M = "M"
+TIER_L = "L"
+
+TIER_SEQUENCE = (TIER_XS, TIER_S, TIER_M, TIER_L)
+
+# Approximate token budget per tier (4 chars ≈ 1 token).
+TIER_BUDGETS = {
+    TIER_XS: 300,
+    TIER_S: 2000,
+    TIER_M: 5000,
+    TIER_L: 8500,
+}
+
+SLASH_COMMAND_RE = re.compile(r"^/[a-z][\w-]*", re.IGNORECASE)
+
+# Words that signal broad, multi-file or architectural work.
+# Stored as STEMS and matched by prefix: Slovak inflects heavily
+# ("všetky/všetkých/všetkym", "navrhni/navrhnúť/navrhnutie"), so exact-set
+# matching silently under-classifies complex work as a small task.
+_COMPLEX_STEMS = (
+    "refaktor", "refactor", "prepis", "rewrite", "migr",
+    "architekt", "architect", "rozdel", "split", "modulariz",
+    "implement", "navrh", "design", "optimaliz", "optimiz",
+    "e2e", "cely", "cela", "cele", "celu", "celeho", "celej",
+    "vsetk", "všetk", "komplet", "complete",
+    "prerob", "preprac", "redesign", "od zaciatku", "od základu",
+)
+
+# Words that signal a concrete but bounded edit.
+_TASK_STEMS = (
+    "oprav", "fix", "uprav", "zmen", "change", "pridaj", "add", "odstran",
+    "remove", "dopln", "doplň", "nastav", "set", "premenuj", "rename",
+    "aktualiz", "update", "otestuj", "test", "commit", "vymen", "vymeň",
+    "replace", "presun", "move",
+)
+
+# Interrogative openers -> user wants an answer, not an edit.
+_QUESTION_WORDS = {
+    "co", "čo", "kde", "kedy", "ako", "preco", "prečo", "kto", "ktory", "ktorý",
+    "what", "where", "when", "how", "why", "who", "which", "is", "does", "can",
+    "vysvetli", "explain", "popis", "describe", "zhrn", "summarize",
+}
+
+
+def _stem_hits(words: list[str], stems: tuple[str, ...]) -> list[str]:
+    """Prefix-match words against stems so inflected Slovak forms still count."""
+    hits = []
+    for word in words:
+        for stem in stems:
+            if word.startswith(stem):
+                hits.append(word)
+                break
+    return sorted(set(hits))
+
+_PATH_RE = re.compile(r"\b[\w./-]+\.(?:py|js|css|html|md|json|ya?ml|sh|toml|txt)\b")
+
+
+def _normalise_words(text: str) -> list[str]:
+    return re.findall(r"[a-zá-žA-ZÁ-Ž_]+", (text or "").lower())
+
+
+def classify_context_tier(
+    prompt: str,
+    override: str | None = None,
+    has_active_run: bool = False,
+) -> dict[str, object]:
+    """Pick a context tier for a prompt.
+
+    Returns a dict with the chosen tier, a human-readable reason and the raw
+    signals, so the decision can be logged and audited (dry-run mode) without
+    re-running the classifier.
+    """
+    text = (prompt or "").strip()
+    words = _normalise_words(text)
+    word_count = len(words)
+    paths = _PATH_RE.findall(text)
+
+    signals: dict[str, object] = {
+        "word_count": word_count,
+        "paths": paths[:10],
+        "path_count": len(paths),
+        "is_slash_command": bool(SLASH_COMMAND_RE.match(text)),
+        "has_active_run": bool(has_active_run),
+        "complex_hits": _stem_hits(words, _COMPLEX_STEMS),
+        "task_hits": _stem_hits(words, _TASK_STEMS),
+        "question_lead": bool(words) and words[0] in _QUESTION_WORDS,
+        "ends_with_question_mark": text.endswith("?"),
+    }
+
+    if override is not None:
+        if override in TIER_BUDGETS:
+            return {
+                "tier": override,
+                "budget_tokens": TIER_BUDGETS[override],
+                "override": True,
+                "reason": "explicit override from caller/UI",
+                "signals": signals,
+            }
+        signals["invalid_override"] = str(override)
+
+    is_question = bool(signals["question_lead"] or signals["ends_with_question_mark"])
+    signals["is_question"] = is_question
+
+    if signals["is_slash_command"]:
+        tier, reason = TIER_XS, "slash command needs almost no project context"
+    elif not text:
+        tier, reason = TIER_XS, "empty prompt"
+    elif is_question and not paths and word_count <= 12:
+        # Questions want an answer, not an edit: never escalate a short question
+        # to a heavy tier just because it mentions a word like "celkovy".
+        tier, reason = TIER_S, "informational question, no edit expected"
+    elif signals["complex_hits"] or len(paths) >= 3 or word_count > 40:
+        tier, reason = TIER_L, "complex/multi-file work detected"
+    elif signals["task_hits"] or paths:
+        tier, reason = TIER_M, "bounded edit task detected"
+    elif is_question:
+        tier, reason = TIER_S, "informational question, no edit expected"
+    elif word_count <= 3:
+        tier, reason = TIER_S, "very short prompt, treat as lightweight"
+    else:
+        tier, reason = TIER_M, "default: assume a normal task"
+
+    return {
+        "tier": tier,
+        "budget_tokens": TIER_BUDGETS[tier],
+        "override": False,
+        "reason": reason,
+        "signals": signals,
+    }
 
 
 WORKFLOW_POLICY_PATHS = [

@@ -264,7 +264,7 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `RunSummaryResponse` — class, line 406, span 9
 - `RunTokenRefreshResponse` — class, line 417, span 7
 
-## `app/workspace.py` — 940 lines
+## `app/workspace.py` — 996 lines
 
 - `bootstrap_workspace` — def, line 45, span 11
 - `ensure_file` — def, line 58, span 4
@@ -285,26 +285,27 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `_chunk_anchor` — def, line 546, span 10
 - `_file_chunks` — def, line 558, span 29
 - `_score_chunk` — def, line 589, span 16
-- `load_symbol_index` — def, line 621, span 71
-- `render_symbol_index` — def, line 694, span 20
-- `load_retrieved_context_chunks` — def, line 716, span 34
-- `_markdown_fence` — def, line 752, span 3
-- `render_retrieved_context` — def, line 757, span 23
-- `render_workflow_policies` — def, line 782, span 8
-- `render_run_contract` — def, line 792, span 14
-- `runtime_contract_paths` — def, line 808, span 5
-- `load_runtime_contracts` — def, line 815, span 14
-- `render_runtime_contracts` — def, line 831, span 8
-- `list_artifacts` — def, line 841, span 7
-- `save_artifact_version` — def, line 850, span 13
-- `list_artifact_versions` — def, line 865, span 5
-- `resolve_artifact_version` — def, line 872, span 8
-- `resolve_artifact` — def, line 882, span 8
-- `_artifact_versions_dir` — def, line 892, span 10
-- `_ensure_under_versions_root` — def, line 904, span 4
-- `_version_metadata` — def, line 910, span 14
-- `append_event` — def, line 926, span 8
-- `slugify` — def, line 936, span 5
+- `discover_symbol_index_paths` — def, line 621, span 31
+- `load_symbol_index` — def, line 679, span 69
+- `render_symbol_index` — def, line 750, span 20
+- `load_retrieved_context_chunks` — def, line 772, span 34
+- `_markdown_fence` — def, line 808, span 3
+- `render_retrieved_context` — def, line 813, span 23
+- `render_workflow_policies` — def, line 838, span 8
+- `render_run_contract` — def, line 848, span 14
+- `runtime_contract_paths` — def, line 864, span 5
+- `load_runtime_contracts` — def, line 871, span 14
+- `render_runtime_contracts` — def, line 887, span 8
+- `list_artifacts` — def, line 897, span 7
+- `save_artifact_version` — def, line 906, span 13
+- `list_artifact_versions` — def, line 921, span 5
+- `resolve_artifact_version` — def, line 928, span 8
+- `resolve_artifact` — def, line 938, span 8
+- `_artifact_versions_dir` — def, line 948, span 10
+- `_ensure_under_versions_root` — def, line 960, span 4
+- `_version_metadata` — def, line 966, span 14
+- `append_event` — def, line 982, span 8
+- `slugify` — def, line 992, span 5
 
 ## `shared-ui/app.js` — 2,264 lines
 

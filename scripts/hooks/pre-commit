@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Keep docs/CODE_INDEX.md in step with the source tree, automatically.
+#
+# Why: the predecessor of this index (docs/FILE_INDEX.md) was hand-maintained and
+# drifted 52 days out of date, understating app/main.py by 51 %. A stale index is
+# worse than none -- it sends the agent back to grep, which is the ~59 % of token
+# spend this was built to remove. So regeneration is not a habit to remember; it
+# is enforced here and verified by tests/test_code_index.py.
+#
+# Behaviour: regenerate, and if the index changed, stage it into this same commit.
+set -euo pipefail
+
+repo_root="$(git rev-parse --show-toplevel)"
+cd "$repo_root"
+
+# Only act when tracked sources that feed the index are part of this commit.
+if ! git diff --cached --name-only | grep -Eq '^(app/.*\.py|scripts/.*\.py|shared-ui/.*\.js)$'; then
+  exit 0
+fi
+
+python3 scripts/generate_code_index.py >/dev/null
+
+if ! git diff --quiet -- docs/CODE_INDEX.md; then
+  git add docs/CODE_INDEX.md
+  echo "pre-commit: refreshed docs/CODE_INDEX.md and staged it"
+fi

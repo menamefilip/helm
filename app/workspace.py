@@ -612,16 +612,74 @@ SYMBOL_INDEX_PATHS = [
     "shared-ui/app.js",
 ]
 
+# Discovery rules, kept identical to scripts/generate_code_index.py so the
+# runtime and the generated doc can never disagree about what is worth indexing.
+SYMBOL_INDEX_GLOBS = ["app/*.py", "scripts/*.py", "shared-ui/*.js"]
+SYMBOL_INDEX_MIN_LINES = 400
+
+
+def discover_symbol_index_paths(root: str | Path) -> list[str]:
+    """Return files large enough that locating code in them costs real tokens.
+
+    Zero-maintenance by design: the earlier hand-written `docs/FILE_INDEX.md`
+    rotted for 52 days and understated `app/main.py` by 51 %, which is what made
+    the agent fall back to grep in the first place. A hardcoded path list would
+    rot the same way -- a new 2000-line module would simply be invisible, with no
+    error to notice. So the list is derived from the same size rule the generator
+    uses, and `SYMBOL_INDEX_PATHS` is only a fallback for when the tree cannot be
+    scanned.
+    """
+    found: list[str] = []
+    for base in _retrieval_roots(root):
+        for pattern in SYMBOL_INDEX_GLOBS:
+            for path in sorted(base.glob(pattern)):
+                if not path.is_file():
+                    continue
+                try:
+                    lines = len(
+                        path.read_text(encoding="utf-8", errors="replace").splitlines()
+                    )
+                except OSError:
+                    continue
+                if lines < SYMBOL_INDEX_MIN_LINES:
+                    continue
+                rel = path.relative_to(base).as_posix()
+                if rel not in found:
+                    found.append(rel)
+        if found:
+            break
+    return found or list(SYMBOL_INDEX_PATHS)
+
 _PY_SYMBOL_RE = re.compile(r"^\s*(?:async\s+)?(def|class)\s+(\w+)")
 _JS_SYMBOL_RE = re.compile(
     r"^\s*(?:async\s+)?function\s+(\w+)|^\s*(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?\("
 )
 
+# Score awarded when a prompt term equals a symbol name exactly.
+SYMBOL_EXACT_SCORE = 10
+
+# Minimum score required to emit a symbol. Set to the exact-match score on
+# purpose: substring matching was measured and rejected.
+#
+# Replay of 149 real lookup calls (scripts/measure_symbol_index.py) against the
+# session DB, swept in scripts/sweep_symbol_index.py:
+#
+#   substring allowed  -> charged 46/62 prompts, net  +1,019 B  (+0.2 %)
+#   exact only         -> charged 14/62 prompts, net +37,558 B  (+7.4 %)
+#
+# Identical recall (22 lookups answered either way) at ~1/10th the cost, because
+# weak substring hits fire on almost every technical prompt and pay for nothing.
+# Recall itself is capped near 26 % (scripts/diagnose_symbol_index.py): prompts
+# usually do not name the symbol the agent ends up hunting. So precision is the
+# only lever that moves the number. Do not lower this without re-running the
+# sweep -- tests/test_symbol_index.py enforces it.
+SYMBOL_MATCH_MIN_SCORE = SYMBOL_EXACT_SCORE
+
 
 def load_symbol_index(
     root: str | Path,
     prompt: str,
-    max_symbols: int = 12,
+    max_symbols: int = 4,
 ) -> list[dict[str, object]]:
     """Return symbols relevant to `prompt`, each with its exact line number.
 
@@ -642,7 +700,7 @@ def load_symbol_index(
         return []
 
     hits: list[dict[str, object]] = []
-    for rel in SYMBOL_INDEX_PATHS:
+    for rel in discover_symbol_index_paths(root):
         for base in _retrieval_roots(root):
             path = base / rel
             if not path.exists() or not path.is_file():
@@ -666,15 +724,13 @@ def load_symbol_index(
 
             for idx, (lineno, kind, name) in enumerate(found):
                 lowered = name.lower()
-                # Match on the symbol name only: matching file contents here
-                # would re-introduce the noise this is meant to replace.
-                score = 0
-                for term in terms:
-                    if term == lowered:
-                        score += 10
-                    elif term in lowered:
-                        score += 4
-                if not score:
+                # Exact name match only. Substring matching was measured as a
+                # net no-op (see SYMBOL_MATCH_MIN_SCORE) and re-introduces the
+                # noise this is meant to replace.
+                score = SYMBOL_EXACT_SCORE * sum(
+                    1 for term in terms if term == lowered
+                )
+                if score < SYMBOL_MATCH_MIN_SCORE:
                     continue
                 end = found[idx + 1][0] - 1 if idx + 1 < len(found) else len(lines)
                 hits.append({

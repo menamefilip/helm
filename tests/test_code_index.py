@@ -85,3 +85,74 @@ def test_generator_is_idempotent():
     first = INDEX.read_text(encoding="utf-8")
     subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True, cwd=ROOT, check=True)
     assert INDEX.read_text(encoding="utf-8") == first, "generator output is not stable"
+
+
+# --- The index must stay fresh without anyone remembering ---------------------
+#
+# test_code_index_exists_and_is_current above catches staleness, but only if
+# someone runs the suite. The pre-commit hook is what makes freshness automatic.
+# These tests protect the mechanism itself: a hook that silently stops being
+# wired up would let the index rot exactly like docs/FILE_INDEX.md did.
+
+HOOK = ROOT / "scripts" / "hooks" / "pre-commit"
+INSTALLER = ROOT / "scripts" / "install_hooks.sh"
+
+
+def test_precommit_hook_is_version_controlled_and_executable():
+    """The hook lives in the repo, not only in .git/hooks (which is never cloned)."""
+    assert HOOK.exists(), "pre-commit hook missing -- index freshness is manual again"
+    assert INSTALLER.exists(), "hook installer missing"
+    assert HOOK.stat().st_mode & 0o111, f"{HOOK} is not executable"
+
+
+def test_precommit_hook_regenerates_and_stages_the_index():
+    """End-to-end: touching a source file must refresh the index in that commit.
+
+    Runs in a throwaway clone so the real working tree is never touched.
+    """
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        clone = Path(tmp) / "clone"
+        subprocess.run(
+            ["git", "clone", "--quiet", "--no-hardlinks", str(ROOT), str(clone)],
+            check=True, capture_output=True,
+        )
+        # Carry over the not-yet-committed hook/runtime state under test.
+        for rel in ("scripts/hooks/pre-commit", "scripts/install_hooks.sh",
+                    "scripts/generate_code_index.py", "app/workspace.py"):
+            src, dst = ROOT / rel, clone / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+
+        run = lambda *a: subprocess.run(  # noqa: E731
+            a, cwd=clone, check=True, capture_output=True, text=True
+        )
+        run("git", "config", "user.email", "test@example.invalid")
+        run("git", "config", "user.name", "test")
+        run("bash", "scripts/install_hooks.sh")
+        run("git", "add", "-A")
+        run("git", "commit", "-q", "-m", "baseline")
+
+        probe = clone / "app" / "zz_hook_test_module.py"
+        probe.write_text(
+            "\n".join(["def hook_test_symbol():", "    pass", ""] + ["# pad"] * 450),
+            encoding="utf-8",
+        )
+        run("git", "add", "app/zz_hook_test_module.py")
+
+        index = clone / "docs" / "CODE_INDEX.md"
+        assert "hook_test_symbol" not in index.read_text(encoding="utf-8")
+
+        run("git", "commit", "-q", "-m", "add module")
+
+        assert "hook_test_symbol" in index.read_text(encoding="utf-8"), (
+            "pre-commit hook did not refresh the index"
+        )
+        committed = subprocess.run(
+            ["git", "show", "--name-only", "--format=", "HEAD"],
+            cwd=clone, check=True, capture_output=True, text=True,
+        ).stdout
+        assert "docs/CODE_INDEX.md" in committed, (
+            "index refreshed but not staged into the same commit"
+        )

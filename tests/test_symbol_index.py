@@ -22,9 +22,17 @@ offsets replaces a grep round-trip.
 """
 from __future__ import annotations
 
+import importlib.util
 from pathlib import Path
 
-from app.workspace import load_symbol_index, render_symbol_index
+from app.workspace import (
+    SYMBOL_INDEX_GLOBS,
+    SYMBOL_INDEX_MIN_LINES,
+    SYMBOL_MATCH_MIN_SCORE,
+    discover_symbol_index_paths,
+    load_symbol_index,
+    render_symbol_index,
+)
 
 
 def _make_repo(tmp_path: Path) -> Path:
@@ -125,3 +133,123 @@ def test_render_symbol_index_gives_actionable_read_instruction(tmp_path):
 def test_render_symbol_index_empty_is_empty_string(tmp_path):
     """No hits must cost zero tokens, not an empty header."""
     assert render_symbol_index([]) == ""
+
+
+# --- Precision gate (measured, do not loosen without re-measuring) ----------
+#
+# Replaying 149 real lookup calls from the session DB
+# (scripts/measure_symbol_index.py) showed the first cut of this feature was a
+# no-op: +0.2 % net. Substring matching charged 46 of 62 prompts while
+# answering the *same* 22 lookups that exact matching answered for 1/10th the
+# cost.
+#
+#   min_score=4  (substring)  ->  46/62 prompts charged, net  +1,019 B
+#   min_score=10 (exact only) ->  14/62 prompts charged, net +37,558 B
+#
+# Recall is capped at 26 % regardless (scripts/diagnose_symbol_index.py): most
+# lookups hunt symbols the user prompt never names, so recall cannot be tuned
+# up. Precision is the only real lever. These tests lock that in.
+
+
+def test_partial_word_match_does_not_emit_symbols(tmp_path):
+    """Substring hits are pure cost: measured to pay for 3x the prompts at equal recall.
+
+    'run' appears inside `_auto_run_summary` and `_assess_run_completion`, but a
+    prompt merely containing 'run' is not asking about either.
+    """
+    root = _make_repo(tmp_path)
+    hits = load_symbol_index(root, "pozri sa na ten run a povedz co sa stalo")
+    assert hits == [], (
+        "substring matching re-enabled: this was measured as a net no-op "
+        f"(+0.2%). Got {[h['name'] for h in hits]}"
+    )
+
+
+def test_exact_symbol_mention_still_matches(tmp_path):
+    """The precision gate must not break the case the feature exists for."""
+    root = _make_repo(tmp_path)
+    hits = load_symbol_index(root, "oprav _assess_run_completion nech vracia needs_attention")
+    assert "_assess_run_completion" in {h["name"] for h in hits}
+
+
+def test_scores_are_exact_match_strength(tmp_path):
+    """Every emitted hit must clear the exact-match bar, so cost tracks real signal."""
+    root = _make_repo(tmp_path)
+    hits = load_symbol_index(root, "_auto_run_summary a renderFolderTree")
+    assert hits, "expected exact matches"
+    for hit in hits:
+        assert int(str(hit["score"])) >= SYMBOL_MATCH_MIN_SCORE, (
+            f"{hit['name']} emitted with weak score {hit['score']}"
+        )
+
+
+def test_prompt_naming_no_real_symbol_costs_nothing(tmp_path):
+    """Technical-sounding prompts that name no symbol must stay free."""
+    root = _make_repo(tmp_path)
+    assert load_symbol_index(root, "dorob backend a otestuj to poriadne") == []
+
+
+# --- Zero-maintenance guarantees --------------------------------------------
+#
+# The failure this whole feature replaced was a *stale hand-written index*:
+# docs/FILE_INDEX.md sat 52 days out of date and understated app/main.py by
+# 51 %. A hardcoded path list in the runtime would rot exactly the same way --
+# a new 2000-line module would be silently invisible, with nothing failing.
+# These tests ensure discovery stays automatic and stays in step with the
+# generator.
+
+
+def test_discovery_picks_up_a_new_large_file_without_code_changes(tmp_path):
+    """A newly added large module must be indexed with no edit to any path list."""
+    root = _make_repo(tmp_path)
+    big = root / "app" / "brand_new_module.py"
+    big.write_text(
+        "\n".join(["def freshly_added_symbol():", "    pass", ""] + ["# pad"] * 500),
+        encoding="utf-8",
+    )
+
+    assert "app/brand_new_module.py" in discover_symbol_index_paths(root), (
+        "discovery missed a new large file -- the path list has gone stale, "
+        "which is the exact failure mode this feature replaced"
+    )
+    hits = load_symbol_index(root, "oprav freshly_added_symbol")
+    assert "freshly_added_symbol" in {h["name"] for h in hits}
+
+
+def test_discovery_ignores_small_files(tmp_path):
+    """Small files are cheap to read whole; indexing them is wasted budget."""
+    root = _make_repo(tmp_path)
+    (root / "app" / "tiny.py").write_text("def tiny():\n    pass\n", encoding="utf-8")
+    assert "app/tiny.py" not in discover_symbol_index_paths(root)
+
+
+def test_runtime_and_generator_share_discovery_rules():
+    """Runtime and generated doc must not disagree about what is worth indexing.
+
+    If these drift, docs/CODE_INDEX.md documents one set of files while the agent
+    is fed another -- stale-index rot with extra steps.
+    """
+    spec = importlib.util.spec_from_file_location(
+        "_gen_code_index",
+        Path(__file__).resolve().parents[1] / "scripts" / "generate_code_index.py",
+    )
+    assert spec and spec.loader
+    gen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gen)
+
+    assert gen.MIN_LINES == SYMBOL_INDEX_MIN_LINES, (
+        f"MIN_LINES drift: generator={gen.MIN_LINES} "
+        f"runtime={SYMBOL_INDEX_MIN_LINES}"
+    )
+    assert sorted(gen.PY_GLOBS + gen.JS_GLOBS) == sorted(SYMBOL_INDEX_GLOBS), (
+        f"glob drift: generator={sorted(gen.PY_GLOBS + gen.JS_GLOBS)} "
+        f"runtime={sorted(SYMBOL_INDEX_GLOBS)}"
+    )
+
+
+def test_discovery_on_real_repo_covers_the_known_hot_files():
+    """Regression: app/main.py and shared-ui/app.js are the actual grep magnets."""
+    root = Path(__file__).resolve().parents[1]
+    found = discover_symbol_index_paths(root)
+    for rel in ("app/main.py", "shared-ui/app.js"):
+        assert rel in found, f"{rel} not discovered, got {found}"

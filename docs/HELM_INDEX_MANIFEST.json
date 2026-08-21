@@ -2,41 +2,16 @@
   "project": "HELM",
   "root": "/home/filip/bob-workspace",
   "docs_dir": "/home/filip/bob-workspace/docs",
-  "generated_at": "2026-06-27 20:11:58",
-  "files_scanned": 24,
-  "routes_detected": 64,
-  "fetches_detected": 86,
-  "tables_detected": 22,
+  "generated_at": "2026-08-21 11:57:25",
+  "files_scanned": 48,
+  "routes_detected": 77,
+  "fetches_detected": 113,
+  "tables_detected": 25,
   "large_files": 3,
   "outputs": [
     "/home/filip/bob-workspace/docs/HELM_CONTEXT.md",
     "/home/filip/bob-workspace/docs/FILE_INDEX.md",
     "/home/filip/bob-workspace/docs/API_INDEX.md",
-    "/home/filip/bob-workspace/docs/HELM_SYSTEM_MAP.md",
-    "/home/filip/bob-workspace/docs/UI_INDEX.md"
-  ],
-  "hybrid_retrieval": {
-    "enabled": true,
-    "owner": "app/workspace.py",
-    "runtime_event": "retrieved_context_chunk",
-    "max_chunks": 8,
-    "max_terms": 32,
-    "max_chars_per_chunk": 900,
-    "strategy": "deterministic keyword/symbol/heading scoring; no embeddings or vector DB"
-  },
-  "team_workflow_ui": {
-    "enabled": true,
-    "backend_owner": "app/main.py",
-    "schema_owner": "app/db.py + app/schemas.py",
-    "ui_owner": "shared-ui/app.js",
-    "dom_selector": "data-team-workflow-panel",
-    "step_statuses": ["pending", "active", "done", "blocked"],
-    "agent_statuses": ["queued", "running", "done", "failed"],
-    "roles": ["planner", "executor", "reviewer", "verifier"],
-    "bridge_fields": ["agent_goal", "agent_status", "self_report", "verified_evidence"],
-    "bridge_event": "team_agent_task_updated",
-    "safety_invariant": "executor/reviewer self-report is not verifier verified evidence; generic workflow update events avoid raw long report/evidence bodies",
-    "next_real_spawn_milestone": "M14d"
-  },
-  "next_milestone": "M15a persistent project run summaries"
+    "/home/filip/bob-workspace/docs/HELM_SYSTEM_MAP.md"
+  ]
 }

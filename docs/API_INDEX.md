@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-06-27 20:11:58
+Generated: 2026-08-21 11:57:25
 Project: HELM
 
 ## Backend Routes Detected
@@ -49,10 +49,14 @@ Project: HELM
 - `POST /api/runs/{run_id}/team-workflow-template` — defined in `app/main.py`
 - `POST /api/team-workflows/{workflow_id}/steps` — defined in `app/main.py`
 - `PATCH /api/team-workflows/{workflow_id}/steps/{step_id}` — defined in `app/main.py`
+- `POST /api/team-workflows/{workflow_id}/steps/{step_id}/spawn` — defined in `app/main.py`
+- `GET /api/team-workflows/{workflow_id}/steps/{step_id}/spawn` — defined in `app/main.py`
 - `POST /api/projects/{project_id}/notes` — defined in `app/main.py`
 - `POST /api/projects/{project_id}/files` — defined in `app/main.py`
 - `PUT /api/projects/{project_id}/stage-defaults/{stage}` — defined in `app/main.py`
 - `GET /api/workspace/tree` — defined in `app/main.py`
+- `GET /api/runs/{run_id}/live` — defined in `app/main.py`
+- `GET /api/runs/{run_id}/diff` — defined in `app/main.py`
 - `GET /api/chats/{chat_id}/messages` — defined in `app/main.py`
 - `POST /api/chats/{chat_id}/messages` — defined in `app/main.py`
 - `POST /api/chats/{chat_id}/runs` — defined in `app/main.py`
@@ -61,7 +65,14 @@ Project: HELM
 - `GET /api/runs/{run_id}/events` — defined in `app/main.py`
 - `POST /api/runs/{run_id}/telegram-report` — defined in `app/main.py`
 - `GET /api/runs/{run_id}/stages` — defined in `app/main.py`
+- `GET /api/runs/needs-attention` — defined in `app/main.py`
+- `GET /api/runs/{run_id}/terminal` — defined in `app/main.py`
 - `POST /api/runs/{run_id}/advance-stage` — defined in `app/main.py`
+- `POST /api/runs/{run_id}/summary` — defined in `app/main.py`
+- `GET /api/runs/{run_id}/summary` — defined in `app/main.py`
+- `GET /api/projects/{project_id}/run-summaries` — defined in `app/main.py`
+- `POST /api/context/classify` — defined in `app/main.py`
+- `GET /api/context/tier-stats` — defined in `app/main.py`
 - `GET /api/runs/{run_id}/artifacts` — defined in `app/main.py`
 - `GET /api/runs/{run_id}/artifact-versions/{artifact_name:path}` — defined in `app/main.py`
 - `GET /api/runs/{run_id}/artifacts/{artifact_name:path}` — defined in `app/main.py`
@@ -69,6 +80,8 @@ Project: HELM
 - `POST /api/runs/{run_id}/approve` — defined in `app/main.py`
 - `POST /api/runs/{run_id}/rerun-stage` — defined in `app/main.py`
 - `POST /api/runs/{run_id}/runtime/start` — defined in `app/main.py`
+- `GET /api/runs/{run_id}/token-refresh` — defined in `app/main.py`
+- `POST /api/runs/{run_id}/token-refresh/retry` — defined in `app/main.py`
 
 ## Frontend/API Calls Detected
 
@@ -78,6 +91,8 @@ Project: HELM
 - `/api/chats/{chat_id}/run-loop` — called from `app/main.py`
 - `/api/chats/{chat_id}/runs` — called from `app/main.py`
 - `/api/chats/{chat_id}/runs/latest` — called from `app/main.py`
+- `/api/context/classify` — called from `app/main.py`
+- `/api/context/tier-stats` — called from `app/main.py`
 - `/api/daily-plan/items/{item_id}` — called from `app/main.py`
 - `/api/daily-plan/{date}` — called from `app/main.py`
 - `/api/daily-plan/{date}/items` — called from `app/main.py`
@@ -95,26 +110,35 @@ Project: HELM
 - `/api/projects/{project_id}/goals` — called from `app/main.py`
 - `/api/projects/{project_id}/goals/{goal_id}` — called from `app/main.py`
 - `/api/projects/{project_id}/notes` — called from `app/main.py`
+- `/api/projects/{project_id}/run-summaries` — called from `app/main.py`
 - `/api/projects/{project_id}/stage-defaults/{stage}` — called from `app/main.py`
 - `/api/projects/{project_id}/tasks` — called from `app/main.py`
 - `/api/projects/{project_id}/tasks/{task_id}` — called from `app/main.py`
 - `/api/projects/{project_id}/team-workflows` — called from `app/main.py`
 - `/api/projects/{project_id}/workspace` — called from `app/main.py`
+- `/api/runs/needs-attention` — called from `app/main.py`
 - `/api/runs/{run_id}/advance-stage` — called from `app/main.py`
 - `/api/runs/{run_id}/approve` — called from `app/main.py`
 - `/api/runs/{run_id}/artifact-versions/{artifact_name:path}` — called from `app/main.py`
 - `/api/runs/{run_id}/artifacts` — called from `app/main.py`
 - `/api/runs/{run_id}/artifacts/{artifact_name:path}` — called from `app/main.py`
+- `/api/runs/{run_id}/diff` — called from `app/main.py`
 - `/api/runs/{run_id}/events` — called from `app/main.py`
+- `/api/runs/{run_id}/live` — called from `app/main.py`
 - `/api/runs/{run_id}/rerun-stage` — called from `app/main.py`
 - `/api/runs/{run_id}/runtime/start` — called from `app/main.py`
 - `/api/runs/{run_id}/stages` — called from `app/main.py`
+- `/api/runs/{run_id}/summary` — called from `app/main.py`
 - `/api/runs/{run_id}/team-workflow-template` — called from `app/main.py`
 - `/api/runs/{run_id}/telegram-report` — called from `app/main.py`
+- `/api/runs/{run_id}/terminal` — called from `app/main.py`
+- `/api/runs/{run_id}/token-refresh` — called from `app/main.py`
+- `/api/runs/{run_id}/token-refresh/retry` — called from `app/main.py`
 - `/api/settings` — called from `app/main.py`
 - `/api/state` — called from `app/main.py`
 - `/api/team-workflows/{workflow_id}/steps` — called from `app/main.py`
 - `/api/team-workflows/{workflow_id}/steps/{step_id}` — called from `app/main.py`
+- `/api/team-workflows/{workflow_id}/steps/{step_id}/spawn` — called from `app/main.py`
 - `/api/telegram/inbox` — called from `app/main.py`
 - `/api/telegram/inbox/{inbox_id}` — called from `app/main.py`
 - `/api/telegram/inbox/{inbox_id}/capture` — called from `app/main.py`
@@ -123,11 +147,14 @@ Project: HELM
 - `/api/telegram/sync` — called from `app/main.py`
 - `/api/telegram/sync/settings` — called from `app/main.py`
 - `/api/workspace/tree` — called from `app/main.py`
+- `/api/context/classify` — called from `shared-ui/app.js`
 - `/api/projects` — called from `shared-ui/app.js`
 - `/api/settings` — called from `shared-ui/app.js`
 - `/api/telegram/inbox` — called from `shared-ui/app.js`
 - `/api/telegram/sync` — called from `shared-ui/app.js`
 - `/api/workspace/tree` — called from `shared-ui/app.js`
+- `/api/workspace/tree?depth=1` — called from `shared-ui/app.js`
+- `/health` — called from `shared-ui/app.js`
 - `/api/approvals` — called from `tests/test_api.py`
 - `/api/chats/999999/context-packet` — called from `tests/test_api.py`
 - `/api/chats/{chat_id}/context-meter` — called from `tests/test_api.py`
@@ -148,6 +175,8 @@ Project: HELM
 - `/api/memory` — called from `tests/test_api.py`
 - `/api/projects` — called from `tests/test_api.py`
 - `/api/projects/{project_id}/team-workflows` — called from `tests/test_api.py`
+- `/api/runs/9999/summary` — called from `tests/test_api.py`
+- `/api/runs/999999/live` — called from `tests/test_api.py`
 - `/api/runs/{run_id}/stages` — called from `tests/test_api.py`
 - `/api/settings` — called from `tests/test_api.py`
 - `/api/state` — called from `tests/test_api.py`
@@ -158,36 +187,17 @@ Project: HELM
 - `/api/telegram/sync/settings` — called from `tests/test_api.py`
 - `/api/tutor/classify` — called from `tests/test_api.py`
 - `/api/workspace/tree` — called from `tests/test_api.py`
-
-
-## M16 Coding-Tool Endpoints
-
-- `GET /api/runs/{run_id}/live` — streaming progress: `status`, `current_stage`,
-  `waiting_for_tokens`, `stdout_tail` (last ~8KB of `runtime-stdout.log`, falls back to
-  `output.md`), `tool_count`, `tools_recent` (last 12, secret-scrubbed summaries).
-  Triggers runtime-event ingest + tool harvest. 404 for unknown run.
-- `GET /api/runs/{run_id}/diff` — `git diff HEAD` for the Helm dev repo. Returns
-  `scope: "repo_working_tree"`, `available`, `files[{path,added,removed}]`,
-  `patch` (40KB cap), `truncated`. **Repo-wide, not run-isolated** — `run_id` is contextual.
-- `GET /api/workspace/tree?path=&depth=` — bounded listing. `depth` clamped 1-4,
-  max 400 entries, skips `.git`/`node_modules`/`snapshots`/dotfiles, symlink-cycle guarded.
-  `400` when `path` escapes the workspace root. Returns `root`, `path`, `relative_path`,
-  `depth`, `entries[{name,path,type,depth,size}]`; legacy `items` key retained.
-
-Invariants:
-
-- `tool_activity` events harvested from the runtime state DB carry
-  `source: "runtime_state_db"` plus `external_message_id` for idempotency.
-- Concurrent polling of `/events` and `/live` must not duplicate tool events.
-
-## Semantic Notes / Current Contracts
-
-- TEAM workflow routes: `GET/POST /api/projects/{project_id}/team-workflows`, `POST /api/runs/{run_id}/team-workflow-template`, `POST /api/team-workflows/{workflow_id}/steps`, and `PATCH /api/team-workflows/{workflow_id}/steps/{step_id}` are the active M14 surface.
-- M14c bridge fields on workflow steps: `agent_goal`, `agent_status`, `self_report`, `verified_evidence`. Create/update schemas accept them and persist through `team_workflow_steps`.
-- Standard TEAM template is fake/test execution only: planner starts with `agent_status=running`; executor/reviewer/verifier start `queued`. Real subagent spawning is deferred to M14d.
-- Manual UI step status syncs fake bridge status: `active→running`, `done→done`, `blocked→failed`. Backend active-step invariant still demotes other active steps to `pending` and updates workflow `current_role`.
-- `team_agent_task_updated` is the bridge observability event. Generic `team_workflow_step_updated` must redact long self-report/evidence bodies and expose only status/presence metadata.
-- `/api/approvals` and `/api/tutor/classify` in test fetch lists are expected-404 regression probes for removed approval/tutor surfaces, not live frontend requirements.
+- `/api/chats/{chat_id}/runs` — called from `tests/test_context_tiers.py`
+- `/api/context/classify` — called from `tests/test_context_tiers.py`
+- `/api/context/tier-stats` — called from `tests/test_context_tiers.py`
+- `/api/chats/{chat_id}/runs` — called from `tests/test_run_lifecycle.py`
+- `/api/runs/needs-attention` — called from `tests/test_run_lifecycle.py`
+- `/api/context/classify` — called from `tests/test_shared_ui_static.py`
+- `/api/workspace/tree?` — called from `tests/test_shared_ui_static.py`
+- `/api/chats/{chat_id}/runs` — called from `tests/test_terminal_panel.py`
+- `/api/runs/99999/terminal` — called from `tests/test_terminal_panel.py`
+- `/api/chats/{chat_id}/runs` — called from `tests/test_tool_harvest_fix.py`
+- `/api/runs/{run_id}/events` — called from `tests/test_tool_harvest_fix.py`
 
 ## Database / Table Hints
 
@@ -202,6 +212,7 @@ Invariants:
 - `project_files` — referenced in `app/db.py`
 - `project_goals` — referenced in `app/db.py`
 - `project_notes` — referenced in `app/db.py`
+- `project_run_summaries` — referenced in `app/db.py`
 - `project_stage_defaults` — referenced in `app/db.py`
 - `project_tasks` — referenced in `app/db.py`
 - `projects` — referenced in `app/db.py`
@@ -213,6 +224,8 @@ Invariants:
 - `telegram_outbox` — referenced in `app/db.py`
 - `messages` — referenced in `tests/test_api.py`
 - `sessions` — referenced in `tests/test_api.py`
+- `messages` — referenced in `tests/test_tool_harvest_fix.py`
+- `sessions` — referenced in `tests/test_tool_harvest_fix.py`
 
 ## Maintenance Rules
 

@@ -1,26 +1,50 @@
 #!/usr/bin/env bash
-# Keep docs/CODE_INDEX.md in step with the source tree, automatically.
+# Keep generated docs in step with the source tree, automatically.
 #
-# Why: the predecessor of this index (docs/FILE_INDEX.md) was hand-maintained and
-# drifted 52 days out of date, understating app/main.py by 51 %. A stale index is
-# worse than none -- it sends the agent back to grep, which is the ~59 % of token
-# spend this was built to remove. So regeneration is not a habit to remember; it
-# is enforced here and verified by tests/test_code_index.py.
+# Regenerates:
+#   - docs/CODE_INDEX.md (symbol index)
+#   - docs/HELM_CONTEXT.md, FILE_INDEX.md, API_INDEX.md, HELM_SYSTEM_MAP.md (project index)
 #
-# Behaviour: regenerate, and if the index changed, stage it into this same commit.
+# Why: hand-maintained indexes drift silently and cost more than they save
+# (the predecessor of FILE_INDEX.md was 52 days stale, understating app/main.py
+# by 51%). A generated index with --check mode and a pre-commit hook is the
+# structural fix.
+#
+# Behaviour: regenerate all indexes, and if any changed, stage them into this
+# same commit.
 set -euo pipefail
 
 repo_root="$(git rev-parse --show-toplevel)"
 cd "$repo_root"
 
-# Only act when tracked sources that feed the index are part of this commit.
-if ! git diff --cached --name-only | grep -Eq '^(app/.*\.py|scripts/.*\.py|shared-ui/.*\.js)$'; then
+# Only act when tracked sources that feed the indexes are part of this commit.
+if ! git diff --cached --name-only | grep -Eq '^(app/.*\.py|scripts/.*\.py|shared-ui/.*\.js|tests/.*\.py|docs/.*\.md)$'; then
   exit 0
 fi
 
+# 1. Code index (symbols, line numbers)
 python3 scripts/generate_code_index.py >/dev/null
-
 if ! git diff --quiet -- docs/CODE_INDEX.md; then
   git add docs/CODE_INDEX.md
   echo "pre-commit: refreshed docs/CODE_INDEX.md and staged it"
 fi
+
+# 2. Project index (HELM_CONTEXT, FILE_INDEX, API_INDEX, HELM_SYSTEM_MAP)
+#    The generator preserves the "## Current Milestone / Routing Notes" section.
+python3 /home/filip/.hermes/scripts/codebase_index_profile.py \
+  --root "$repo_root" \
+  --project-name HELM \
+  --docs-dir "$repo_root/docs" \
+  --prefix HELM \
+  --extra-path /home/filip/ObsidianVault/Bob-File-Share/index.html \
+  --extra-path /home/filip/ObsidianVault/Bob-File-Share/helm-roadmap.md \
+  --extra-path /home/filip/ObsidianVault/Bob-File-Share/helm-roadmap.html \
+  >/dev/null 2>&1 || true
+
+# Stage any regenerated project docs
+for doc in docs/HELM_CONTEXT.md docs/FILE_INDEX.md docs/API_INDEX.md docs/HELM_SYSTEM_MAP.md docs/HELM_INDEX_MANIFEST.json; do
+  if [ -f "$doc" ] && ! git diff --quiet -- "$doc" 2>/dev/null; then
+    git add "$doc"
+    echo "pre-commit: refreshed $doc and staged it"
+  fi
+done

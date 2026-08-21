@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-08-21 11:57:25
+Generated: 2026-08-21 20:37:57
 Project: HELM
 Root: `/home/filip/bob-workspace`
 
@@ -42,13 +42,13 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Key Files
 
-- `app/main.py` — backend/api; 3476 lines; database-related, large-file: read by symbol/section/chunk, not whole, defines API routes, calls API endpoints
+- `app/main.py` — backend/api; 3500 lines; database-related, large-file: read by symbol/section/chunk, not whole, defines API routes, calls API endpoints
 - `app/db.py` — data/schema; 459 lines; database-related
 - `/home/filip/ObsidianVault/Bob-File-Share/helm-roadmap.html` — frontend/ui; 128 lines; no special notes
-- `/home/filip/ObsidianVault/Bob-File-Share/index.html` — frontend/ui; 301 lines; no special notes
-- `shared-ui/app.js` — frontend/ui; 2296 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
-- `shared-ui/index.html` — frontend/ui; 301 lines; no special notes
-- `shared-ui/styles.css` — frontend/ui; 2043 lines; no special notes
+- `/home/filip/ObsidianVault/Bob-File-Share/index.html` — frontend/ui; 302 lines; no special notes
+- `shared-ui/app.js` — frontend/ui; 2384 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/index.html` — frontend/ui; 302 lines; no special notes
+- `shared-ui/styles.css` — frontend/ui; 2094 lines; no special notes
 - `tests/test_api.py` — tests; 2755 lines; database-related, large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `tests/test_code_index.py` — tests; 205 lines; no special notes
 - `tests/test_context_tiers.py` — tests; 279 lines; calls API endpoints
@@ -58,13 +58,13 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `tests/test_shared_ui_static.py` — tests; 146 lines; calls API endpoints
 - `tests/test_symbol_index.py` — tests; 320 lines; no special notes
 - `tests/test_sync_shared_ui.py` — tests; 56 lines; no special notes
-- `tests/test_terminal_panel.py` — tests; 77 lines; calls API endpoints
+- `tests/test_terminal_panel.py` — tests; 105 lines; calls API endpoints
 - `tests/test_tool_harvest_fix.py` — tests; 145 lines; database-related, calls API endpoints
 
 ## Large / Chunk-Only Files
 
-- `app/main.py` — 154491 bytes, 3476 lines
-- `shared-ui/app.js` — 107267 bytes, 2296 lines
+- `app/main.py` — 155591 bytes, 3500 lines
+- `shared-ui/app.js` — 110677 bytes, 2384 lines
 - `tests/test_api.py` — 128432 bytes, 2755 lines
 
 ## Current Verification Standard

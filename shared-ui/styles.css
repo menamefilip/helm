@@ -2123,3 +2123,100 @@ body.theme-helm-rpg .stage-view[data-view="quest"] .quest-reward-card { border-r
 body[data-helm-env="dev"] .topbar {
   box-shadow: inset 0 -2px 0 #f5b301;
 }
+
+/* ── M24: Responsive / Mobile ─────────────────────────────────────────── */
+@media (max-width: 768px) {
+  /* Stack main layout vertically */
+  .app-grid {
+    grid-template-columns: 1fr !important;
+    grid-template-rows: auto 1fr auto;
+    height: auto;
+    min-height: 100vh;
+  }
+  .left {
+    max-height: 200px;
+    border-right: none;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+    overflow: auto;
+  }
+  .center {
+    min-height: 50vh;
+  }
+  .right {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 85%;
+    max-width: 360px;
+    height: 100vh;
+    z-index: 100;
+    transform: translateX(100%);
+    transition: transform .25s ease;
+    border-left: 1px solid rgba(255,255,255,.1);
+    background: var(--bg, #070b12);
+    overflow: auto;
+  }
+  .right.is-open {
+    transform: translateX(0);
+  }
+  /* Mobile hamburger button */
+  .mobile-menu-btn {
+    display: flex !important;
+  }
+  /* Topbar adjustments */
+  .topbar {
+    grid-template-columns: auto minmax(0, 1fr) auto !important;
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .topbar .logo {
+    font-size: 14px;
+  }
+  .topbar .mode-toggle {
+    display: none; /* hide on mobile, use sidebar instead */
+  }
+  /* Console sections more compact */
+  .console-section {
+    padding: 6px !important;
+    border-radius: 10px !important;
+  }
+  .console-section-title {
+    font-size: 9px !important;
+  }
+  /* Stage progress readable on mobile */
+  .stage-progress {
+    font-size: 8px !important;
+  }
+  /* Terminal output */
+  .terminal-output {
+    max-height: 200px !important;
+    font-size: 10px !important;
+  }
+  /* Live progress */
+  .live-progress-box {
+    max-height: 100px !important;
+  }
+  /* Prompt input */
+  .composer {
+    padding: 8px !important;
+  }
+  .prompt-input-wrap textarea {
+    font-size: 14px !important;
+  }
+}
+
+/* Mobile menu toggle button (hidden on desktop) */
+.mobile-menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(255,255,255,.06);
+  border: 1px solid rgba(255,255,255,.1);
+  color: var(--text, #eaf2ff);
+  cursor: pointer;
+  font-size: 16px;
+}
+

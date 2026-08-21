@@ -2474,3 +2474,12 @@
     // Small delay to let hydration finish
     setTimeout(connectSSE, 1000);
   }
+
+  // ── M24: Mobile console toggle ────────────────────────────────────────
+  document.addEventListener('click', (e) => {
+    const toggle = e.target.closest('[data-mobile-console-toggle]');
+    if (toggle) {
+      const right = document.querySelector('.right');
+      if (right) right.classList.toggle('is-open');
+    }
+  });

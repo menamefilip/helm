@@ -310,7 +310,7 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `append_event` — def, line 1006, span 8
 - `slugify` — def, line 1016, span 5
 
-## `shared-ui/app.js` — 2,476 lines
+## `shared-ui/app.js` — 2,485 lines
 
 - `localIsoDate` — function, line 71, span 15
 - `normalizeMode` — function, line 86, span 4
@@ -450,5 +450,5 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `applyEnvBadge` — function, line 2234, span 155
 - `setupNotifications` — function, line 2389, span 11
 - `showBrowserNotification` — function, line 2400, span 7
-- `connectSSE` — function, line 2407, span 70
+- `connectSSE` — function, line 2407, span 79
 

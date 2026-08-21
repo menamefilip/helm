@@ -1,6 +1,6 @@
 # FILE_INDEX
 
-Generated: 2026-08-21 21:04:26
+Generated: 2026-08-21 21:09:03
 Project: HELM
 Root: `/home/filip/bob-workspace`
 
@@ -39,10 +39,10 @@ Root: `/home/filip/bob-workspace`
 ## frontend/ui
 
 - `/home/filip/ObsidianVault/Bob-File-Share/helm-roadmap.html` — 128 lines; 9027 bytes
-- `/home/filip/ObsidianVault/Bob-File-Share/index.html` — 302 lines; 15841 bytes
-- `shared-ui/app.js` — 2477 lines; 113740 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
-- `shared-ui/index.html` — 302 lines; 15841 bytes
-- `shared-ui/styles.css` — 2126 lines; 67863 bytes
+- `/home/filip/ObsidianVault/Bob-File-Share/index.html` — 303 lines; 15967 bytes
+- `shared-ui/app.js` — 2486 lines; 114152 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/index.html` — 303 lines; 15967 bytes
+- `shared-ui/styles.css` — 2223 lines; 70103 bytes
 
 ## other
 

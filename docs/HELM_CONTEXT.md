@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-08-21 21:04:26
+Generated: 2026-08-21 21:09:03
 Project: HELM
 Root: `/home/filip/bob-workspace`
 
@@ -45,10 +45,10 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `app/main.py` — backend/api; 3554 lines; database-related, large-file: read by symbol/section/chunk, not whole, defines API routes, calls API endpoints
 - `app/db.py` — data/schema; 459 lines; database-related
 - `/home/filip/ObsidianVault/Bob-File-Share/helm-roadmap.html` — frontend/ui; 128 lines; no special notes
-- `/home/filip/ObsidianVault/Bob-File-Share/index.html` — frontend/ui; 302 lines; no special notes
-- `shared-ui/app.js` — frontend/ui; 2477 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
-- `shared-ui/index.html` — frontend/ui; 302 lines; no special notes
-- `shared-ui/styles.css` — frontend/ui; 2126 lines; no special notes
+- `/home/filip/ObsidianVault/Bob-File-Share/index.html` — frontend/ui; 303 lines; no special notes
+- `shared-ui/app.js` — frontend/ui; 2486 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/index.html` — frontend/ui; 303 lines; no special notes
+- `shared-ui/styles.css` — frontend/ui; 2223 lines; no special notes
 - `tests/test_api.py` — tests; 2755 lines; database-related, large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `tests/test_code_index.py` — tests; 205 lines; no special notes
 - `tests/test_context_tiers.py` — tests; 279 lines; calls API endpoints
@@ -65,7 +65,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 ## Large / Chunk-Only Files
 
 - `app/main.py` — 157893 bytes, 3554 lines
-- `shared-ui/app.js` — 113740 bytes, 2477 lines
+- `shared-ui/app.js` — 114152 bytes, 2486 lines
 - `tests/test_api.py` — 128432 bytes, 2755 lines
 
 ## Current Verification Standard

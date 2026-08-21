@@ -1057,7 +1057,10 @@
     const terminal = document.querySelector('[data-terminal-output]');
     if (feed) feed.hidden = isTerminal;
     if (terminal) terminal.hidden = !isTerminal;
-    if (isTerminal) refreshTerminalOutput().catch(() => {});
+    if (isTerminal) {
+      setupTerminalScrollTracking();
+      refreshTerminalOutput().catch(() => {});
+    }
     syncTerminalPolling();
   }
 
@@ -1069,24 +1072,67 @@
     applyConsoleActivityTab();
   }
 
-  // ── M18b: terminal tail ──────────────────────────────────────────────
+  // ── M18b/M24: terminal tail ──────────────────────────────────────────
   let terminalPollTimer = null;
+  let terminalUserScrolled = false;
 
   function renderTerminalOutput(data) {
     const target = document.querySelector('[data-terminal-output]');
     if (!target) return;
     const output = (data && data.output) || '';
-    if (!output.trim()) {
-      target.textContent = 'Žiadny runtime výstup.';
+    const stderr = (data && data.stderr_tail) || '';
+    const status = (data && data.status) || '';
+
+    // Build output: stdout first, then stderr (if any), then status line
+    let content = '';
+    if (!output.trim() && !stderr.trim()) {
+      content = status === 'running' ? 'Run beží, ziatil bez výstupu…' : 'Žiadny runtime výstup.';
     } else {
-      const meta = data.truncated
+      const meta = data && data.truncated
         ? `— posledných ${data.line_count} z ${data.total_lines} riadkov —\n`
         : '';
-      target.textContent = meta + output;
+      content = meta + output;
+      if (stderr.trim()) {
+        content += `\n── stderr ──\n${stderr}`;
+      }
+      // Status line for completed/failed runs
+      if (status && status !== 'running' && status !== 'queued') {
+        content += `\n── run ${status} ──`;
+      }
+    }
+
+    target.textContent = content;
+
+    // Auto-scroll to bottom unless user scrolled up
+    if (!terminalUserScrolled) {
       target.scrollTop = target.scrollHeight;
     }
+
+    // Update line count badge
     const count = document.querySelector('[data-terminal-tab-count]');
-    if (count) count.textContent = (data && data.total_lines) || 0;
+    if (count) {
+      const total = (data && data.total_lines) || 0;
+      const errCount = (data && data.stderr_lines) || 0;
+      count.textContent = errCount ? `${total} +${errCount}err` : String(total);
+    }
+
+    // Update polling indicator
+    const tab = document.querySelector('[data-console-activity-tab="terminal"]');
+    if (tab) {
+      const isPolling = terminalPollTimer !== null;
+      tab.classList.toggle('is-polling', isPolling);
+    }
+  }
+
+  // Track user scroll to pause auto-scroll
+  function setupTerminalScrollTracking() {
+    const target = document.querySelector('[data-terminal-output]');
+    if (!target || target.dataset.scrollTracked) return;
+    target.dataset.scrollTracked = '1';
+    target.addEventListener('scroll', () => {
+      const atBottom = target.scrollHeight - target.scrollTop - target.clientHeight < 40;
+      terminalUserScrolled = !atBottom;
+    });
   }
 
   async function refreshTerminalOutput() {
@@ -1108,10 +1154,14 @@
       && ['running', 'queued'].includes(lastConsoleRun.status);
     if (shouldPoll && !terminalPollTimer) {
       terminalPollTimer = setInterval(() => refreshTerminalOutput().catch(() => {}), 2000);
+      terminalUserScrolled = false; // reset on (re)start
     } else if (!shouldPoll && terminalPollTimer) {
       clearInterval(terminalPollTimer);
       terminalPollTimer = null;
     }
+    // Update indicator
+    const tab = document.querySelector('[data-console-activity-tab="terminal"]');
+    if (tab) tab.classList.toggle('is-polling', shouldPoll);
   }
 
   function closeActivityDetail() {
@@ -1689,31 +1739,69 @@
     try { localStorage.setItem('helm.workspaceView', safeView); } catch (_) {}
   }
 
-  // ── M16: live run progress ──────────────────────────────────────────────
+  // ── M16/M24: live run progress ─────────────────────────────────────────
   let liveProgressTimer = null;
+  let liveProgressStartTime = null;
 
   function renderLiveProgress(data) {
     const box = document.querySelector('[data-live-progress-box]');
     const badge = document.querySelector('[data-live-progress-badge]');
+    const stageEl = document.querySelector('[data-live-stage-progress]');
     if (!box || !badge) return;
     if (!data) {
       box.textContent = 'Zatiaľ žiadny bežiaci run.';
       badge.textContent = 'idle';
       badge.classList.remove('is-running');
+      if (stageEl) stageEl.innerHTML = '';
+      liveProgressStartTime = null;
       return;
     }
     const status = String(data.status || 'idle');
     const running = status === 'running' || status === 'queued';
+
+    // Elapsed time tracking
+    if (running && !liveProgressStartTime) {
+      liveProgressStartTime = Date.now();
+    } else if (!running) {
+      liveProgressStartTime = null;
+    }
+    const elapsed = liveProgressStartTime ? Math.floor((Date.now() - liveProgressStartTime) / 1000) : 0;
+    const elapsedStr = elapsed > 0 ? `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}` : '0:00';
+
     badge.textContent = data.waiting_for_tokens
-      ? 'waiting for tokens'
-      : `${status} · ${data.tool_count || 0} tools`;
+      ? `⏳ waiting · ${elapsedStr}`
+      : `${status} · ${data.tool_count || 0} tools · ${elapsedStr}`;
     badge.classList.toggle('is-running', running);
+
+    // Stage progress visualization
+    if (stageEl) renderStageProgress(stageEl, data.current_stage, status);
+
+    // Tool summary + stdout tail
     const tail = String(data.stdout_tail || '').trim();
     const tools = Array.isArray(data.tools_recent) ? data.tools_recent : [];
     const toolLines = tools.slice(-6).map(t => `· ${t.tool}${t.summary ? ' ' + t.summary : ''}`);
     box.textContent = [toolLines.join('\n'), tail].filter(Boolean).join('\n\n')
       || 'Run beží, zatiaľ bez výstupu…';
     box.scrollTop = box.scrollHeight;
+  }
+
+  function renderStageProgress(el, currentStage, runStatus) {
+    const stages = ['input', 'plan', 'execute', 'review', 'output'];
+    const labels = { input: 'Input', plan: 'Plan', execute: 'Run', review: 'Check', output: 'Done' };
+    const currentIdx = stages.indexOf(currentStage || 'input');
+    el.replaceChildren(...stages.map((stage, i) => {
+      const step = document.createElement('span');
+      step.className = 'stage-step';
+      step.textContent = labels[stage] || stage;
+      if (i < currentIdx || runStatus === 'completed') step.classList.add('done');
+      else if (i === currentIdx) step.classList.add(active(runStatus) ? 'active' : 'done');
+      else step.classList.add('pending');
+      return step;
+    }));
+  }
+
+  function active(status) {
+    return status === 'running' || status === 'queued';
   }
 
   async function refreshLiveProgress() {
@@ -2293,3 +2381,96 @@
     }
     if (new URLSearchParams(window.location.search).has('consoleDemo')) renderRunEvents([]);
   });
+
+  // ── M24: SSE client + browser notifications ──────────────────────────
+  let sseEventSource = null;
+  let sseReconnectTimer = null;
+
+  function setupNotifications() {
+    if (!('Notification' in window)) return;
+    if (Notification.permission === 'default') {
+      // Ask on next user interaction to avoid annoying prompt
+      document.addEventListener('click', function askOnce() {
+        Notification.requestPermission().catch(() => {});
+        document.removeEventListener('click', askOnce);
+      }, { once: true });
+    }
+  }
+
+  function showBrowserNotification(title, body, tag) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    try {
+      new Notification(title, { body, tag, silent: false });
+    } catch (_) { /* notification failed — ignore */ }
+  }
+
+  function connectSSE() {
+    if (window.location.protocol === 'file:') return;
+    if (sseEventSource) sseEventSource.close();
+
+    const es = new EventSource('/api/events/stream');
+    sseEventSource = es;
+
+    es.addEventListener('connected', () => {
+      console.log('[SSE] connected');
+      const dot = document.querySelector('[data-console-status-dot]');
+      if (dot) dot.classList.add('is-live');
+    });
+
+    es.addEventListener('run_completed', (e) => {
+      const data = JSON.parse(e.data);
+      showBrowserNotification(
+        `Run #${data.run_id} dokončený`,
+        data.reason || 'Hotovo',
+        `run-${data.run_id}`
+      );
+      // Refresh UI if this is the active run
+      if (lastConsoleRun && lastConsoleRun.id === data.run_id) {
+        refreshLiveProgress();
+        refreshTerminalOutput().catch(() => {});
+      }
+    });
+
+    es.addEventListener('run_failed', (e) => {
+      const data = JSON.parse(e.data);
+      showBrowserNotification(
+        `Run #${data.run_id} zlyhal`,
+        data.error || 'Chyba',
+        `run-${data.run_id}`
+      );
+      if (lastConsoleRun && lastConsoleRun.id === data.run_id) {
+        refreshLiveProgress();
+        refreshTerminalOutput().catch(() => {});
+      }
+    });
+
+    es.addEventListener('run_needs_attention', (e) => {
+      const data = JSON.parse(e.data);
+      showBrowserNotification(
+        `Run #${data.run_id} vyžaduje pozornosť`,
+        data.reason || 'Potrebné schválenie',
+        `run-${data.run_id}`
+      );
+    });
+
+    es.addEventListener('run_waiting_for_tokens', (e) => {
+      const data = JSON.parse(e.data);
+      // Don't notify for this — it's expected, just update UI
+      if (lastConsoleRun && lastConsoleRun.id === data.run_id) {
+        refreshLiveProgress();
+      }
+    });
+
+    es.onerror = () => {
+      // EventSource auto-reconnects, but update the status dot
+      const dot = document.querySelector('[data-console-status-dot]');
+      if (dot) dot.classList.remove('is-live');
+    };
+  }
+
+  // Initialize on load
+  if (window.location.protocol !== 'file:') {
+    setupNotifications();
+    // Small delay to let hydration finish
+    setTimeout(connectSSE, 1000);
+  }

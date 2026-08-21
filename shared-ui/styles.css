@@ -2020,6 +2020,89 @@ body.theme-helm-rpg .stage-view[data-view="quest"] .quest-reward-card { border-r
 .terminal-output:empty::before { content: 'Žiadny runtime výstup.'; opacity: .6; }
 .terminal-output .term-meta { color: var(--accent, #7fd1c0); opacity: .75; }
 
+/* Terminal tab polling indicator */
+[data-console-activity-tab="terminal"].is-polling::after {
+  content: "●";
+  color: var(--green, #6dffb3);
+  font-size: 8px;
+  margin-left: 3px;
+  animation: blink-poll 1s ease-in-out infinite;
+}
+@keyframes blink-poll {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .3; }
+}
+
+/* ── M24: SSE live indicator ─────────────────────────────────────────── */
+.status-dot.is-live {
+  box-shadow: 0 0 0 3px rgba(109,255,179,.25);
+  animation: pulse-live 2s ease-in-out infinite;
+}
+@keyframes pulse-live {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(109,255,179,.25); }
+  50% { box-shadow: 0 0 0 6px rgba(109,255,179,.10); }
+}
+
+/* Notification permission button */
+.notif-permission {
+  position: fixed;
+  bottom: 12px;
+  right: 12px;
+  padding: 6px 12px;
+  font-size: 11px;
+  border-radius: 999px;
+  background: rgba(255,189,109,.15);
+  border: 1px solid rgba(255,189,109,.4);
+  color: var(--orange, #ffbd6d);
+  cursor: pointer;
+  z-index: 999;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity .3s, transform .3s;
+}
+.notif-permission.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ── M24: stage progress stepper ─────────────────────────────────────── */
+.stage-progress {
+  display: flex;
+  gap: 4px;
+  margin: 4px 0 6px;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.stage-step {
+  flex: 1;
+  text-align: center;
+  padding: 3px 4px;
+  border-radius: 6px;
+  background: rgba(255,255,255,.04);
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stage-step.done {
+  background: rgba(109,255,179,.14);
+  color: var(--green);
+}
+.stage-step.active {
+  background: rgba(255,189,109,.18);
+  color: var(--orange);
+  font-weight: 700;
+  animation: pulse-step 1.5s ease-in-out infinite;
+}
+.stage-step.pending {
+  opacity: .5;
+}
+@keyframes pulse-step {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .6; }
+}
+
 /* Dev/prod split (M23): mark non-production instances.
    Dev (8791) and Live (8790) are otherwise pixel-identical, which makes it easy
    to test against the wrong one. Applied only when /health reports env != live. */

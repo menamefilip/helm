@@ -9,18 +9,20 @@ import sqlite3
 import subprocess
 import threading
 import time
+import asyncio
 from pathlib import Path
 from collections.abc import Sequence
 from datetime import date as dt_date
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 logger = logging.getLogger("helm")
 
 from .db import connect, init_db, row_to_dict
 from .db import create_or_update_run_summary, get_run_summary, list_run_summaries_by_project
+from .sse import sse_broadcaster
 from .schemas import (
     ArtifactUpdate,
     ChatCreate,
@@ -176,6 +178,46 @@ def create_app(
             "env": HELM_ENV,
             "label": HELM_ENV_LABEL,
         }
+
+    @app.get("/api/events/stream")
+    async def events_stream():
+        """Server-Sent Events endpoint for real-time push.
+
+        Clients connect here and receive events:
+        - run_completed / run_failed / run_needs_attention
+        - new_message (new user message detected)
+        - heartbeat (keeps connection alive)
+        """
+        client_id, queue = sse_broadcaster.register_sync()
+
+        async def event_generator():
+            try:
+                # Initial hello so client knows connection is live
+                hello = json.dumps({"client_id": client_id})
+                yield f"event: connected\ndata: {hello}\n\n"
+                while True:
+                    try:
+                        payload = await asyncio.wait_for(queue.get(), timeout=30.0)
+                        event = payload.get("event", "message")
+                        data = json.dumps(payload.get("data", {}))
+                        yield f"event: {event}\ndata: {data}\n\n"
+                    except asyncio.TimeoutError:
+                        # Keep-alive comment to prevent proxy timeout
+                        yield f": heartbeat\n\n"
+            except asyncio.CancelledError:
+                pass
+            finally:
+                sse_broadcaster.unregister_sync(client_id)
+
+        return StreamingResponse(
+            event_generator(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",
+            },
+        )
 
     @app.get("/api/state")
     def state(mode: str | None = None):
@@ -1361,7 +1403,7 @@ def create_app(
 
     @app.get("/api/runs/{run_id}/terminal")
     def get_run_terminal(run_id: int, lines: int = 200):
-        """Tail the runtime stdout log.
+        """Tail the runtime stdout + stderr logs.
 
         Deliberately bounded: the panel shows the newest N lines only, because
         dumping a full log is what makes a console unusable. Secrets are scrubbed
@@ -1376,6 +1418,8 @@ def create_app(
         limit = max(1, min(int(lines or 200), 1000))
         artifact_path = str(run.get("artifact_path") or "")
         log_path = Path(artifact_path) / "runtime-stdout.log" if artifact_path else None
+        err_path = Path(artifact_path) / "runtime-stderr.log" if artifact_path else None
+
         if log_path is None or not log_path.exists() or not log_path.is_file():
             return {
                 "output": "",
@@ -1383,23 +1427,40 @@ def create_app(
                 "truncated": False,
                 "total_lines": 0,
                 "status": run.get("status"),
+                "stderr_tail": "",
+                "stderr_lines": 0,
             }
         try:
             with log_path.open("r", encoding="utf-8", errors="replace") as handle:
                 all_lines = handle.readlines()
         except OSError as exc:
             logger.warning("terminal tail failed for run %s: %s", run_id, exc)
-            return {"output": "", "line_count": 0, "truncated": False, "total_lines": 0, "status": run.get("status")}
+            return {"output": "", "line_count": 0, "truncated": False, "total_lines": 0, "status": run.get("status"), "stderr_tail": "", "stderr_lines": 0}
 
         tail = all_lines[-limit:]
-        # Cap individual line length too: one pathological line shouldn't blow up the panel.
         rendered = "".join(line[:2000] for line in tail)
+
+        # Read stderr tail if available
+        stderr_tail = ""
+        stderr_lines = 0
+        if err_path and err_path.exists() and err_path.is_file():
+            try:
+                with err_path.open("r", encoding="utf-8", errors="replace") as handle:
+                    err_all = handle.readlines()
+                err_tail = err_all[-50:]  # stderr is usually shorter
+                stderr_tail = "".join(line[:2000] for line in err_tail)
+                stderr_lines = len(err_tail)
+            except OSError:
+                stderr_tail = ""
+
         return {
             "output": _scrub_secrets(rendered),
             "line_count": len(tail),
             "truncated": len(all_lines) > len(tail),
             "total_lines": len(all_lines),
             "status": run.get("status"),
+            "stderr_tail": _scrub_secrets(stderr_tail),
+            "stderr_lines": stderr_lines,
         }
 
     @app.post("/api/runs/{run_id}/advance-stage")
@@ -2617,15 +2678,20 @@ def _execute_runtime_process(run: dict, command: Sequence[str], timeout_seconds:
     watchdog = threading.Timer(max(1.0, float(timeout_seconds or 1)), _on_deadline)
     watchdog.daemon = True
     watchdog.start()
+    stderr_log = artifact_path / "runtime-stderr.log"
     try:
-        # Tee stdout to disk line-by-line so /api/runs/{id}/live can stream it
-        # while the run is still executing.
+        # Tee stdout + stderr to disk line-by-line so /api/runs/{id}/live and
+        # /api/runs/{id}/terminal can stream them while the run is still executing.
         with stdout_log.open("w", encoding="utf-8") as log_handle:
             if proc.stdout is not None:
                 for line in proc.stdout:
                     chunks.append(line)
                     log_handle.write(line)
                     log_handle.flush()
+        # Write the concurrently-drained stderr to its own log for the terminal.
+        if stderr_chunks:
+            with stderr_log.open("w", encoding="utf-8") as err_handle:
+                err_handle.write("".join(stderr_chunks))
         proc.wait()
     except OSError as exc:
         stderr_chunks.append(str(exc))
@@ -2920,6 +2986,9 @@ def _finalize_runtime_bridge(conn, run: dict, result: dict[str, object]) -> None
                 {"stage": "final_output", "label": STAGE_LABELS["final_output"]},
                 str(artifact_path),
             )
+            sse_broadcaster.broadcast_sync("run_completed", {
+                "run_id": run_id, "status": "completed", "reason": assessment["reason"],
+            })
         else:
             conn.execute(
                 "UPDATE runs SET needs_attention = 1, attention_reason = ? WHERE id = ?",
@@ -2932,6 +3001,9 @@ def _finalize_runtime_bridge(conn, run: dict, result: dict[str, object]) -> None
                 {"reason": assessment["reason"]},
                 str(artifact_path),
             )
+            sse_broadcaster.broadcast_sync("run_needs_attention", {
+                "run_id": run_id, "reason": assessment["reason"],
+            })
     elif _is_token_exhaustion_error(result):
         refresh_seconds = _get_token_refresh_seconds(60)
         refresh_at = _seconds_from_now_iso(refresh_seconds)
@@ -2952,6 +3024,9 @@ def _finalize_runtime_bridge(conn, run: dict, result: dict[str, object]) -> None
             },
             str(artifact_path),
         )
+        sse_broadcaster.broadcast_sync("run_waiting_for_tokens", {
+            "run_id": run_id, "refresh_seconds": refresh_seconds, "refresh_at": refresh_at,
+        })
     else:
         exit_code = result["exit_code"]
         error = "Runtime bridge timed out" if result["timed_out"] else f"Runtime bridge failed with exit code {exit_code}"
@@ -2966,6 +3041,9 @@ def _finalize_runtime_bridge(conn, run: dict, result: dict[str, object]) -> None
             {"exit_code": exit_code, "timed_out": result["timed_out"], "stderr_size": len(str(result["stderr"]))},
             str(artifact_path),
         )
+        sse_broadcaster.broadcast_sync("run_failed", {
+            "run_id": run_id, "error": error, "exit_code": exit_code, "timed_out": result["timed_out"],
+        })
 
 
 def _plain_assistant_message(result: dict[str, object]) -> str:

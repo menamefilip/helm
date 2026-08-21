@@ -1,6 +1,6 @@
 # FILE_INDEX
 
-Generated: 2026-08-21 20:37:57
+Generated: 2026-08-21 21:04:26
 Project: HELM
 Root: `/home/filip/bob-workspace`
 
@@ -13,7 +13,7 @@ Root: `/home/filip/bob-workspace`
 
 ## backend/api
 
-- `app/main.py` — 3500 lines; 155591 bytes; symbols: def _runtime_command, def create_app, def _require_chat, def _everyday_item_to_dict, def _validate_iso_date, def _reject_null_fields, def _require_goal_vision, def _require_project_goal, def _validate_project_goal_links, def _project_goal_to_dict, def _get_or_create_daily_plan, def _validate_daily_plan_links; routes: GET /, GET /styles.css, GET /app.js, GET /health, GET /api/state, GET /api/settings, PATCH /api/settings, GET /api/chats/{chat_id}/context-meter, GET /api/chats/{chat_id}/context-packet, GET /api/goals/visions, POST /api/goals/visions, PATCH /api/goals/visions/{vision_id}; notes: database-related, large-file: read by symbol/section/chunk, not whole, defines API routes, calls API endpoints
+- `app/main.py` — 3554 lines; 157893 bytes; symbols: def _runtime_command, def create_app, def _require_chat, def _everyday_item_to_dict, def _validate_iso_date, def _reject_null_fields, def _require_goal_vision, def _require_project_goal, def _validate_project_goal_links, def _project_goal_to_dict, def _get_or_create_daily_plan, def _validate_daily_plan_links; routes: GET /, GET /styles.css, GET /app.js, GET /health, GET /api/events/stream, GET /api/state, GET /api/settings, PATCH /api/settings, GET /api/chats/{chat_id}/context-meter, GET /api/chats/{chat_id}/context-packet, GET /api/goals/visions, POST /api/goals/visions; notes: database-related, large-file: read by symbol/section/chunk, not whole, defines API routes, calls API endpoints
 
 ## data/schema
 
@@ -24,7 +24,7 @@ Root: `/home/filip/bob-workspace`
 - `/home/filip/ObsidianVault/Bob-File-Share/helm-roadmap.md` — 219 lines; 10848 bytes; notes: database-related
 - `HELM_ROADMAP.md` — 21 lines; 744 bytes
 - `README.md` — 27 lines; 553 bytes
-- `docs/CODE_INDEX.md` — 450 lines; 22494 bytes
+- `docs/CODE_INDEX.md` — 455 lines; 22753 bytes
 - `docs/DEV_LIVE_SPLIT.md` — 61 lines; 2828 bytes
 - `docs/M10-M15-plan.md` — 278 lines; 10361 bytes
 - `docs/M13-light-brief.md` — 278 lines; 7298 bytes
@@ -40,9 +40,9 @@ Root: `/home/filip/bob-workspace`
 
 - `/home/filip/ObsidianVault/Bob-File-Share/helm-roadmap.html` — 128 lines; 9027 bytes
 - `/home/filip/ObsidianVault/Bob-File-Share/index.html` — 302 lines; 15841 bytes
-- `shared-ui/app.js` — 2384 lines; 110677 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/app.js` — 2477 lines; 113740 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `shared-ui/index.html` — 302 lines; 15841 bytes
-- `shared-ui/styles.css` — 2094 lines; 66958 bytes
+- `shared-ui/styles.css` — 2126 lines; 67863 bytes
 
 ## other
 
@@ -54,6 +54,7 @@ Root: `/home/filip/bob-workspace`
 
 - `app/__init__.py` — 0 lines; 0 bytes
 - `app/schemas.py` — 424 lines; 15043 bytes; symbols: def _not_blank, class MessageCreate, class ChatCreate, class ProjectCreate, class ProjectContextUpdate, class GoalVisionCreate, class GoalVisionUpdate, class SettingsUpdate, class ProjectGoalCreate, class ProjectGoalUpdate, class DailyPlanUpdate, class DailyPlanItemCreate
+- `app/sse.py` — 97 lines; 3286 bytes; symbols: class SSEBroadcaster
 - `app/workspace.py` — 1021 lines; 46794 bytes; symbols: def bootstrap_workspace, def ensure_file, def workspace_tree, def create_project_workspace, def render_recent_run_summaries, def _trim_to_budget, def create_run_artifacts, def _stem_hits, def _normalise_words, def classify_context_tier, def project_docs_fallback_root, def load_workflow_policies
 - `scripts/backfill_tool_harvest.py` — 165 lines; 5953 bytes; symbols: def _tool_count, def _has_summary, def _stdout_for, def main
 - `scripts/demo_symbol_index_savings.py` — 116 lines; 3958 bytes; symbols: def main; notes: database-related
@@ -75,6 +76,7 @@ Root: `/home/filip/bob-workspace`
 - `tests/test_doc_refresh.py` — 76 lines; 2382 bytes; symbols: def run_script, def test_dry_run_does_not_modify_files, def test_apply_regenerates_docs, def test_roadmap_staleness_detection, def test_all_doc_outputs_exist, def test_bob_share_sync_dry_run
 - `tests/test_run_lifecycle.py` — 100 lines; 4785 bytes; symbols: def _run_to_completion, class TestGreenRunsSelfComplete, class TestSafetyGate, class TestStuckRunRecovery; notes: calls API endpoints
 - `tests/test_shared_ui_static.py` — 146 lines; 5747 bytes; symbols: def test_sidebar_folder_tree_is_live_not_hardcoded, def test_sidebar_folder_tree_renders_and_expands_from_api, def test_duplicate_map_tab_tree_removed, def test_quest_tab_uses_theme_variables_for_shell_and_rows, def test_chat_slash_commands_are_handled_client_side_before_runtime, def test_agent_console_has_live_progress_and_diff_panels, def test_map_tab_has_no_duplicate_file_tree, def test_app_js_wires_live_progress_diff_and_tree, def test_m16_panels_have_styles, def test_tier_badge_present_in_ui, def test_tier_badge_styled, def test_tier_preview_and_override_wired; notes: calls API endpoints
+- `tests/test_sse.py` — 96 lines; 2837 bytes; symbols: async def test_broadcaster_register_unregister, async def test_broadcast_delivers_to_client, async def test_broadcast_to_multiple_clients, async def test_slow_client_is_dropped, def test_broadcast_sync_no_loop, class TestSSEEndpoint
 - `tests/test_symbol_index.py` — 320 lines; 12947 bytes; symbols: def _make_repo, def test_symbol_lookup_finds_python_symbol_with_line_number, def test_symbol_lookup_finds_js_symbol, def test_symbol_lookup_is_bounded, def test_symbol_lookup_returns_nothing_for_unrelated_prompt, def test_render_symbol_index_gives_actionable_read_instruction, def test_render_symbol_index_empty_is_empty_string, def test_partial_word_match_does_not_emit_symbols, def test_exact_symbol_mention_still_matches, def test_scores_are_exact_match_strength, def test_prompt_naming_no_real_symbol_costs_nothing, def test_local_variables_are_not_indexed_as_symbols
 - `tests/test_sync_shared_ui.py` — 56 lines; 2044 bytes; symbols: def test_sync_shared_ui_push_pull_and_check, def test_sync_shared_ui_missing_source_fails, def test_chat_renderer_does_not_limit_history_to_last_four_messages
 - `tests/test_terminal_panel.py` — 105 lines; 4904 bytes; symbols: def _run, class TestTerminalEndpoint, class TestTerminalUiWiring; notes: calls API endpoints

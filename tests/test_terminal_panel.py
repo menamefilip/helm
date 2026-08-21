@@ -59,6 +59,23 @@ class TestTerminalEndpoint:
         client, _ = make_client(tmp_path)
         assert client.get("/api/runs/99999/terminal").status_code == 404
 
+    def test_stderr_tail_returned_when_present(self, tmp_path):
+        """M24: stderr is shown separately in the terminal panel."""
+        client, _ = make_client(tmp_path)
+        script = "import sys; print('out'); print('err', file=sys.stderr)"
+        run = _run(client, tmp_path, "stderr", script)
+        data = client.get(f"/api/runs/{run['id']}/terminal").json()
+        assert data.get("stderr_tail") is not None  # field exists
+        # stdout should contain 'out'
+        assert "out" in data["output"]
+
+    def test_terminal_includes_run_status(self, tmp_path):
+        """Terminal response includes run status for UI badge."""
+        client, _ = make_client(tmp_path)
+        run = _run(client, tmp_path, "status", "print('x')")
+        data = client.get(f"/api/runs/{run['id']}/terminal").json()
+        assert "status" in data
+
 
 class TestTerminalUiWiring:
     def test_terminal_tab_exists_in_activity_tabs(self):
@@ -74,3 +91,14 @@ class TestTerminalUiWiring:
         js = (root / "shared-ui" / "app.js").read_text(encoding="utf-8")
         assert "/terminal" in js
         assert "renderTerminalOutput" in js
+
+    def test_stage_progress_ui_exists(self):
+        """M24: stage progress stepper in live progress panel."""
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "shared-ui" / "index.html").read_text(encoding="utf-8")
+        js = (root / "shared-ui" / "app.js").read_text(encoding="utf-8")
+        css = (root / "shared-ui" / "styles.css").read_text(encoding="utf-8")
+        assert 'data-live-stage-progress' in html
+        assert "renderStageProgress" in js
+        assert ".stage-progress" in css

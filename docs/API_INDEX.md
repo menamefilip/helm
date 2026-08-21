@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-08-21 20:37:57
+Generated: 2026-08-21 21:04:26
 Project: HELM
 
 ## Backend Routes Detected
@@ -9,6 +9,7 @@ Project: HELM
 - `GET /styles.css` — defined in `app/main.py`
 - `GET /app.js` — defined in `app/main.py`
 - `GET /health` — defined in `app/main.py`
+- `GET /api/events/stream` — defined in `app/main.py`
 - `GET /api/state` — defined in `app/main.py`
 - `GET /api/settings` — defined in `app/main.py`
 - `PATCH /api/settings` — defined in `app/main.py`
@@ -96,6 +97,7 @@ Project: HELM
 - `/api/daily-plan/items/{item_id}` — called from `app/main.py`
 - `/api/daily-plan/{date}` — called from `app/main.py`
 - `/api/daily-plan/{date}/items` — called from `app/main.py`
+- `/api/events/stream` — called from `app/main.py`
 - `/api/everyday` — called from `app/main.py`
 - `/api/everyday/items` — called from `app/main.py`
 - `/api/everyday/items/{item_id}` — called from `app/main.py`
@@ -148,6 +150,7 @@ Project: HELM
 - `/api/telegram/sync/settings` — called from `app/main.py`
 - `/api/workspace/tree` — called from `app/main.py`
 - `/api/context/classify` — called from `shared-ui/app.js`
+- `/api/events/stream` — called from `shared-ui/app.js`
 - `/api/projects` — called from `shared-ui/app.js`
 - `/api/settings` — called from `shared-ui/app.js`
 - `/api/telegram/inbox` — called from `shared-ui/app.js`

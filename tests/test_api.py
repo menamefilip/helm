@@ -2651,6 +2651,20 @@ def test_delete_project_cascades_to_all_chats(tmp_path):
     assert project_id not in ids
 
 
+def test_new_chat_gets_unique_session_id(tmp_path):
+    """Each new chat must receive a unique hermes_session_id."""
+    client, _ = make_client(tmp_path)
+    state = client.get("/api/state").json()
+    project_id = state["projects"][0]["id"]
+
+    chat1 = client.post(f"/api/projects/{project_id}/chats", json={"title": "Chat A"}).json()
+    chat2 = client.post(f"/api/projects/{project_id}/chats", json={"title": "Chat B"}).json()
+
+    assert chat1["hermes_session_id"]
+    assert chat2["hermes_session_id"]
+    assert chat1["hermes_session_id"] != chat2["hermes_session_id"]
+
+
 def test_run_diff_declares_repo_wide_scope(tmp_path):
     """The diff endpoint is repo-wide, not run-isolated; scope must say so."""
     client, _ = make_client(tmp_path)

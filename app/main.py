@@ -9,6 +9,7 @@ import sqlite3
 import subprocess
 import threading
 import time
+import uuid
 import asyncio
 from pathlib import Path
 from collections.abc import Sequence
@@ -671,11 +672,12 @@ def create_app(
             if project is None:
                 raise HTTPException(status_code=404, detail="Project not found")
             chat_mode = project["mode_default"]
+            session_id = str(uuid.uuid4())
             cur = conn.execute(
-                "INSERT INTO chats(project_id, title, mode) VALUES (?, ?, ?)",
-                (project_id, body.title, chat_mode),
+                "INSERT INTO chats(project_id, title, mode, hermes_session_id) VALUES (?, ?, ?, ?)",
+                (project_id, body.title, chat_mode, session_id),
             )
-            row = conn.execute("SELECT id, title, mode, archived, created_at, updated_at FROM chats WHERE id = ?", (cur.lastrowid,)).fetchone()
+            row = conn.execute("SELECT id, title, mode, hermes_session_id, archived, created_at, updated_at FROM chats WHERE id = ?", (cur.lastrowid,)).fetchone()
             return row_to_dict(row)
 
     @app.delete("/api/projects/{project_id}/chats/{chat_id}")

@@ -1967,6 +1967,16 @@
       box.querySelectorAll('[data-folder-type="dir"]').forEach(row => {
         row.addEventListener('click', () => renderFolderTree(row.dataset.folderEntry, projectId));
       });
+
+      box.querySelectorAll('[data-folder-type="file"]').forEach(row => {
+        row.style.cursor = 'pointer';
+        row.title = 'Otvoriť súbor vo VS Code';
+        row.addEventListener('click', () => {
+          const root = pathLabel?.dataset?.fullPath || '';
+          const filePath = root ? `${root}/${row.dataset.folderEntry}` : row.dataset.folderEntry;
+          window.open(`vscode://file/${filePath}`, '_blank');
+        });
+      });
     } catch (error) {
       box.innerHTML = `<div class="folder-tree-empty">Tree zlyhal: ${escapeHtml(error.message || 'error')}</div>`;
     }
@@ -2401,6 +2411,14 @@
     if (mapExpand) mapExpand.addEventListener('click', () => renderNoActiveRun('MAP preview je pripravený. Funkčný codebase map explorer bude ďalší krok.'));
     const rescanMap = document.querySelector('[data-rescan-map]');
     if (rescanMap) rescanMap.addEventListener('click', () => renderFolderTree(null, activeProject?.id).catch(() => {}));
+    const openVscode = document.querySelector('[data-open-vscode]');
+    if (openVscode) {
+      openVscode.addEventListener('click', () => {
+        const folderPath = document.querySelector('[data-folder-path]');
+        const fullPath = folderPath?.dataset?.fullPath || folderPath?.textContent || '';
+        if (fullPath) window.open(`vscode://file/${fullPath}`, '_blank');
+      });
+    }
     const folderPath = document.querySelector('[data-folder-path]');
     if (folderPath) {
       folderPath.addEventListener('click', () => {

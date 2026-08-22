@@ -678,6 +678,35 @@ def create_app(
             row = conn.execute("SELECT id, title, mode, archived, created_at, updated_at FROM chats WHERE id = ?", (cur.lastrowid,)).fetchone()
             return row_to_dict(row)
 
+    @app.delete("/api/projects/{project_id}/chats/{chat_id}")
+    def delete_chat(project_id: int, chat_id: int):
+        with get_conn() as conn:
+            _require_project(conn, project_id)
+            chat = conn.execute("SELECT id FROM chats WHERE id = ? AND project_id = ?", (chat_id, project_id)).fetchone()
+            if chat is None:
+                raise HTTPException(status_code=404, detail="Chat not found")
+            conn.execute("DELETE FROM messages WHERE chat_id = ?", (chat_id,))
+            conn.execute("DELETE FROM runs WHERE chat_id = ?", (chat_id,))
+            conn.execute("DELETE FROM chats WHERE id = ?", (chat_id,))
+            return {"deleted": True, "chat_id": chat_id}
+
+    @app.delete("/api/projects/{project_id}")
+    def delete_project(project_id: int):
+        with get_conn() as conn:
+            _require_project(conn, project_id)
+            chats = conn.execute("SELECT id FROM chats WHERE project_id = ?", (project_id,)).fetchall()
+            for chat in chats:
+                conn.execute("DELETE FROM messages WHERE chat_id = ?", (chat["id"],))
+                conn.execute("DELETE FROM runs WHERE chat_id = ?", (chat["id"],))
+            conn.execute("DELETE FROM chats WHERE project_id = ?", (project_id,))
+            conn.execute("DELETE FROM project_goals WHERE project_id = ?", (project_id,))
+            conn.execute("DELETE FROM project_tasks WHERE project_id = ?", (project_id,))
+            conn.execute("DELETE FROM project_notes WHERE project_id = ?", (project_id,))
+            conn.execute("DELETE FROM project_files WHERE project_id = ?", (project_id,))
+            conn.execute("DELETE FROM project_stage_defaults WHERE project_id = ?", (project_id,))
+            conn.execute("DELETE FROM projects WHERE id = ?", (project_id,))
+            return {"deleted": True, "project_id": project_id}
+
     @app.get("/api/projects/{project_id}/workspace")
     def get_project_workspace(project_id: int):
         with get_conn() as conn:

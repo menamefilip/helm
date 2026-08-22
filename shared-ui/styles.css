@@ -151,6 +151,21 @@
       background: linear-gradient(135deg, rgba(94,194,255,.18), rgba(167,139,250,.12));
       border-color: rgba(94,194,255,.65);
     }
+    .project { position: relative; padding-right: 28px; }
+    .project-delete {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 20px;
+      height: 20px;
+      line-height: 18px;
+      text-align: center;
+      font-size: 14px;
+      padding: 0;
+      opacity: 0.4;
+      border-radius: 4px;
+    }
+    .project-delete:hover { opacity: 1; background: rgba(255,80,80,.2); color: #ff6b6b; }
     .project .name { font-weight: 700; font-size: 14px; }
     .project .meta {
       font-size: 12px;
@@ -214,9 +229,26 @@
       color: #b8c5d8;
       font-size: 13px;
       cursor: pointer;
+      position: relative;
+      padding-right: 28px;
     }
     .chat-row:hover { background: rgba(255,255,255,.05); }
     .chat-row.active { background: rgba(94,194,255,.10); color: var(--text); }
+    .chat-delete {
+      position: absolute;
+      top: 50%;
+      right: 6px;
+      transform: translateY(-50%);
+      width: 20px;
+      height: 20px;
+      line-height: 18px;
+      text-align: center;
+      font-size: 14px;
+      padding: 0;
+      opacity: 0.4;
+      border-radius: 4px;
+    }
+    .chat-delete:hover { opacity: 1; background: rgba(255,80,80,.2); color: #ff6b6b; }
 
     /* bodka pri chatovacom riadku — farbu zmeň inline v HTML */
     .dot {

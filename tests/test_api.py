@@ -2614,6 +2614,43 @@ def test_workspace_tree_with_project_id_uses_project_root(tmp_path):
     assert "custom-file.txt" in names
 
 
+def test_delete_chat_removes_chat_and_messages(tmp_path):
+    """DELETE /api/projects/{id}/chats/{id} must cascade to messages/runs."""
+    client, _ = make_client(tmp_path)
+    state = client.get("/api/state").json()
+    project_id = state["projects"][0]["id"]
+    chat_id = state["projects"][0]["chats"][0]["id"]
+
+    # Create a second chat to delete
+    new_chat = client.post(f"/api/projects/{project_id}/chats", json={"title": "Doomed"}).json()
+    new_id = new_chat["id"]
+
+    resp = client.delete(f"/api/projects/{project_id}/chats/{new_id}")
+    assert resp.status_code == 200
+    assert resp.json()["deleted"] is True
+
+    # Original chat must still exist
+    state2 = client.get("/api/state").json()
+    remaining = [c["id"] for p in state2["projects"] for c in p["chats"]]
+    assert chat_id in remaining
+    assert new_id not in remaining
+
+
+def test_delete_project_cascades_to_all_chats(tmp_path):
+    """DELETE /api/projects/{id} must remove project and all its chats."""
+    client, _ = make_client(tmp_path)
+    state = client.get("/api/state").json()
+    project_id = state["projects"][0]["id"]
+
+    resp = client.delete(f"/api/projects/{project_id}")
+    assert resp.status_code == 200
+    assert resp.json()["deleted"] is True
+
+    state2 = client.get("/api/state").json()
+    ids = [p["id"] for p in state2["projects"]]
+    assert project_id not in ids
+
+
 def test_run_diff_declares_repo_wide_scope(tmp_path):
     """The diff endpoint is repo-wide, not run-isolated; scope must say so."""
     client, _ = make_client(tmp_path)

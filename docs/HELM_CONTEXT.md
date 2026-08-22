@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-08-22 12:29:06
+Generated: 2026-08-22 15:11:51
 Project: HELM
 Root: `/home/filip/bob-workspace`
 
@@ -19,8 +19,8 @@ Compact current-state context for agents working in this codebase. Read this bef
 ## Detected Shape
 
 - Scanned files: 50
-- API routes detected: 78
-- Frontend fetch calls detected: 114
+- API routes detected: 80
+- Frontend fetch calls detected: 119
 - DB/table hints detected: 25
 - Large files: 3
 
@@ -42,14 +42,14 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Key Files
 
-- `app/main.py` — backend/api; 3559 lines; database-related, large-file: read by symbol/section/chunk, not whole, defines API routes, calls API endpoints
+- `app/main.py` — backend/api; 3588 lines; database-related, large-file: read by symbol/section/chunk, not whole, defines API routes, calls API endpoints
 - `app/db.py` — data/schema; 459 lines; database-related
 - `/home/filip/ObsidianVault/Bob-File-Share/helm-roadmap.html` — frontend/ui; 128 lines; no special notes
 - `/home/filip/ObsidianVault/Bob-File-Share/index.html` — frontend/ui; 301 lines; no special notes
-- `shared-ui/app.js` — frontend/ui; 2493 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/app.js` — frontend/ui; 2541 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `shared-ui/index.html` — frontend/ui; 303 lines; no special notes
-- `shared-ui/styles.css` — frontend/ui; 2223 lines; no special notes
-- `tests/test_api.py` — tests; 2783 lines; database-related, large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/styles.css` — frontend/ui; 2255 lines; no special notes
+- `tests/test_api.py` — tests; 2820 lines; database-related, large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `tests/test_code_index.py` — tests; 205 lines; no special notes
 - `tests/test_context_tiers.py` — tests; 279 lines; calls API endpoints
 - `tests/test_dev_prod_split.py` — tests; 206 lines; no special notes
@@ -64,9 +64,9 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Large / Chunk-Only Files
 
-- `app/main.py` — 158179 bytes, 3559 lines
-- `shared-ui/app.js` — 114490 bytes, 2493 lines
-- `tests/test_api.py` — 129601 bytes, 2783 lines
+- `app/main.py` — 160037 bytes, 3588 lines
+- `shared-ui/app.js` — 116419 bytes, 2541 lines
+- `tests/test_api.py` — 130975 bytes, 2820 lines
 
 ## Current Verification Standard
 

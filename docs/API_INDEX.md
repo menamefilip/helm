@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-08-22 12:29:06
+Generated: 2026-08-22 15:11:51
 Project: HELM
 
 ## Backend Routes Detected
@@ -39,6 +39,8 @@ Project: HELM
 - `PATCH /api/telegram/outbox/{outbox_id}` — defined in `app/main.py`
 - `POST /api/projects` — defined in `app/main.py`
 - `POST /api/projects/{project_id}/chats` — defined in `app/main.py`
+- `DELETE /api/projects/{project_id}/chats/{chat_id}` — defined in `app/main.py`
+- `DELETE /api/projects/{project_id}` — defined in `app/main.py`
 - `GET /api/projects/{project_id}/workspace` — defined in `app/main.py`
 - `PUT /api/projects/{project_id}/context` — defined in `app/main.py`
 - `POST /api/projects/{project_id}/goals` — defined in `app/main.py`
@@ -106,7 +108,9 @@ Project: HELM
 - `/api/memory` — called from `app/main.py`
 - `/api/memory/{memory_id}` — called from `app/main.py`
 - `/api/projects` — called from `app/main.py`
+- `/api/projects/{project_id}` — called from `app/main.py`
 - `/api/projects/{project_id}/chats` — called from `app/main.py`
+- `/api/projects/{project_id}/chats/{chat_id}` — called from `app/main.py`
 - `/api/projects/{project_id}/context` — called from `app/main.py`
 - `/api/projects/{project_id}/files` — called from `app/main.py`
 - `/api/projects/{project_id}/goals` — called from `app/main.py`
@@ -176,6 +180,9 @@ Project: HELM
 - `/api/goals/visions` — called from `tests/test_api.py`
 - `/api/memory` — called from `tests/test_api.py`
 - `/api/projects` — called from `tests/test_api.py`
+- `/api/projects/{project_id}` — called from `tests/test_api.py`
+- `/api/projects/{project_id}/chats` — called from `tests/test_api.py`
+- `/api/projects/{project_id}/chats/{new_id}` — called from `tests/test_api.py`
 - `/api/projects/{project_id}/team-workflows` — called from `tests/test_api.py`
 - `/api/runs/9999/summary` — called from `tests/test_api.py`
 - `/api/runs/999999/live` — called from `tests/test_api.py`

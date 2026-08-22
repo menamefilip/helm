@@ -141,7 +141,18 @@
     detail.textContent = `${(project.chats || []).length} chaty`;
     meta.append(mode, detail);
 
-    card.append(name, meta);
+    const deleteBtn = document.createElement('button');
+    deleteBtn.className = 'mini-action project-delete';
+    deleteBtn.type = 'button';
+    deleteBtn.textContent = '×';
+    deleteBtn.title = 'Zmazať projekt';
+    deleteBtn.setAttribute('aria-label', `Zmazať projekt ${project.name || project.slug}`);
+    deleteBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      deleteProject(project);
+    });
+
+    card.append(name, meta, deleteBtn);
     card.addEventListener('click', () => selectProject(project));
     return card;
   }
@@ -164,6 +175,18 @@
       dot.className = 'dot';
       row.append(dot, document.createTextNode(chat.title || `Chat ${chat.id}`));
       row.addEventListener('click', () => selectChat(chat));
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.className = 'mini-action chat-delete';
+      deleteBtn.type = 'button';
+      deleteBtn.textContent = '×';
+      deleteBtn.title = 'Zmazať chat';
+      deleteBtn.setAttribute('aria-label', `Zmazať chat ${chat.title || chat.id}`);
+      deleteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteChat(chat);
+      });
+      row.append(deleteBtn);
       return row;
     }));
   }
@@ -2073,6 +2096,31 @@
       hydrateWorkspaceTree().catch(() => {});
     } catch (error) {
       renderNoActiveRun(error.message || 'Projekt sa nepodarilo vytvoriť.');
+    }
+  }
+
+  async function deleteProject(project) {
+    if (window.location.protocol === 'file:') return;
+    const confirmed = window.confirm(`Naozaj chceš zmazať projekt "${project.name || project.slug}" a všetky jeho chaty?`);
+    if (!confirmed) return;
+    try {
+      await apiFetch(`/api/projects/${project.id}`, { method: 'DELETE' });
+      await hydrateState(currentUiMode);
+      hydrateWorkspaceTree().catch(() => {});
+    } catch (error) {
+      renderNoActiveRun(error.message || 'Projekt sa nepodarilo zmazať.');
+    }
+  }
+
+  async function deleteChat(chat) {
+    if (window.location.protocol === 'file:' || !activeProject) return;
+    const confirmed = window.confirm(`Naozaj chceš zmazať chat "${chat.title || chat.id}"?`);
+    if (!confirmed) return;
+    try {
+      await apiFetch(`/api/projects/${activeProject.id}/chats/${chat.id}`, { method: 'DELETE' });
+      await hydrateState(currentUiMode, activeProject.slug);
+    } catch (error) {
+      renderNoActiveRun(error.message || 'Chat sa nepodarilo zmazať.');
     }
   }
 

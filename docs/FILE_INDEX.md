@@ -1,6 +1,6 @@
 # FILE_INDEX
 
-Generated: 2026-08-22 12:18:42
+Generated: 2026-08-22 12:29:06
 Project: HELM
 Root: `/home/filip/bob-workspace`
 
@@ -40,7 +40,7 @@ Root: `/home/filip/bob-workspace`
 
 - `/home/filip/ObsidianVault/Bob-File-Share/helm-roadmap.html` — 128 lines; 9027 bytes
 - `/home/filip/ObsidianVault/Bob-File-Share/index.html` — 301 lines; 15773 bytes
-- `shared-ui/app.js` — 2492 lines; 114522 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/app.js` — 2493 lines; 114490 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `shared-ui/index.html` — 303 lines; 15967 bytes
 - `shared-ui/styles.css` — 2223 lines; 70103 bytes
 
@@ -69,7 +69,7 @@ Root: `/home/filip/bob-workspace`
 
 ## tests
 
-- `tests/test_api.py` — 2755 lines; 128432 bytes; symbols: def make_client, def wait_for_run_status, def test_health_returns_ok, def test_index_serves_shared_helm_ui, def test_shared_ui_split_css_and_js_are_served, def test_agent_console_has_separate_tools_and_actions_tabs, def test_shared_ui_assets_are_served, def test_state_returns_helm_only_seeded_project_and_modes, def test_mock_seed_cleanup_preserves_projects_with_user_data, def test_state_can_filter_projects_by_mode, def test_settings_expose_and_persist_appearance_theme, def test_can_create_new_chat_inside_project; tables: messages, sessions; notes: database-related, large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `tests/test_api.py` — 2783 lines; 129601 bytes; symbols: def make_client, def wait_for_run_status, def test_health_returns_ok, def test_index_serves_shared_helm_ui, def test_shared_ui_split_css_and_js_are_served, def test_agent_console_has_separate_tools_and_actions_tabs, def test_shared_ui_assets_are_served, def test_state_returns_helm_only_seeded_project_and_modes, def test_mock_seed_cleanup_preserves_projects_with_user_data, def test_state_can_filter_projects_by_mode, def test_settings_expose_and_persist_appearance_theme, def test_can_create_new_chat_inside_project; tables: messages, sessions; notes: database-related, large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `tests/test_code_index.py` — 205 lines; 8566 bytes; symbols: def test_code_index_exists_and_is_current, def test_code_index_reports_accurate_line_counts, def test_code_index_line_numbers_resolve_to_the_symbol, def test_index_covers_the_files_that_drove_the_grep_cost, def test_generator_is_idempotent, def test_no_test_writes_the_committed_index, def test_precommit_hook_is_version_controlled_and_executable, def test_precommit_hook_regenerates_and_stages_the_index
 - `tests/test_context_tiers.py` — 279 lines; 12716 bytes; symbols: class TestTierClassification, class TestTierBudgets, class TestAdaptiveInputRendering, class TestTierApiAndLogging, class TestSlovakInflectionAndFalsePositives, class TestAutoSummarySecretHygiene, class TestTunedAgainstRealPromptHistory; notes: calls API endpoints
 - `tests/test_dev_prod_split.py` — 206 lines; 8020 bytes; symbols: def _env, def _directive, def test_shared_ui_root_is_configurable, def test_shared_ui_root_env_override_is_honoured, def test_live_unit_does_not_serve_the_development_repo, def test_live_database_lives_outside_every_git_checkout, def test_dev_and_live_do_not_share_state, def test_deploy_script_exists_and_is_not_a_plain_file_copy, def test_deploy_script_refuses_a_dirty_tree_and_backs_up_the_db, def test_health_reports_which_environment_it_is, def test_dev_ui_is_visually_distinguishable

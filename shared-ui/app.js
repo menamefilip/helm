@@ -190,9 +190,10 @@
     setMode(projectMode(project));
     renderChats(project);
     updateChatHeader();
+    expandedFolders.clear();
     renderRunEvents([]);
+    renderNoActiveRun();
     refreshMessages().catch(() => renderChatMessages([], 'Správy sa nepodarilo načítať.'));
-    refreshLatestRun().catch(() => renderNoActiveRun('Active run API nedostupné.'));
     refreshProjectWorkspace().catch(() => renderProjectWorkspace(null));
     renderFolderTree(null, project?.id).catch(() => {});
     refreshContextMeter().catch(() => renderContextMeter(null));

@@ -2586,6 +2586,34 @@ def test_workspace_tree_survives_symlink_cycle(tmp_path):
     assert len(entries) < 400
 
 
+def test_workspace_tree_with_project_id_uses_project_root(tmp_path):
+    """When project_id is given, tree must return project's root, not default."""
+    import sqlite3
+    client, workspace_root = make_client(tmp_path)
+    state = client.get("/api/state").json()
+    project_id = state["projects"][0]["id"]
+
+    # Create a separate project workspace folder
+    project_root = tmp_path / "custom-project"
+    project_root.mkdir(parents=True, exist_ok=True)
+    (project_root / "custom-file.txt").write_text("project data\n", encoding="utf-8")
+
+    # Update project root_path directly in DB (no public PATCH endpoint exists)
+    db_path = str(tmp_path / "workspace.db")
+    conn = sqlite3.connect(db_path)
+    conn.execute("UPDATE projects SET root_path = ? WHERE id = ?", (str(project_root), project_id))
+    conn.commit()
+    conn.close()
+
+    # Request tree with project_id
+    resp = client.get("/api/workspace/tree", params={"project_id": project_id, "depth": 1})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert str(project_root) in data["root"]
+    names = {entry["name"] for entry in data["entries"]}
+    assert "custom-file.txt" in names
+
+
 def test_run_diff_declares_repo_wide_scope(tmp_path):
     """The diff endpoint is repo-wide, not run-isolated; scope must say so."""
     client, _ = make_client(tmp_path)

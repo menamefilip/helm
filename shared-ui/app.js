@@ -1776,7 +1776,7 @@
     badge.classList.toggle('is-running', running);
 
     // Stage progress visualization
-    if (stageEl) renderStageProgress(stageEl, data.current_stage, status);
+    if (stageEl) renderStageSteps(stageEl, data.current_stage, status);
 
     // Tool summary + stdout tail
     const tail = String(data.stdout_tail || '').trim();
@@ -1787,7 +1787,7 @@
     box.scrollTop = box.scrollHeight;
   }
 
-  function renderStageProgress(el, currentStage, runStatus) {
+  function renderStageSteps(el, currentStage, runStatus) {
     const stages = ['input', 'plan', 'execute', 'review', 'output'];
     const labels = { input: 'Input', plan: 'Plan', execute: 'Run', review: 'Check', output: 'Done' };
     const currentIdx = stages.indexOf(currentStage || 'input');

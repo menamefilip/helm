@@ -424,7 +424,7 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `renderAppearanceSettings` — function, line 1703, span 18
 - `setWorkspaceView` — function, line 1721, span 27
 - `renderLiveProgress` — function, line 1748, span 42
-- `renderStageProgress` — function, line 1790, span 15
+- `renderStageSteps` — function, line 1790, span 15
 - `active` — function, line 1805, span 4
 - `refreshLiveProgress` — function, line 1809, span 15
 - `startLiveProgressPolling` — function, line 1824, span 6

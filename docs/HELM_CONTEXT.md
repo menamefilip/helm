@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-08-22 11:47:44
+Generated: 2026-08-22 12:18:42
 Project: HELM
 Root: `/home/filip/bob-workspace`
 
@@ -65,7 +65,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 ## Large / Chunk-Only Files
 
 - `app/main.py` — 158179 bytes, 3559 lines
-- `shared-ui/app.js` — 114528 bytes, 2492 lines
+- `shared-ui/app.js` — 114522 bytes, 2492 lines
 - `tests/test_api.py` — 128432 bytes, 2755 lines
 
 ## Current Verification Standard

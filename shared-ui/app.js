@@ -190,9 +190,11 @@
     setMode(projectMode(project));
     renderChats(project);
     updateChatHeader();
+    renderRunEvents([]);
     refreshMessages().catch(() => renderChatMessages([], 'Správy sa nepodarilo načítať.'));
     refreshLatestRun().catch(() => renderNoActiveRun('Active run API nedostupné.'));
     refreshProjectWorkspace().catch(() => renderProjectWorkspace(null));
+    renderFolderTree(null, project?.id).catch(() => {});
     refreshContextMeter().catch(() => renderContextMeter(null));
     refreshContextPacket().catch(() => renderContextPacket(null));
   }
@@ -1888,7 +1890,7 @@
     </div>`;
   }
 
-  async function renderFolderTree(selectPath = null) {
+  async function renderFolderTree(selectPath = null, projectId = null) {
     const box = document.querySelector('[data-folder-tree]');
     const pathLabel = document.querySelector('[data-folder-path]');
     if (!box) return;
@@ -1904,14 +1906,18 @@
     }
 
     try {
-      const data = await apiFetch('/api/workspace/tree?depth=1');
+      const params = new URLSearchParams({ depth: '1' });
+      if (projectId) params.set('project_id', String(projectId));
+      const data = await apiFetch(`/api/workspace/tree?${params}`);
       if (pathLabel) pathLabel.textContent = data.root || '—';
       let entries = Array.isArray(data.entries) ? data.entries : [];
 
       // Fetch children for each expanded folder and splice them in beneath it.
       for (const path of Array.from(expandedFolders)) {
         try {
-          const sub = await apiFetch(`/api/workspace/tree?path=${encodeURIComponent(path)}&depth=1`);
+          const subParams = new URLSearchParams({ path, depth: '1' });
+          if (projectId) subParams.set('project_id', String(projectId));
+          const sub = await apiFetch(`/api/workspace/tree?${subParams}`);
           const children = (Array.isArray(sub.entries) ? sub.entries : []).map(child => ({
             ...child,
             depth: (Number(child.depth) || 1) + path.split('/').length
@@ -1932,7 +1938,7 @@
         .join('');
 
       box.querySelectorAll('[data-folder-type="dir"]').forEach(row => {
-        row.addEventListener('click', () => renderFolderTree(row.dataset.folderEntry));
+        row.addEventListener('click', () => renderFolderTree(row.dataset.folderEntry, projectId));
       });
     } catch (error) {
       box.innerHTML = `<div class="folder-tree-empty">Tree zlyhal: ${escapeHtml(error.message || 'error')}</div>`;
@@ -2342,7 +2348,7 @@
     const mapExpand = document.querySelector('[data-map-expand]');
     if (mapExpand) mapExpand.addEventListener('click', () => renderNoActiveRun('MAP preview je pripravený. Funkčný codebase map explorer bude ďalší krok.'));
     const rescanMap = document.querySelector('[data-rescan-map]');
-    if (rescanMap) rescanMap.addEventListener('click', () => renderFolderTree().catch(() => {}));
+    if (rescanMap) rescanMap.addEventListener('click', () => renderFolderTree(null, activeProject?.id).catch(() => {}));
     applyConsoleMode();
     initLayoutControls();
     const promptInput = document.querySelector('[data-prompt-input]');

@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-08-21 21:09:03
+Generated: 2026-08-22 11:47:44
 Project: HELM
 Root: `/home/filip/bob-workspace`
 
@@ -20,7 +20,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 - Scanned files: 50
 - API routes detected: 78
-- Frontend fetch calls detected: 115
+- Frontend fetch calls detected: 114
 - DB/table hints detected: 25
 - Large files: 3
 
@@ -42,11 +42,11 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Key Files
 
-- `app/main.py` — backend/api; 3554 lines; database-related, large-file: read by symbol/section/chunk, not whole, defines API routes, calls API endpoints
+- `app/main.py` — backend/api; 3559 lines; database-related, large-file: read by symbol/section/chunk, not whole, defines API routes, calls API endpoints
 - `app/db.py` — data/schema; 459 lines; database-related
 - `/home/filip/ObsidianVault/Bob-File-Share/helm-roadmap.html` — frontend/ui; 128 lines; no special notes
-- `/home/filip/ObsidianVault/Bob-File-Share/index.html` — frontend/ui; 303 lines; no special notes
-- `shared-ui/app.js` — frontend/ui; 2486 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `/home/filip/ObsidianVault/Bob-File-Share/index.html` — frontend/ui; 301 lines; no special notes
+- `shared-ui/app.js` — frontend/ui; 2492 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `shared-ui/index.html` — frontend/ui; 303 lines; no special notes
 - `shared-ui/styles.css` — frontend/ui; 2223 lines; no special notes
 - `tests/test_api.py` — tests; 2755 lines; database-related, large-file: read by symbol/section/chunk, not whole, calls API endpoints
@@ -64,8 +64,8 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Large / Chunk-Only Files
 
-- `app/main.py` — 157893 bytes, 3554 lines
-- `shared-ui/app.js` — 114152 bytes, 2486 lines
+- `app/main.py` — 158179 bytes, 3559 lines
+- `shared-ui/app.js` — 114528 bytes, 2492 lines
 - `tests/test_api.py` — 128432 bytes, 2755 lines
 
 ## Current Verification Standard

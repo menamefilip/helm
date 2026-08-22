@@ -2,10 +2,10 @@
   "project": "HELM",
   "root": "/home/filip/bob-workspace",
   "docs_dir": "/home/filip/bob-workspace/docs",
-  "generated_at": "2026-08-21 21:09:03",
+  "generated_at": "2026-08-22 11:47:44",
   "files_scanned": 50,
   "routes_detected": 78,
-  "fetches_detected": 115,
+  "fetches_detected": 114,
   "tables_detected": 25,
   "large_files": 3,
   "outputs": [

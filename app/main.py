@@ -1044,8 +1044,13 @@ def create_app(
             return row_to_dict(conn.execute("SELECT * FROM project_stage_defaults WHERE project_id = ? AND stage = ?", (project_id, stage)).fetchone())
 
     @app.get("/api/workspace/tree")
-    def get_workspace_tree(path: str = "", depth: int = 2):
+    def get_workspace_tree(path: str = "", depth: int = 2, project_id: int | None = None):
         root = Path(app.state.workspace_root).resolve()
+        if project_id is not None:
+            with get_conn() as conn:
+                project = _require_project(conn, project_id)
+                if project.get("root_path"):
+                    root = Path(project["root_path"]).expanduser().resolve()
         target = root
         if path.strip():
             candidate = (root / path.strip()).resolve()

@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-08-21 21:09:03
+Generated: 2026-08-22 11:47:44
 Project: HELM
 
 ## Backend Routes Detected
@@ -156,7 +156,6 @@ Project: HELM
 - `/api/telegram/inbox` — called from `shared-ui/app.js`
 - `/api/telegram/sync` — called from `shared-ui/app.js`
 - `/api/workspace/tree` — called from `shared-ui/app.js`
-- `/api/workspace/tree?depth=1` — called from `shared-ui/app.js`
 - `/health` — called from `shared-ui/app.js`
 - `/api/approvals` — called from `tests/test_api.py`
 - `/api/chats/999999/context-packet` — called from `tests/test_api.py`

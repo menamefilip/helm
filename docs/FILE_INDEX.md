@@ -1,6 +1,6 @@
 # FILE_INDEX
 
-Generated: 2026-08-21 21:09:03
+Generated: 2026-08-22 11:47:44
 Project: HELM
 Root: `/home/filip/bob-workspace`
 
@@ -13,7 +13,7 @@ Root: `/home/filip/bob-workspace`
 
 ## backend/api
 
-- `app/main.py` — 3554 lines; 157893 bytes; symbols: def _runtime_command, def create_app, def _require_chat, def _everyday_item_to_dict, def _validate_iso_date, def _reject_null_fields, def _require_goal_vision, def _require_project_goal, def _validate_project_goal_links, def _project_goal_to_dict, def _get_or_create_daily_plan, def _validate_daily_plan_links; routes: GET /, GET /styles.css, GET /app.js, GET /health, GET /api/events/stream, GET /api/state, GET /api/settings, PATCH /api/settings, GET /api/chats/{chat_id}/context-meter, GET /api/chats/{chat_id}/context-packet, GET /api/goals/visions, POST /api/goals/visions; notes: database-related, large-file: read by symbol/section/chunk, not whole, defines API routes, calls API endpoints
+- `app/main.py` — 3559 lines; 158179 bytes; symbols: def _runtime_command, def create_app, def _require_chat, def _everyday_item_to_dict, def _validate_iso_date, def _reject_null_fields, def _require_goal_vision, def _require_project_goal, def _validate_project_goal_links, def _project_goal_to_dict, def _get_or_create_daily_plan, def _validate_daily_plan_links; routes: GET /, GET /styles.css, GET /app.js, GET /health, GET /api/events/stream, GET /api/state, GET /api/settings, PATCH /api/settings, GET /api/chats/{chat_id}/context-meter, GET /api/chats/{chat_id}/context-packet, GET /api/goals/visions, POST /api/goals/visions; notes: database-related, large-file: read by symbol/section/chunk, not whole, defines API routes, calls API endpoints
 
 ## data/schema
 
@@ -24,7 +24,7 @@ Root: `/home/filip/bob-workspace`
 - `/home/filip/ObsidianVault/Bob-File-Share/helm-roadmap.md` — 219 lines; 10848 bytes; notes: database-related
 - `HELM_ROADMAP.md` — 21 lines; 744 bytes
 - `README.md` — 27 lines; 553 bytes
-- `docs/CODE_INDEX.md` — 455 lines; 22753 bytes
+- `docs/CODE_INDEX.md` — 455 lines; 22754 bytes
 - `docs/DEV_LIVE_SPLIT.md` — 61 lines; 2828 bytes
 - `docs/M10-M15-plan.md` — 278 lines; 10361 bytes
 - `docs/M13-light-brief.md` — 278 lines; 7298 bytes
@@ -39,8 +39,8 @@ Root: `/home/filip/bob-workspace`
 ## frontend/ui
 
 - `/home/filip/ObsidianVault/Bob-File-Share/helm-roadmap.html` — 128 lines; 9027 bytes
-- `/home/filip/ObsidianVault/Bob-File-Share/index.html` — 303 lines; 15967 bytes
-- `shared-ui/app.js` — 2486 lines; 114152 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `/home/filip/ObsidianVault/Bob-File-Share/index.html` — 301 lines; 15773 bytes
+- `shared-ui/app.js` — 2492 lines; 114528 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `shared-ui/index.html` — 303 lines; 15967 bytes
 - `shared-ui/styles.css` — 2223 lines; 70103 bytes
 

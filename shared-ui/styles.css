@@ -192,6 +192,21 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      direction: rtl;
+      text-align: left;
+      cursor: pointer;
+      text-decoration: none;
+      border-radius: 4px;
+      padding: 2px 6px;
+      margin-bottom: 4px;
+    }
+    .folder-path:hover {
+      text-decoration: underline;
+      background: rgba(94,194,255,.08);
+    }
+    .folder-path.is-copied {
+      color: #5bff8a;
+      background: rgba(91,255,138,.12);
     }
     .folder-tree {
       display: grid;

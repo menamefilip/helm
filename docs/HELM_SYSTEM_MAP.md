@@ -1,6 +1,6 @@
 # HELM_SYSTEM_MAP
 
-Generated: 2026-08-22 15:11:51
+Generated: 2026-08-22 15:23:25
 Project: HELM
 Root: `/home/filip/bob-workspace`
 
@@ -23,7 +23,7 @@ Root: `/home/filip/bob-workspace`
 
 Never read whole by default:
 - `app/main.py` — 160037 bytes
-- `shared-ui/app.js` — 116419 bytes
+- `shared-ui/app.js` — 117124 bytes
 - `tests/test_api.py` — 130975 bytes
 
 ## Suggested Tool Profile

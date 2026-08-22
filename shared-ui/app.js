@@ -1933,7 +1933,10 @@
       const params = new URLSearchParams({ depth: '1' });
       if (projectId) params.set('project_id', String(projectId));
       const data = await apiFetch(`/api/workspace/tree?${params}`);
-      if (pathLabel) pathLabel.textContent = data.root || '—';
+      if (pathLabel) {
+        pathLabel.textContent = data.root || '—';
+        pathLabel.dataset.fullPath = data.root || '';
+      }
       let entries = Array.isArray(data.entries) ? data.entries : [];
 
       // Fetch children for each expanded folder and splice them in beneath it.
@@ -2398,6 +2401,21 @@
     if (mapExpand) mapExpand.addEventListener('click', () => renderNoActiveRun('MAP preview je pripravený. Funkčný codebase map explorer bude ďalší krok.'));
     const rescanMap = document.querySelector('[data-rescan-map]');
     if (rescanMap) rescanMap.addEventListener('click', () => renderFolderTree(null, activeProject?.id).catch(() => {}));
+    const folderPath = document.querySelector('[data-folder-path]');
+    if (folderPath) {
+      folderPath.addEventListener('click', () => {
+        const fullPath = folderPath.dataset.fullPath || folderPath.textContent;
+        navigator.clipboard.writeText(fullPath).then(() => {
+          folderPath.classList.add('is-copied');
+          const original = folderPath.textContent;
+          folderPath.textContent = '✓ skopírované';
+          setTimeout(() => {
+            folderPath.classList.remove('is-copied');
+            folderPath.textContent = original;
+          }, 1200);
+        }).catch(() => {});
+      });
+    }
     applyConsoleMode();
     initLayoutControls();
     const promptInput = document.querySelector('[data-prompt-input]');

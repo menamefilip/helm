@@ -312,7 +312,7 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `append_event` — def, line 1006, span 8
 - `slugify` — def, line 1016, span 5
 
-## `shared-ui/app.js` — 2,540 lines
+## `shared-ui/app.js` — 2,558 lines
 
 - `localIsoDate` — function, line 71, span 15
 - `normalizeMode` — function, line 86, span 4
@@ -433,26 +433,26 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `stopLiveProgressPolling` — function, line 1854, span 8
 - `refreshDiff` — function, line 1862, span 42
 - `folderTreeRow` — function, line 1904, span 13
-- `renderFolderTree` — function, line 1917, span 55
-- `setSettingsOpen` — function, line 1972, span 7
-- `refreshSettings` — function, line 1979, span 11
-- `toggleSafetyPolicy` — function, line 1990, span 10
-- `updateTheme` — function, line 2000, span 11
-- `currentApiMode` — function, line 2011, span 4
-- `formatBytes` — function, line 2015, span 5
-- `escapeHtml` — function, line 2020, span 4
-- `hydrateState` — function, line 2024, span 45
-- `createNewChat` — function, line 2069, span 16
-- `createNewProject` — function, line 2085, span 17
-- `deleteProject` — function, line 2102, span 13
-- `deleteChat` — function, line 2115, span 12
-- `hydrateWorkspaceTree` — function, line 2127, span 15
-- `setProjectWorkspaceCollapsed` — function, line 2142, span 10
-- `setPanelHidden` — function, line 2152, span 10
-- `setAgentConsoleCollapsed` — function, line 2162, span 22
-- `initLayoutControls` — function, line 2184, span 105
-- `applyEnvBadge` — function, line 2289, span 155
-- `setupNotifications` — function, line 2444, span 11
-- `showBrowserNotification` — function, line 2455, span 7
-- `connectSSE` — function, line 2462, span 79
+- `renderFolderTree` — function, line 1917, span 58
+- `setSettingsOpen` — function, line 1975, span 7
+- `refreshSettings` — function, line 1982, span 11
+- `toggleSafetyPolicy` — function, line 1993, span 10
+- `updateTheme` — function, line 2003, span 11
+- `currentApiMode` — function, line 2014, span 4
+- `formatBytes` — function, line 2018, span 5
+- `escapeHtml` — function, line 2023, span 4
+- `hydrateState` — function, line 2027, span 45
+- `createNewChat` — function, line 2072, span 16
+- `createNewProject` — function, line 2088, span 17
+- `deleteProject` — function, line 2105, span 13
+- `deleteChat` — function, line 2118, span 12
+- `hydrateWorkspaceTree` — function, line 2130, span 15
+- `setProjectWorkspaceCollapsed` — function, line 2145, span 10
+- `setPanelHidden` — function, line 2155, span 10
+- `setAgentConsoleCollapsed` — function, line 2165, span 22
+- `initLayoutControls` — function, line 2187, span 105
+- `applyEnvBadge` — function, line 2292, span 170
+- `setupNotifications` — function, line 2462, span 11
+- `showBrowserNotification` — function, line 2473, span 7
+- `connectSSE` — function, line 2480, span 79
 

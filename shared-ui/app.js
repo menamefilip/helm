@@ -192,49 +192,29 @@
   }
 
   function selectProject(project) {
-    stopRuntimePolling();
-    activeProject = project;
-    activeChat = (project.chats || [])[0] || null;
-    document.querySelectorAll('.project').forEach(card => {
-      card.classList.toggle('active', card.dataset.projectSlug === project.slug);
-    });
-
+    if (!project) return;
+    activeProject = project; activeChat = null; activeMessages = []; activeRun = null;
+    document.querySelectorAll('[data-project-list] .project').forEach(node => node.classList.remove('active'));
     const activeName = document.querySelector('[data-active-project-name]');
-    if (activeName) activeName.textContent = project.name || project.slug || 'Projekt';
-
+    if (activeName) activeName.textContent = project.name || project.slug;
     const activePath = document.querySelector('[data-active-project-path]');
     if (activePath) activePath.textContent = `Aktívny workspace · ${projectWorkspacePath(project)}`;
-
-    const summary = document.querySelector('[data-bob-summary]');
-    if (summary) {
-      summary.textContent = `Som pripravený v projekte ${project.name || project.slug || 'Projekt'}. Vyber chat alebo napíš ďalšiu úlohu.`;
-    }
-
-    setMode(projectMode(project));
-    renderChats(project);
-    updateChatHeader();
-    expandedFolders.clear();
+    setMode(projectMode(project)); renderChats(project);
     renderRunEvents([]);
-    renderNoActiveRun();
     refreshMessages().catch(() => renderChatMessages([], 'Správy sa nepodarilo načítať.'));
     refreshProjectWorkspace().catch(() => renderProjectWorkspace(null));
     renderFolderTree(null, project?.id).catch(() => {});
     refreshContextMeter().catch(() => renderContextMeter(null));
-    refreshContextPacket().catch(() => renderContextPacket(null));
   }
-
   function selectChat(chat) {
-    stopRuntimePolling();
-    activeChat = chat;
+    if (!chat) return;
+    activeChat = chat; activeMessages = [];
     if (chat?.mode) setMode(chat.mode);
-    renderChats(activeProject);
-    updateChatHeader();
+    renderChats(activeProject); updateChatHeader();
     refreshMessages().catch(() => renderChatMessages([], 'Správy sa nepodarilo načítať.'));
     refreshLatestRun().catch(() => renderNoActiveRun('Active run API nedostupné.'));
     refreshContextMeter().catch(() => renderContextMeter(null));
-    refreshContextPacket().catch(() => renderContextPacket(null));
   }
-
   function updateChatHeader() {
     const title = document.querySelector('[data-chat-title]');
     if (title) title.textContent = activeChat?.title || 'Chat s Bobom';
@@ -251,30 +231,6 @@
     if (window.location.protocol === 'file:' || !activeChat) return renderContextMeter(null);
     const data = await apiFetch(`/api/chats/${activeChat.id}/context-meter`);
     renderContextMeter(data);
-  }
-
-  async function refreshContextPacket() {
-    if (window.location.protocol === 'file:' || !activeChat) return renderContextPacket(null);
-    const packet = await apiFetch(`/api/chats/${activeChat.id}/context-packet?max_chars=12000`);
-    renderContextPacket(packet);
-  }
-
-  function renderContextPacket(packet) {
-    const box = document.querySelector('[data-context-packet-box]');
-    if (!box) return;
-    if (!packet) {
-      box.replaceChildren(el('div', 'Vyber chat pre zobrazenie presného context packetu pred runtime.'));
-      return;
-    }
-    const head = el('div', '', 'context-packet-head');
-    head.append(el('b', `${packet.char_count || 0}/${packet.max_chars || 0} chars`), el('span', `${(packet.sections || []).length} sections`));
-    const rows = (packet.sections || []).map(section => {
-      const row = el('div', '', 'context-section-row');
-      const preview = String(section.content || '').slice(0, 260) || '—';
-      row.append(el('b', `${section.key || 'section'} · ${section.title || ''}`), el('code', preview));
-      return row;
-    });
-    box.replaceChildren(head, ...rows);
   }
 
   function renderContextMeter(data) {
@@ -628,51 +584,10 @@
   }
 
   function renderNoActiveRun(message = 'Žiadny aktívny run pre vybraný chat.') {
-    activeRun = null;
-    activeArtifacts = [];
-    activeRunStages = [];
-    activeTeamWorkflows = [];
-    selectedArtifact = null;
-    renderRunEvents([]);
-    renderTeamWorkflowPanel([], null);
-    const panel = document.querySelector('[data-active-run-panel]');
-    if (!panel) return;
-    panel.replaceChildren(
-      el('h3', 'Active run · artifacts'),
-      runRow('Status', 'none', 'b'),
-      runRow('Chat', activeChat?.title || 'nevybraný', 'code'),
-      el('div', message, 'gate')
-    );
+    activeRun = null; activeArtifacts = []; activeRunStages = [];
+    activeTeamWorkflows = []; selectedArtifact = null;
+    renderRunEvents([]); renderProgressPanel([], null);
   }
-
-  function renderActiveRun(run, artifacts = []) {
-    activeRun = run;
-    activeArtifacts = artifacts;
-    if (!artifacts.some(item => item.name === selectedArtifact?.name)) selectedArtifact = null;
-    if (!run) return renderNoActiveRun();
-    const panel = document.querySelector('[data-active-run-panel]');
-    if (!panel) return;
-    const children = [
-      el('h3', `Active run #${run.id} · stages + artifacts`),
-      runRow('Status', `${run.status || 'unknown'} · ${stageLabel(run.current_stage)}`, 'b'),
-      renderStageProgress(activeRunStages, run),
-      runRow('Mode', run.mode || '', 'code'),
-      runRow('TEAM', teamWorkflowSummary(activeTeamWorkflows), 'span'),
-      runRow('Workspace', run.artifact_path || (workspaceRoot ? workspaceRoot + '/runs/...' : ''), 'code'),
-      runRow('Prompt', (run.prompt || '').slice(0, 80), 'span')
-    ];
-
-    if (artifacts.length) {
-      artifacts.forEach(item => children.push(artifactButton(item)));
-    } else {
-      children.push(runRow('artifacts', 'nenačítané', 'span', 'artifact-row'));
-    }
-
-    children.push(renderArtifactEditor());
-
-    panel.replaceChildren(...children);
-  }
-
   function el(tag, text = '', className = '') {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -680,235 +595,9 @@
     return node;
   }
 
-  function runRow(label, value, valueTag = 'span', className = 'run-row') {
-    const row = el('div', '', className);
-    row.append(el('span', label), el(valueTag, value));
-    return row;
-  }
-
-  function renderStageProgress(stages = [], run = null) {
-    const fallback = ['input', 'plan', 'execute', 'review', 'final_output'].map(name => ({
-      name,
-      label: stageLabel(name),
-      status: name === (run?.current_stage || 'input') ? (run?.stage_status || 'active') : 'pending'
-    }));
-    const source = Array.isArray(stages) && stages.length ? stages : fallback;
-    const wrap = el('div', '', 'stage-progress');
-    source.forEach(stage => {
-      const chip = el('div', stage.label || stageLabel(stage.name), `stage-chip ${stage.status || 'pending'}`);
-      chip.dataset.stage = stage.name || '';
-      chip.title = `${stage.name || ''}: ${stage.status || 'pending'}`;
-      wrap.append(chip);
-    });
-    return wrap;
-  }
-
   function stageLabel(stage) {
     const labels = { input: 'Input', plan: 'Plan', execute: 'Execute', review: 'Review', final_output: 'Final output' };
     return labels[stage] || stage || 'Stage';
-  }
-
-  function teamWorkflowSummary(workflows = []) {
-    const workflow = workflows[0];
-    if (!workflow) return 'none';
-    const steps = Array.isArray(workflow.steps) ? workflow.steps : [];
-    const done = steps.filter(step => step.status === 'done').length;
-    const active = steps.find(step => step.status === 'active')?.role || workflow.current_role || 'team';
-    return `${workflow.title || 'TEAM'} · ${active} · ${done}/${steps.length || 0} done`;
-  }
-
-  function renderTeamWorkflowPanel(workflows = [], run = activeRun) {
-    const body = document.querySelector('[data-team-workflow-body]');
-    const count = document.querySelector('[data-team-workflow-count]');
-    if (!body) return;
-    const items = Array.isArray(workflows) ? workflows : [];
-    if (count) count.textContent = String(items.length);
-    if (!run) {
-      body.replaceChildren(el('div', 'Vyber alebo vytvor run pre TEAM workflow.', 'team-empty'));
-      return;
-    }
-    if (!items.length) {
-      const empty = el('div', 'Žiadny TEAM workflow pre tento run.', 'team-empty');
-      const create = el('button', 'Create TEAM skeleton', 'mini-action team-create');
-      create.type = 'button';
-      create.addEventListener('click', createTeamWorkflowTemplate);
-      body.replaceChildren(empty, create);
-      return;
-    }
-    const rows = [];
-    items.slice(0, 2).forEach(workflow => {
-      const wrap = el('div', '', 'team-workflow-card');
-      const head = el('div', '', 'team-workflow-head');
-      head.append(
-        el('b', workflow.title || `Workflow #${workflow.id}`),
-        el('span', `${workflow.current_role || 'team'} · ${workflow.status || 'active'}`)
-      );
-      wrap.append(head);
-      const steps = Array.isArray(workflow.steps) ? workflow.steps : [];
-      if (!steps.length) {
-        wrap.append(el('div', 'Bez krokov.', 'team-empty'));
-      } else {
-        steps.forEach(step => wrap.append(renderTeamStep(workflow, step)));
-      }
-      rows.push(wrap);
-    });
-    body.replaceChildren(...rows);
-  }
-
-  function renderTeamStep(workflow, step) {
-    const row = el('div', '', `team-step ${step.status || 'pending'}`);
-    row.dataset.teamStepRole = step.role || '';
-    row.dataset.teamStepStatus = step.status || '';
-    const meta = el('div', '', 'team-step-meta');
-    meta.append(el('span', String(step.role || 'role').toUpperCase()), el('span', step.status || 'pending'));
-    const title = el('b', step.title || 'TEAM step');
-    const notes = el('p', truncateMiddle(step.notes || 'No notes yet.', 120));
-    const bridge = el('div', '', 'agent-task-bridge');
-    bridge.dataset.agentTaskBridge = 'true';
-    bridge.append(
-      el('span', `agent: ${step.agent_status || 'queued'}`, 'agent-task-status'),
-      el('span', truncateMiddle(step.agent_goal || step.title || 'no assigned goal', 72), 'agent-task-goal')
-    );
-    const evidence = el('div', '', 'agent-task-evidence');
-    evidence.append(
-      el('span', step.self_report ? 'self-report ✓' : 'self-report —'),
-      el('span', step.verified_evidence ? 'verified evidence ✓' : 'verified evidence —')
-    );
-    const actions = el('div', '', 'team-step-actions');
-    ['active', 'done', 'blocked'].forEach(status => {
-      const button = el('button', status, 'mini-action');
-      button.type = 'button';
-      button.disabled = step.status === status;
-      button.addEventListener('click', () => updateTeamStepStatus(workflow.id, step.id, status));
-      actions.append(button);
-    });
-    row.append(meta, title, notes, bridge, evidence, actions);
-    return row;
-  }
-
-  async function createTeamWorkflowTemplate() {
-    if (window.location.protocol === 'file:' || !activeRun) return;
-    await apiFetch(`/api/runs/${activeRun.id}/team-workflow-template`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: `TEAM workflow for run #${activeRun.id}`, project_id: activeProject?.id || null })
-    });
-    await refreshLatestRun();
-  }
-
-  async function updateTeamStepStatus(workflowId, stepId, status) {
-    if (window.location.protocol === 'file:' || !workflowId || !stepId) return;
-    const agentStatus = status === 'done' ? 'done' : (status === 'blocked' ? 'failed' : (status === 'active' ? 'running' : 'queued'));
-    await apiFetch(`/api/team-workflows/${workflowId}/steps/${stepId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status, agent_status: agentStatus })
-    });
-    await refreshLatestRun();
-  }
-
-  function artifactButton(item) {
-    const row = el('button', '', 'artifact-row' + (selectedArtifact?.name === item.name ? ' active' : ''));
-    row.type = 'button';
-    row.dataset.artifactName = item.name || '';
-    row.append(el('code', item.name || 'artifact'), el('span', formatBytes(item.size)));
-    row.addEventListener('click', () => loadArtifact(item.name));
-    return row;
-  }
-
-  function renderArtifactEditor(status = '') {
-    const wrap = el('div', '', 'artifact-editor');
-    const head = el('div', '', 'artifact-editor-head');
-    const name = el('code', selectedArtifact?.name || 'Vyber artifact');
-    const save = el('button', 'Save', 'run-action primary');
-    save.type = 'button';
-    const editable = Boolean(selectedArtifact && EDITABLE_ARTIFACTS.has(selectedArtifact.name));
-    save.disabled = !editable;
-    save.title = editable ? 'Uložiť markdown artifact' : 'Read-only artifact';
-    save.addEventListener('click', saveArtifact);
-    head.append(name, save);
-
-    const textarea = document.createElement('textarea');
-    textarea.dataset.artifactEditor = 'true';
-    textarea.value = selectedArtifact?.content || '';
-    textarea.placeholder = 'Klikni na artifact pre načítanie obsahu…';
-    textarea.readOnly = !editable;
-
-    const statusText = status || artifactEditorStatusText(editable);
-    const versions = renderArtifactVersions();
-    wrap.append(head, textarea, el('div', statusText, 'editor-status'));
-    if (versions) wrap.append(versions);
-    return wrap;
-  }
-
-  function artifactEditorStatusText(editable) {
-    if (!selectedArtifact) return 'Read-only alebo zatiaľ nič nevybrané.';
-    const count = Array.isArray(selectedArtifact.versions) ? selectedArtifact.versions.length : 0;
-    const suffix = count === 1 ? '1 backup verzia' : `${count} backup verzií`;
-    return `${editable ? 'Editable markdown artifact' : 'Read-only artifact'} · ${suffix}.`;
-  }
-
-  function renderArtifactVersions() {
-    if (!selectedArtifact || !Array.isArray(selectedArtifact.versions)) return null;
-    const wrap = el('div', '', 'editor-status');
-    if (!selectedArtifact.versions.length) {
-      wrap.textContent = 'Verzie: zatiaľ žiadne backupy.';
-      return wrap;
-    }
-    const recent = selectedArtifact.versions.slice(-3).reverse();
-    wrap.textContent = `Verzie (${selectedArtifact.versions.length}): ${recent.map(version => `${version.timestamp || version.id} · ${formatBytes(version.size)}`).join(' | ')}`;
-    return wrap;
-  }
-
-  function artifactUrl(runId, artifactName) {
-    return `/api/runs/${runId}/artifacts/${String(artifactName).split('/').map(encodeURIComponent).join('/')}`;
-  }
-
-  function artifactVersionsUrl(runId, artifactName) {
-    return `/api/runs/${runId}/artifact-versions/${String(artifactName).split('/').map(encodeURIComponent).join('/')}`;
-  }
-
-  async function loadArtifact(name) {
-    if (window.location.protocol === 'file:' || !activeRun || !name) return;
-    selectedArtifact = { name, content: 'Načítavam…' };
-    renderActiveRun(activeRun, activeArtifacts);
-    try {
-      const artifact = await apiFetch(artifactUrl(activeRun.id, name));
-      selectedArtifact = { name: artifact.name || name, content: artifact.content || '', versions: [] };
-      if (EDITABLE_ARTIFACTS.has(selectedArtifact.name)) {
-        try {
-          const versionResponse = await apiFetch(artifactVersionsUrl(activeRun.id, selectedArtifact.name));
-          selectedArtifact.versions = versionResponse.versions || [];
-        } catch (_) {
-          selectedArtifact.versions = [];
-        }
-      }
-      renderActiveRun(activeRun, activeArtifacts);
-    } catch (error) {
-      selectedArtifact = { name, content: '' };
-      renderActiveRun(activeRun, activeArtifacts);
-      setEditorStatus(error.message || 'Artifact sa nepodarilo načítať.');
-    }
-  }
-
-  async function saveArtifact() {
-    if (window.location.protocol === 'file:' || !activeRun || !selectedArtifact) return;
-    if (!EDITABLE_ARTIFACTS.has(selectedArtifact.name)) return setEditorStatus('Tento artifact je read-only.');
-    const textarea = document.querySelector('[data-artifact-editor]');
-    const content = textarea?.value || '';
-    try {
-      await apiFetch(artifactUrl(activeRun.id, selectedArtifact.name), {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content })
-      });
-      const versionResponse = await apiFetch(artifactVersionsUrl(activeRun.id, selectedArtifact.name)).catch(() => ({ versions: selectedArtifact.versions || [] }));
-      selectedArtifact = { name: selectedArtifact.name, content, versions: versionResponse.versions || [] };
-      setEditorStatus(`Uložené · ${selectedArtifact.versions.length} backup verzií.`);
-      await refreshLatestRun();
-    } catch (error) {
-      setEditorStatus(error.message || 'Uloženie zlyhalo.');
-    }
   }
 
   function isRuntimeTerminalStatus(run) {
@@ -921,11 +610,6 @@
     const minutes = Math.floor(total / 60);
     const seconds = String(total % 60).padStart(2, '0');
     return minutes ? `${minutes}:${seconds}` : `${total}s`;
-  }
-
-  function setRuntimeProgress(message) {
-    const progress = document.querySelector('[data-runtime-progress]');
-    if (progress) progress.textContent = message;
   }
 
   function stopRuntimePolling() {
@@ -946,20 +630,16 @@
         return;
       }
       const elapsed = formatElapsed(Date.now() - runtimePollStartedAt);
-      setRuntimeProgress(`Bob beží… ${elapsed} · obnovujem status`);
       try {
         const run = await refreshLatestRun();
         await refreshMessages().catch(() => {});
         if (run && isRuntimeTerminalStatus(run)) {
           stopRuntimePolling();
-          setRuntimeProgress(`Bob hotový · ${run.status || 'done'} · ${elapsed}`);
           await refreshMessages().catch(() => {});
           await refreshProjectWorkspace().catch(() => {});
           await refreshContextMeter().catch(() => {});
-          await refreshContextPacket().catch(() => {});
         }
       } catch (error) {
-        setRuntimeProgress(`Polling zlyhal: ${error.message || 'API error'}`);
       }
     };
 
@@ -967,78 +647,41 @@
     runtimePollTimer = setInterval(tick, 2000);
   }
 
-  function setEditorStatus(message) {
-    const status = document.querySelector('.editor-status');
-    if (status) status.textContent = message;
-  }
-
   async function refreshLatestRun() {
     if (window.location.protocol === 'file:' || !activeChat) return renderNoActiveRun();
     const chatId = activeChat.id;
     const latest = await apiFetch(`/api/chats/${chatId}/runs/latest`);
     if (!activeChat || activeChat.id !== chatId) return;
-    if (!latest.run) {
-      renderNoActiveRun();
-      return null;
-    }
-    let artifacts = [];
-    let stages = [];
-    let teamWorkflows = [];
-    try {
-      const artifactResponse = await apiFetch(`/api/runs/${latest.run.id}/artifacts`);
-      artifacts = artifactResponse.artifacts || [];
-    } catch (_) {}
+    if (!latest.run) { renderNoActiveRun(); return null; }
     try {
       const stageResponse = await apiFetch(`/api/runs/${latest.run.id}/stages`);
-      stages = stageResponse.stages || [];
+      activeRunStages = stageResponse.stages || [];
       if (stageResponse.run) latest.run = stageResponse.run;
     } catch (_) {}
-    try {
-      if (activeProject?.id) {
-        const workflowResponse = await apiFetch(`/api/projects/${activeProject.id}/team-workflows?status=all`);
-        teamWorkflows = (workflowResponse.workflows || []).filter(workflow => workflow.run_id === latest.run.id);
-      }
-    } catch (_) {}
-    activeRunStages = stages;
-    activeTeamWorkflows = teamWorkflows;
     if (!activeChat || activeChat.id !== chatId) return null;
     try {
       const eventResponse = await apiFetch(`/api/runs/${latest.run.id}/events`);
       renderRunEvents(eventResponse.events || [], latest.run);
-    } catch (_) {
-      renderRunEvents([], latest.run);
-    }
-    renderActiveRun(latest.run, artifacts);
-    renderTeamWorkflowPanel(teamWorkflows, latest.run);
+    } catch (_) { renderRunEvents([], latest.run); }
     refreshTelegramSyncPanel().catch(() => {});
-    refreshDiff().catch(() => {});
     const liveStatus = String(latest.run.status || '');
-    if (liveStatus === 'running' || liveStatus === 'queued') {
-      startLiveProgressPolling();
-    } else {
-      stopLiveProgressPolling();
-      refreshLiveProgress().catch(() => {});
-    }
+    if (liveStatus === 'running' || liveStatus === 'queued') { startLiveProgressPolling(); }
+    else { stopLiveProgressPolling(); }
     return latest.run;
   }
-
   function renderRunEvents(events, run = null) {
     const useDemo = new URLSearchParams(window.location.search).has('consoleDemo');
     const rawEvents = useDemo ? DEMO_CONSOLE_EVENTS : (Array.isArray(events) ? events : []);
     const normalized = rawEvents.map(event => ({
-      ...event,
-      payload: event?.payload || safeParsePayload(event?.payload_json)
+      ...event, payload: event?.payload || safeParsePayload(event?.payload_json)
     }));
-    const displayRun = useDemo ? { id: 'demo', status: 'completed', mode: 'SOLO+CRITIC', prompt: 'Session health protocol + Agent Console redesign' } : run;
-    lastConsoleEvents = normalized;
-    lastConsoleRun = displayRun;
-    renderConsoleTask(normalized, displayRun);
-    renderThinkingPanel(normalized);
+    const displayRun = useDemo ? { id: 'demo', status: 'completed', mode: 'SOLO+CRITIC', prompt: 'Session health protocol' } : run;
+    lastConsoleEvents = normalized; lastConsoleRun = displayRun;
+    renderHeaderStatus(normalized, displayRun);
     renderToolbox(normalized, displayRun);
+    renderProgressPanel(normalized, displayRun);
     applyConsoleMode();
-    renderRunTimeline(normalized, displayRun);
   }
-
   function applyConsoleMode() {
     const mode = consoleMode === 'expert' ? 'expert' : 'basic';
     const panel = document.querySelector('[data-agent-console]');
@@ -1054,13 +697,9 @@
     document.querySelectorAll('[data-console-basic-only]').forEach(node => node.classList.toggle('is-hidden', mode !== 'basic'));
     document.querySelectorAll('[data-console-expert-only]').forEach(node => node.classList.toggle('is-hidden', mode !== 'expert'));
     applyConsoleActivityTab();
-    if (lastConsoleEvents.length || lastConsoleRun) {
-      renderToolbox(lastConsoleEvents, lastConsoleRun);
-    }
   }
-
-  const ACTIVITY_TABS = ['tools', 'actions', 'terminal'];
-  const ACTIVITY_TAB_TITLES = { tools: 'Tools', actions: 'Actions', terminal: 'Terminal' };
+  const ACTIVITY_TABS = ['tools', 'actions', 'terminal', 'thinking', 'diff'];
+  const ACTIVITY_TAB_TITLES = { tools: 'Tools', actions: 'Actions', terminal: 'Terminal', thinking: 'Thinking', diff: 'Diff' };
 
   function normalizeActivityTab(tab) {
     return ACTIVITY_TABS.includes(tab) ? tab : 'tools';
@@ -1075,21 +714,16 @@
     });
     const title = document.querySelector('[data-activity-title]');
     if (title) title.textContent = ACTIVITY_TAB_TITLES[consoleActivityTab] || 'Tools';
-
-    // Terminal replaces the activity feed rather than stacking below it, so the
-    // console never shows two scrolling lists at once.
     const isTerminal = consoleActivityTab === 'terminal';
+    const isDiff = consoleActivityTab === 'diff';
     const feed = document.querySelector('[data-activity-feed]');
     const terminal = document.querySelector('[data-terminal-output]');
-    if (feed) feed.hidden = isTerminal;
+    if (feed) feed.hidden = isTerminal || isDiff;
     if (terminal) terminal.hidden = !isTerminal;
-    if (isTerminal) {
-      setupTerminalScrollTracking();
-      refreshTerminalOutput().catch(() => {});
-    }
+    if (isTerminal) { setupTerminalScrollTracking(); refreshTerminalOutput().catch(() => {}); }
+    if (isDiff) { refreshDiffOutput().catch(() => {}); }
     syncTerminalPolling();
   }
-
   function setConsoleActivityTab(tab) {
     consoleActivityTab = normalizeActivityTab(tab);
     selectedConsoleEventKey = '';
@@ -1201,81 +835,6 @@
     applyConsoleMode();
   }
 
-  function renderThinkingPanel(events) {
-    const feed = document.querySelector('[data-thinking-feed]');
-    const count = document.querySelector('[data-thinking-count]');
-    if (!feed) return;
-    const thinking = events.filter(isThinkingEvent).slice(-3);
-    if (count) count.textContent = String(thinking.length);
-    if (!thinking.length) {
-      feed.replaceChildren(thinkingRow('idle', 'Bez thinking summary eventov. Runtime má posielať safe summary, nie raw chain-of-thought.'));
-      return;
-    }
-    feed.replaceChildren(...thinking.map(event => thinkingRow(eventTitle(event.type), payloadDetail(event) || event.payload?.message || 'thinking update')));
-  }
-
-  function thinkingRow(label, message) {
-    const row = el('div', '', 'thinking-row');
-    row.append(el('small', label), document.createTextNode(message));
-    return row;
-  }
-
-  function renderConsoleTask(events, run) {
-    const teamChip = document.querySelector('[data-status-team]');
-    if (teamChip) teamChip.textContent = run ? `TEAM ${teamWorkflowSummary(activeTeamWorkflows)}` : 'TEAM idle';
-    const task = document.querySelector('[data-console-task]');
-    if (!task) return;
-    const latestEvent = events[events.length - 1] || null;
-    const tools = events.filter(isToolCallEvent).length;
-    const actions = events.filter(isActionishEvent).length;
-    const status = normalizedRunStatus(run, events);
-    const running = ['queued', 'running'].includes(String(run?.status || '').toLowerCase());
-    const label = run ? `Bob práve robí · run #${run.id} · ${status.label}` : 'Bob práve robí';
-    const title = latestEvent ? eventTitle(latestEvent.type) : (run ? 'Run bez eventov' : 'Žiadny aktívny run');
-    const details = [];
-    if (run?.prompt) details.push(`Prompt: ${truncateMiddle(run.prompt, 90)}`);
-    if (latestEvent) details.push(`Latest: ${payloadDetail(latestEvent)}`);
-    const labelNode = el('small', label);
-    if (running) labelNode.append(el('span', '', 'running-pulse'));
-    task.replaceChildren(labelNode, el('b', title), el('p', details.join(' · ') || 'Vyber chat alebo vytvor nový run.'));
-
-    const dot = document.querySelector('[data-console-status-dot]');
-    if (dot) dot.className = `status-dot ${status.className}`;
-    const subline = document.querySelector('[data-console-subline]');
-    if (subline) {
-      const runtimePart = runtimePollRunId === run?.id ? ` · ${formatElapsed(Date.now() - runtimePollStartedAt)}` : '';
-      subline.textContent = `${status.label}${runtimePart} · ${run?.mode || currentApiMode() || 'SOLO'} · ${tools} tools · ${actions} actions`;
-    }
-  }
-
-  function renderRunTimeline(events, run) {
-    const timeline = document.querySelector('[data-run-timeline]');
-    if (!timeline) return;
-    const title = el('div', '', 'console-section-title');
-    const resultEvents = events.filter(isResultEvent).slice(-5);
-    const source = resultEvents.length ? resultEvents : events.filter(event => !isThinkingEvent(event) && !isToolishEvent(event)).slice(-3);
-    const count = el('span', String(source.length));
-    title.append(el('span', 'Progress'), count);
-    if (!source.length) {
-      const row = el('div', '', 'step');
-      row.append(el('div', '–', 'step-num'), stepBody('Žiadne run eventy', run ? `Run #${run.id} zatiaľ nemá result event.` : 'API hydratácia nenašla aktívny run.'));
-      timeline.replaceChildren(title, row);
-      return;
-    }
-    const running = ['queued', 'running'].includes(String(run?.status || '').toLowerCase());
-    const rows = source.map((event, index) => {
-      const isLatest = index === source.length - 1;
-      const row = el('div', '', 'step' + (isLatest && running ? ' run' : ' done'));
-      row.dataset.eventId = event.id || '';
-      row.dataset.eventType = event.type || '';
-      row.append(el('div', isLatest && running ? String(index + 1) : '✓', 'step-num'));
-      const detail = [payloadDetail(event), eventTime(event)].filter(Boolean).join(' · ');
-      row.append(stepBody(eventTitle(event.type), detail));
-      return row;
-    });
-    timeline.replaceChildren(title, ...rows);
-  }
-
   function renderToolbox(events, run) {
     const toolbox = document.querySelector('[data-toolbox]');
     const feed = document.querySelector('[data-activity-feed]');
@@ -1284,20 +843,24 @@
     applyConsoleActivityTab();
     const toolEvents = events.filter(isToolCallEvent);
     const actionEvents = events.filter(isActionishEvent);
-    const visibleEvents = consoleActivityTab === 'tools' ? toolEvents : actionEvents;
+    const thinkingEvents = events.filter(isThinkingEvent);
+    const visibleEvents = consoleActivityTab === 'tools' ? toolEvents
+      : consoleActivityTab === 'actions' ? actionEvents
+      : consoleActivityTab === 'thinking' ? thinkingEvents : [];
     const groups = groupToolEvents(visibleEvents).slice(consoleMode === 'expert' ? -10 : -8);
     const toolsCount = document.querySelector('[data-tools-tab-count]');
     const actionsCount = document.querySelector('[data-actions-tab-count]');
+    const thinkingCount = document.querySelector('[data-thinking-tab-count]');
     if (toolsCount) toolsCount.textContent = String(toolEvents.length);
     if (actionsCount) actionsCount.textContent = String(actionEvents.length);
+    if (thinkingCount) thinkingCount.textContent = String(thinkingEvents.length);
     if (count) count.textContent = String(visibleEvents.length);
     if (!groups.length) {
-      const row = el('button', '', 'activity-row');
-      row.type = 'button';
-      row.append(el('span', '·', 'activity-icon'), el('span', 'idle', 'activity-name'), el('span', consoleActivityTab === 'tools' ? 'no tool events' : 'no action events', 'activity-target'), el('span', '—', 'activity-count'));
-      feed.replaceChildren(row);
-      renderEventDetail(null);
-      return;
+      const row = el('button', '', 'activity-row'); row.type = 'button';
+      row.append(el('span', '·', 'activity-icon'), el('span', 'idle', 'activity-name'),
+        el('span', consoleActivityTab === 'thinking' ? 'no thinking events' : (consoleActivityTab === 'tools' ? 'no tool events' : 'no action events'), 'activity-target'),
+        el('span', '—', 'activity-count'));
+      feed.replaceChildren(row); return;
     }
     const selected = groups.find(group => group.key === selectedConsoleEventKey) || null;
     const rows = groups.map(group => {
@@ -1305,14 +868,10 @@
       const key = group.key;
       const item = el('div', '', 'activity-item');
       const row = el('button', '', 'activity-row' + (selectedConsoleEventKey === key ? ' is-active' : ''));
-      row.type = 'button';
-      row.dataset.eventKey = key;
-      row.append(
-        el('span', group.icon, 'activity-icon'),
-        el('span', group.name, 'activity-name'),
+      row.type = 'button'; row.dataset.eventKey = key;
+      row.append(el('span', group.icon, 'activity-icon'), el('span', group.name, 'activity-name'),
         el('span', group.target, 'activity-target'),
-        el('span', group.count > 1 ? `×${group.count}` : eventTag(event, run), 'activity-count')
-      );
+        el('span', group.count > 1 ? `×${group.count}` : eventTag(event, run), 'activity-count'));
       row.title = `${group.name}: ${group.target}`;
       row.addEventListener('click', () => {
         selectedConsoleEventKey = selectedConsoleEventKey === key ? '' : key;
@@ -1325,9 +884,81 @@
       return item;
     });
     feed.replaceChildren(...rows);
-    renderEventDetail(selected ? selected.events[selected.events.length - 1] : null, selected);
   }
 
+  function renderHeaderStatus(events, run) {
+    const teamChip = document.querySelector('[data-status-team]');
+    if (teamChip) teamChip.textContent = run ? `TEAM ${run.mode || 'idle'}` : 'TEAM idle';
+    const tools = events.filter(isToolCallEvent).length;
+    const actions = events.filter(isActionishEvent).length;
+    const status = normalizedRunStatus(run, events);
+    const running = ['queued', 'running'].includes(String(run?.status || '').toLowerCase());
+    const dot = document.querySelector('[data-console-status-dot]');
+    if (dot) dot.className = `status-dot ${status.className}`;
+    const subline = document.querySelector('[data-console-subline]');
+    if (subline) {
+      const runtimePart = runtimePollRunId === run?.id ? ` · ${formatElapsed(Date.now() - runtimePollStartedAt)}` : '';
+      subline.textContent = `${status.label}${runtimePart} · ${run?.mode || currentApiMode() || 'SOLO'} · ${tools} tools · ${actions} actions`;
+    }
+  }
+
+  function renderProgressPanel(events, run) {
+    const badge = document.querySelector('[data-progress-badge]');
+    const stageEl = document.querySelector('[data-stage-progress]');
+    const box = document.querySelector('[data-progress-box]');
+    if (!badge || !box) return;
+    if (!run) {
+      badge.textContent = 'idle'; badge.classList.remove('is-running');
+      if (stageEl) stageEl.innerHTML = '';
+      box.textContent = 'Zatiaľ žiadny bežiaci run.';
+      return;
+    }
+    const status = String(run.status || 'idle');
+    const running = status === 'running' || status === 'queued';
+    badge.textContent = `${status} · ${events.filter(isToolCallEvent).length} tools`;
+    badge.classList.toggle('is-running', running);
+    if (stageEl) {
+      const stages = ['input', 'plan', 'execute', 'review', 'output'];
+      const labels = { input: 'Input', plan: 'Plan', execute: 'Run', review: 'Check', output: 'Done' };
+      const currentIdx = stages.indexOf(run.current_stage || 'input');
+      stageEl.replaceChildren(...stages.map((stage, i) => {
+        const step = document.createElement('span');
+        step.className = 'stage-step';
+        step.textContent = labels[stage] || stage;
+        if (i < currentIdx || status === 'completed') step.classList.add('done');
+        else if (i === currentIdx) step.classList.add(running ? 'active' : 'done');
+        else step.classList.add('pending');
+        return step;
+      }));
+    }
+    const tail = String(run.stdout_tail || '').trim();
+    const resultEvents = events.filter(isResultEvent).slice(-3);
+    const lines = [];
+    if (tail) lines.push(tail);
+    resultEvents.forEach(e => lines.push(`✓ ${eventTitle(e.type)}`));
+    box.textContent = lines.join('\n') || 'Run beží, zatiaľ bez výstupu…';
+  }
+
+  async function refreshDiffOutput() {
+    const feed = document.querySelector('[data-activity-feed]');
+    if (!feed) return;
+    if (window.location.protocol === 'file:' || !activeRun) {
+      feed.innerHTML = '<div class="diff-empty">Žiadny aktívny run.</div>';
+      return;
+    }
+    try {
+      const data = await apiFetch(`/api/runs/${activeRun.id}/diff`);
+      const files = Array.isArray(data.files) ? data.files : [];
+      if (!data.available) { feed.innerHTML = '<div class="diff-empty">Git diff nie je dostupný.</div>'; return; }
+      if (!files.length) { feed.innerHTML = '<div class="diff-empty">Žiadne zmeny v repo.</div>'; return; }
+      feed.innerHTML = files.slice(0, 40).map(f =>
+        `<div class="diff-row"><span class="diff-path">${escapeHtml(f.path)}</span>` +
+        `<span class="diff-added">+${Number(f.added) || 0}</span>` +
+        `<span class="diff-removed">−${Number(f.removed) || 0}</span></div>`).join('');
+    } catch (error) {
+      feed.innerHTML = `<div class="diff-empty">Diff zlyhal: ${escapeHtml(error.message || 'error')}</div>`;
+    }
+  }
   function groupToolEvents(events) {
     const grouped = [];
     const byKey = new Map();
@@ -1346,16 +977,6 @@
       group.events.push(event);
     });
     return grouped;
-  }
-
-  function renderEventDetail(event, group = null) {
-    const detail = document.querySelector('[data-event-detail]');
-    if (!detail) return;
-    if (!event) {
-      detail.replaceChildren(el('b', 'Detail'), el('code', 'Klikni na tool/action event pre payload, cestu, čas a stav. Rovnakým klikom alebo close detail zavrieš.'));
-      return;
-    }
-    detail.replaceChildren(el('b', `${toolIcon(event)} ${toolName(event)}`), el('code', eventDetailText(event, group)));
   }
 
   function eventDetailText(event, group = null) {
@@ -1647,70 +1268,42 @@
     const prompt = (input?.value || '').trim();
     if (!prompt) return;
     if (handleSlashCommand(prompt)) {
-      if (input) { input.value = ''; input.style.height = 'auto'; }
-      return;
+      if (input) { input.value = ''; input.style.height = 'auto'; } return;
     }
     if (!activeChat) return;
     const chatId = activeChat.id;
     const button = document.querySelector('[data-send-run]');
     if (button) button.disabled = true;
     if (input) { input.value = ''; input.style.height = 'auto'; }
-    setWorkspaceView('chat');
-    appendLocalMessage('user', prompt);
+    setWorkspaceView('chat'); appendLocalMessage('user', prompt);
     renderTypingBubble('Bob run-loop sa spúšťa…');
     try {
       const tierOverride = consumeTierOverride();
       const runBody = { content: prompt, start_runtime: true, timeout_seconds: 900 };
       if (tierOverride) runBody.context_tier = tierOverride;
       const data = await apiFetch(`/api/chats/${chatId}/run-loop`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(runBody)
       });
       const run = data.run;
       const summary = document.querySelector('[data-bob-summary]');
-      if (summary && run) {
-        summary.textContent = `Run #${run.id} beží. Agent Console ukazuje reálny priebeh.`;
-      }
-      await refreshMessages().catch(() => {});
-      await refreshLatestRun();
+      if (summary && run) { summary.textContent = `Run #${run.id} beží. Agent Console ukazuje reálny priebeh.`; }
+      await refreshMessages().catch(() => {}); await refreshLatestRun();
       if (run) startLiveProgressPolling();
       if (run && data.runtime?.started) startRuntimePolling(run.id);
-      await refreshProjectWorkspace().catch(() => {});
-      await refreshContextMeter().catch(() => {});
-      await refreshContextPacket().catch(() => {});
-      if (run) await loadArtifact('run-contract.md').catch(() => loadArtifact('input.md').catch(() => {}));
+      await refreshProjectWorkspace().catch(() => {}); await refreshContextMeter().catch(() => {});
     } catch (error) {
       if (activeChat && activeChat.id === chatId) {
         activeMessages = activeMessages.filter(message => !message.pending);
-        renderChatMessages([
-          ...activeMessages,
-          { role: 'assistant', content: `Nepodarilo sa spustiť run-loop: ${error.message || 'runtime/API error'}`, created_at: new Date().toISOString() }
-        ]);
+        renderChatMessages([...activeMessages, { role: 'assistant', content: `Nepodarilo sa spustiť run-loop: ${error.message || 'runtime/API error'}`, created_at: new Date().toISOString() }]);
       }
       renderNoActiveRun(error.message || 'Run-loop sa nepodarilo vytvoriť/spustiť.');
-    } finally {
-      if (button) button.disabled = false;
-    }
+    } finally { if (button) button.disabled = false; }
   }
-
   async function apiFetch(url, options) {
     const response = await fetch(url, options);
     if (!response.ok) throw new Error(`API error ${response.status}`);
     return response.json();
-  }
-
-  function renderSafetyToggle(enabled) {
-    safetyPolicyEnabled = enabled !== false;
-    const button = document.querySelector('[data-safety-toggle]');
-    if (!button) return;
-    button.classList.toggle('is-on', safetyPolicyEnabled);
-    button.classList.toggle('is-off', !safetyPolicyEnabled);
-    button.textContent = safetyPolicyEnabled ? 'Safety ON' : 'Safety OFF';
-    button.setAttribute('aria-pressed', String(safetyPolicyEnabled));
-    button.title = safetyPolicyEnabled
-      ? 'Safety policy zapnutá: pred externou akciou sa pýtaj.'
-      : 'Safety policy vypnutá.';
   }
 
   function applyTheme(themeId = 'helm-default') {
@@ -1769,48 +1362,6 @@
   let liveProgressTimer = null;
   let liveProgressStartTime = null;
 
-  function renderLiveProgress(data) {
-    const box = document.querySelector('[data-live-progress-box]');
-    const badge = document.querySelector('[data-live-progress-badge]');
-    const stageEl = document.querySelector('[data-live-stage-progress]');
-    if (!box || !badge) return;
-    if (!data) {
-      box.textContent = 'Zatiaľ žiadny bežiaci run.';
-      badge.textContent = 'idle';
-      badge.classList.remove('is-running');
-      if (stageEl) stageEl.innerHTML = '';
-      liveProgressStartTime = null;
-      return;
-    }
-    const status = String(data.status || 'idle');
-    const running = status === 'running' || status === 'queued';
-
-    // Elapsed time tracking
-    if (running && !liveProgressStartTime) {
-      liveProgressStartTime = Date.now();
-    } else if (!running) {
-      liveProgressStartTime = null;
-    }
-    const elapsed = liveProgressStartTime ? Math.floor((Date.now() - liveProgressStartTime) / 1000) : 0;
-    const elapsedStr = elapsed > 0 ? `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}` : '0:00';
-
-    badge.textContent = data.waiting_for_tokens
-      ? `⏳ waiting · ${elapsedStr}`
-      : `${status} · ${data.tool_count || 0} tools · ${elapsedStr}`;
-    badge.classList.toggle('is-running', running);
-
-    // Stage progress visualization
-    if (stageEl) renderStageSteps(stageEl, data.current_stage, status);
-
-    // Tool summary + stdout tail
-    const tail = String(data.stdout_tail || '').trim();
-    const tools = Array.isArray(data.tools_recent) ? data.tools_recent : [];
-    const toolLines = tools.slice(-6).map(t => `· ${t.tool}${t.summary ? ' ' + t.summary : ''}`);
-    box.textContent = [toolLines.join('\n'), tail].filter(Boolean).join('\n\n')
-      || 'Run beží, zatiaľ bez výstupu…';
-    box.scrollTop = box.scrollHeight;
-  }
-
   function renderStageSteps(el, currentStage, runStatus) {
     const stages = ['input', 'plan', 'execute', 'review', 'output'];
     const labels = { input: 'Input', plan: 'Plan', execute: 'Run', review: 'Check', output: 'Done' };
@@ -1820,35 +1371,16 @@
       step.className = 'stage-step';
       step.textContent = labels[stage] || stage;
       if (i < currentIdx || runStatus === 'completed') step.classList.add('done');
-      else if (i === currentIdx) step.classList.add(active(runStatus) ? 'active' : 'done');
+      else if (i === currentIdx) step.classList.add((runStatus === 'running' || runStatus === 'queued') ? 'active' : 'done');
       else step.classList.add('pending');
       return step;
     }));
   }
 
-  function active(status) {
-    return status === 'running' || status === 'queued';
-  }
-
-  async function refreshLiveProgress() {
-    if (window.location.protocol === 'file:' || !activeRun) {
-      renderLiveProgress(null);
-      return;
-    }
-    try {
-      const data = await apiFetch(`/api/runs/${activeRun.id}/live`);
-      renderLiveProgress(data);
-      const status = String(data.status || '');
-      if (status !== 'running' && status !== 'queued') stopLiveProgressPolling();
-    } catch (_) {
-      stopLiveProgressPolling();
-    }
-  }
-
   function startLiveProgressPolling() {
     stopLiveProgressPolling();
-    refreshLiveProgress();
-    liveProgressTimer = setInterval(refreshLiveProgress, 2500);
+    
+
   }
 
   function stopLiveProgressPolling() {
@@ -1859,48 +1391,6 @@
   }
 
   // ── M16: diff view ──────────────────────────────────────────────────────
-  async function refreshDiff() {
-    const filesBox = document.querySelector('[data-diff-files]');
-    const patchBox = document.querySelector('[data-diff-patch]');
-    if (!filesBox) return;
-    if (window.location.protocol === 'file:' || !activeRun) {
-      filesBox.innerHTML = '<div class="diff-empty">Žiadny aktívny run.</div>';
-      if (patchBox) patchBox.textContent = '';
-      return;
-    }
-    try {
-      const data = await apiFetch(`/api/runs/${activeRun.id}/diff`);
-      const files = Array.isArray(data.files) ? data.files : [];
-      if (!data.available) {
-        filesBox.innerHTML = '<div class="diff-empty">Git diff nie je dostupný.</div>';
-        if (patchBox) patchBox.textContent = '';
-        return;
-      }
-      if (!files.length) {
-        filesBox.innerHTML = '<div class="diff-empty">Žiadne zmeny v repo.</div>';
-        if (patchBox) patchBox.textContent = '';
-        return;
-      }
-      filesBox.innerHTML = files.slice(0, 40).map(f => `
-        <div class="diff-row">
-          <span class="diff-path">${escapeHtml(f.path)}</span>
-          <span class="diff-added">+${Number(f.added) || 0}</span>
-          <span class="diff-removed">−${Number(f.removed) || 0}</span>
-        </div>`).join('');
-      if (patchBox) {
-        patchBox.textContent = String(data.patch || '')
-          + (data.truncated ? '\n\n… (diff skrátený)' : '');
-      }
-    } catch (error) {
-      filesBox.innerHTML = `<div class="diff-empty">Diff zlyhal: ${escapeHtml(error.message || 'error')}</div>`;
-    }
-  }
-
-  // ── M21: live folder tree in the left sidebar ───────────────────────────
-  // Replaces the M16 MAP-tab tree, which rendered the same /api/workspace/tree
-  // data and became pure duplication once the sidebar tree went live.
-  const expandedFolders = new Set();
-
   function folderTreeRow(entry, isExpanded) {
     const indent = Math.max(0, (Number(entry.depth) || 1) - 1) * 12;
     const isDir = entry.type === 'dir';
@@ -1991,23 +1481,11 @@
 
   async function refreshSettings() {
     if (window.location.protocol === 'file:') {
-      renderSafetyToggle(true);
       renderAppearanceSettings({ theme_id: localStorage.getItem('helm.themeId') || 'helm-default' });
       return;
     }
     const settings = await apiFetch('/api/settings');
-    renderSafetyToggle(settings.safety_policy_enabled);
     renderAppearanceSettings(settings);
-  }
-
-  async function toggleSafetyPolicy() {
-    if (window.location.protocol === 'file:') return;
-    const settings = await apiFetch('/api/settings', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ safety_policy_enabled: !safetyPolicyEnabled })
-    });
-    renderSafetyToggle(settings.safety_policy_enabled);
   }
 
   async function updateTheme(themeId) {
@@ -2039,22 +1517,17 @@
     const response = await fetch(`/api/state?mode=${encodeURIComponent(apiMode)}`);
     if (!response.ok) throw new Error('State API unavailable');
     const state = await response.json();
-
     const projectList = document.querySelector('[data-project-list]');
     if (projectList) {
       const title = projectList.querySelector('.section-title-row') || projectList.querySelector('.section-title');
       const children = title ? [title] : [];
       if (Array.isArray(state.projects) && state.projects.length) {
         children.push(...state.projects.map(project => renderProject(project, preferredProjectSlug || state.active_project_slug)));
-      } else {
-        children.push(el('div', 'Žiadne projekty v tomto móde · klikni + folder', 'project'));
-      }
+      } else { children.push(el('div', 'Žiadne projekty v tomto móde · klikni + folder', 'project')); }
       projectList.replaceChildren(...children);
     }
-
     if (!Array.isArray(state.projects) || state.projects.length === 0) {
-      activeProject = null;
-      activeChat = null;
+      activeProject = null; activeChat = null;
       const activeName = document.querySelector('[data-active-project-name]');
       if (activeName) activeName.textContent = `Žiadny projekt · ${MODE_NAMES[currentUiMode] || currentUiMode}`;
       const activePath = document.querySelector('[data-active-project-path]');
@@ -2063,36 +1536,48 @@
       if (summary) summary.textContent = 'V tomto móde zatiaľ nemáš žiadny projekt. Klikni + folder a vytvor nový workspace.';
       activeMessages = [];
       renderChatMessages([], 'V tomto móde zatiaľ nie je projekt. Vytvor + folder.');
-      renderChats({ chats: [] });
-      renderNoActiveRun('V tomto móde zatiaľ nie je projekt. Vytvor + folder.');
-      renderProjectWorkspace(null);
+      renderChats({ chats: [] }); renderRunEvents([]); renderProjectWorkspace(null);
       return;
     }
-
     const nextProject = state.projects.find(project => project.slug === preferredProjectSlug)
-      || state.projects.find(project => project.slug === state.active_project_slug)
-      || state.projects[0];
+      || state.projects.find(project => project.slug === state.active_project_slug) || state.projects[0];
     selectProject(nextProject);
     if (preferredChatId) {
       const nextChat = (nextProject.chats || []).find(chat => chat.id === preferredChatId);
       if (nextChat) selectChat(nextChat);
     }
   }
-
   async function createNewChat() {
     if (window.location.protocol === 'file:' || !activeProject) return;
     const title = window.prompt('Názov nového chatu:', 'Nový chat');
     if (!title || !title.trim()) return;
     try {
       const chat = await apiFetch(`/api/projects/${activeProject.id}/chats`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: title.trim(), mode: currentApiMode() })
       });
       await hydrateState(currentUiMode, activeProject.slug, chat.id);
-    } catch (error) {
-      renderNoActiveRun(error.message || 'Chat sa nepodarilo vytvoriť.');
-    }
+    } catch (error) { renderNoActiveRun(error.message || 'Chat sa nepodarilo vytvoriť.'); }
+  }
+  function openProjectModal() {
+    if (window.location.protocol === 'file:') return;
+    const modal = document.querySelector('[data-project-modal]');
+    const choices = document.querySelector('.project-modal-choices');
+    const browser = document.querySelector('[data-project-browser]');
+    if (!modal) return;
+    choices.hidden = false;
+    browser.hidden = true;
+    browserSelectedPath = '';
+    browserCurrentPath = '';
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeProjectModal() {
+    const modal = document.querySelector('[data-project-modal]');
+    if (!modal) return;
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden', 'true');
   }
 
   async function createNewProject() {
@@ -2101,14 +1586,81 @@
     if (!name || !name.trim()) return;
     try {
       const project = await apiFetch('/api/projects', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: name.trim(), mode_default: currentApiMode(), description: MODE_NAMES[currentUiMode] || '' })
       });
+      await hydrateState(currentUiMode, project.slug); hydrateWorkspaceTree().catch(() => {});
+    } catch (error) { renderNoActiveRun(error.message || 'Projekt sa nepodarilo vytvoriť.'); }
+  }
+  async function showDirectoryBrowser() {
+    const choices = document.querySelector('.project-modal-choices');
+    const browser = document.querySelector('[data-project-browser]');
+    if (!browser) return;
+    choices.hidden = true;
+    browser.hidden = false;
+    await browseTo('');
+  }
+
+  async function browseTo(path) {
+    const list = document.querySelector('[data-browser-list]');
+    const pathEl = document.querySelector('[data-browser-path]');
+    const upBtn = document.querySelector('[data-browser-up]');
+    if (!list) return;
+    list.replaceChildren(el('div', 'Načítavam...', 'browser-item'));
+    try {
+      const data = await apiFetch(`/api/browse${path ? '?path=' + encodeURIComponent(path) : ''}`);
+      browserCurrentPath = data.path;
+      browserSelectedPath = '';
+      if (pathEl) pathEl.textContent = data.path;
+      if (upBtn) upBtn.disabled = !data.parent;
+      list.replaceChildren();
+      if (data.directories.length === 0) {
+        list.appendChild(el('div', 'Žiadne podadresáre', 'browser-item'));
+      } else {
+        data.directories.forEach(dir => {
+          const item = el('div', '', 'browser-item');
+          item.dataset.path = dir.path;
+          item.append(el('span', '📁', 'icon'), el('span', dir.name));
+          item.addEventListener('click', () => {
+            document.querySelectorAll('.browser-item.selected').forEach(i => i.classList.remove('selected'));
+            item.classList.add('selected');
+            browserSelectedPath = dir.path;
+          });
+          item.addEventListener('dblclick', () => browseTo(dir.path));
+          list.appendChild(item);
+        });
+      }
+    } catch (error) {
+      list.replaceChildren(el('div', `Chyba: ${error.message}`, 'browser-item'));
+    }
+  }
+
+  async function browserGoUp() {
+    if (!browserCurrentPath) return;
+    try {
+      const data = await apiFetch(`/api/browse?path=${encodeURIComponent(browserCurrentPath)}`);
+      if (data.parent) {
+        await browseTo(data.parent);
+      }
+    } catch (_) {}
+  }
+
+  async function openSelectedFolder() {
+    const path = browserSelectedPath || browserCurrentPath;
+    const nameInput = document.querySelector('[data-browser-project-name]');
+    const name = nameInput?.value?.trim() || '';
+    if (!path) return;
+    try {
+      const project = await apiFetch('/api/projects/open', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path, name, mode_default: currentApiMode() })
+      });
+      closeProjectModal();
       await hydrateState(currentUiMode, project.slug);
       hydrateWorkspaceTree().catch(() => {});
     } catch (error) {
-      renderNoActiveRun(error.message || 'Projekt sa nepodarilo vytvoriť.');
+      renderNoActiveRun(error.message || 'Adresár sa nepodarilo otvoriť.');
     }
   }
 
@@ -2118,13 +1670,9 @@
     if (!confirmed) return;
     try {
       await apiFetch(`/api/projects/${project.id}`, { method: 'DELETE' });
-      await hydrateState(currentUiMode);
-      hydrateWorkspaceTree().catch(() => {});
-    } catch (error) {
-      renderNoActiveRun(error.message || 'Projekt sa nepodarilo zmazať.');
-    }
+      await hydrateState(currentUiMode); hydrateWorkspaceTree().catch(() => {});
+    } catch (error) { renderNoActiveRun(error.message || 'Projekt sa nepodarilo zmazať.'); }
   }
-
   async function deleteChat(chat) {
     if (window.location.protocol === 'file:' || !activeProject) return;
     const confirmed = window.confirm(`Naozaj chceš zmazať chat "${chat.title || chat.id}"?`);
@@ -2132,11 +1680,8 @@
     try {
       await apiFetch(`/api/projects/${activeProject.id}/chats/${chat.id}`, { method: 'DELETE' });
       await hydrateState(currentUiMode, activeProject.slug);
-    } catch (error) {
-      renderNoActiveRun(error.message || 'Chat sa nepodarilo zmazať.');
-    }
+    } catch (error) { renderNoActiveRun(error.message || 'Chat sa nepodarilo zmazať.'); }
   }
-
   async function hydrateWorkspaceTree() {
     const response = await fetch('/api/workspace/tree');
     if (!response.ok) throw new Error('Workspace API unavailable');
@@ -2343,9 +1888,29 @@
     });
 
     const newProjectButton = document.querySelector('[data-new-project]');
-    if (newProjectButton) newProjectButton.addEventListener('click', createNewProject);
+    if (newProjectButton) newProjectButton.addEventListener('click', openProjectModal);
     const newChatButton = document.querySelector('[data-new-chat]');
     if (newChatButton) newChatButton.addEventListener('click', createNewChat);
+
+    const projectModalClose = document.querySelector('[data-project-modal-close]');
+    if (projectModalClose) projectModalClose.addEventListener('click', closeProjectModal);
+    const projectModalOverlay = document.querySelector('[data-project-modal]');
+    if (projectModalOverlay) {
+      projectModalOverlay.addEventListener('click', event => {
+        if (event.target === projectModalOverlay) closeProjectModal();
+      });
+    }
+    const projectChoiceNew = document.querySelector('[data-project-choice-new]');
+    if (projectChoiceNew) projectChoiceNew.addEventListener('click', () => {
+      closeProjectModal();
+      createNewProject();
+    });
+    const projectChoiceOpen = document.querySelector('[data-project-choice-open]');
+    if (projectChoiceOpen) projectChoiceOpen.addEventListener('click', showDirectoryBrowser);
+    const browserUp = document.querySelector('[data-browser-up]');
+    if (browserUp) browserUp.addEventListener('click', () => browserGoUp());
+    const browserOpen = document.querySelector('[data-browser-open]');
+    if (browserOpen) browserOpen.addEventListener('click', () => openSelectedFolder().catch(() => {}));
 
     const saveContextButton = document.querySelector('[data-save-project-context]');
     if (saveContextButton) saveContextButton.addEventListener('click', () => saveProjectContext().catch(() => {}));
@@ -2374,12 +1939,7 @@
     }
 
     const sendButton = document.querySelector('[data-send-run]');
-    if (sendButton) sendButton.addEventListener('click', createMessageAndRun);
-    const packetButton = document.querySelector('[data-refresh-context-packet]');
-    if (packetButton) packetButton.addEventListener('click', () => refreshContextPacket().catch(() => renderContextPacket(null)));
-    const diffButton = document.querySelector('[data-refresh-diff]');
-    if (diffButton) diffButton.addEventListener('click', () => refreshDiff().catch(() => {}));
-    // M21: the MAP-tab tree refresh button is gone; the sidebar's `rescan map`
+    if (sendButton) sendButton.addEventListener('click', createMessageAndRun);    // M21: the MAP-tab tree refresh button is gone; the sidebar's `rescan map`
     // button now re-renders the folder tree.
     document.querySelectorAll('[data-console-mode]').forEach(button => {
       button.addEventListener('click', () => setConsoleMode(button.dataset.consoleMode));
@@ -2389,11 +1949,7 @@
     });
     const closeActivityButton = document.querySelector('[data-close-activity-detail]');
     if (closeActivityButton) closeActivityButton.addEventListener('click', closeActivityDetail);
-    applyConsoleMode();
-
-    const safetyButton = document.querySelector('[data-safety-toggle]');
-    if (safetyButton) safetyButton.addEventListener('click', () => toggleSafetyPolicy().catch(error => renderNoActiveRun(error.message || 'Safety toggle zlyhal.')));
-    document.querySelectorAll('[data-theme-select]').forEach(themeSelect => {
+    applyConsoleMode();    document.querySelectorAll('[data-theme-select]').forEach(themeSelect => {
       themeSelect.addEventListener('change', event => updateTheme(event.target.value).catch(error => renderNoActiveRun(error.message || 'Theme update zlyhal.')));
     });
     document.querySelectorAll('[data-workspace-tab]').forEach(tab => {
@@ -2517,7 +2073,6 @@
       );
       // Refresh UI if this is the active run
       if (lastConsoleRun && lastConsoleRun.id === data.run_id) {
-        refreshLiveProgress();
         refreshTerminalOutput().catch(() => {});
       }
     });
@@ -2530,7 +2085,6 @@
         `run-${data.run_id}`
       );
       if (lastConsoleRun && lastConsoleRun.id === data.run_id) {
-        refreshLiveProgress();
         refreshTerminalOutput().catch(() => {});
       }
     });
@@ -2548,7 +2102,6 @@
       const data = JSON.parse(e.data);
       // Don't notify for this — it's expected, just update UI
       if (lastConsoleRun && lastConsoleRun.id === data.run_id) {
-        refreshLiveProgress();
       }
     });
 

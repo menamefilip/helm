@@ -1,8 +1,8 @@
 # HELM_SYSTEM_MAP
 
-Generated: 2026-08-22 15:37:49
+Generated: 2026-08-22 20:12:27
 Project: HELM
-Root: `/home/filip/bob-workspace`
+Root: `/home/filip/ObsidianVault/helm/dev`
 
 ## First-Stop Files
 
@@ -22,9 +22,9 @@ Root: `/home/filip/bob-workspace`
 ## Safe Read Policy
 
 Never read whole by default:
-- `app/main.py` — 160145 bytes
-- `shared-ui/app.js` — 117967 bytes
-- `tests/test_api.py` — 131554 bytes
+- `app/main.py` — 162995 bytes
+- `shared-ui/app.js` — 100586 bytes
+- `tests/test_api.py` — 135000 bytes
 
 ## Suggested Tool Profile
 
@@ -35,5 +35,5 @@ Never read whole by default:
 ## Regeneration
 
 ```bash
-python3 /home/filip/.hermes/scripts/codebase_index_profile.py --root /home/filip/bob-workspace --project-name 'HELM' --docs-dir /home/filip/bob-workspace/docs --prefix HELM
+python3 /home/filip/.hermes/scripts/codebase_index_profile.py --root /home/filip/ObsidianVault/helm/dev --project-name 'HELM' --docs-dir /home/filip/ObsidianVault/helm/dev/docs --prefix HELM
 ```

@@ -93,12 +93,12 @@ class TestTerminalUiWiring:
         assert "renderTerminalOutput" in js
 
     def test_stage_progress_ui_exists(self):
-        """M24: stage progress stepper in live progress panel."""
+        """Stage progress stepper in progress panel."""
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
         html = (root / "shared-ui" / "index.html").read_text(encoding="utf-8")
         js = (root / "shared-ui" / "app.js").read_text(encoding="utf-8")
         css = (root / "shared-ui" / "styles.css").read_text(encoding="utf-8")
-        assert 'data-live-stage-progress' in html
-        assert "renderStageProgress" in js
+        assert 'data-stage-progress' in html
+        assert "renderProgressPanel" in js
         assert ".stage-progress" in css

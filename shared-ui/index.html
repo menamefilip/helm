@@ -187,7 +187,6 @@
     <div class="console-head">
       <div class="console-title">
         <h3><span class="status-dot idle" data-console-status-dot></span>AGENT CONSOLE</h3>
-        <div class="rpg-console-name"><span>BOB</span><span class="status-dot" title="Bob active"></span></div>
         <div class="console-subline" data-console-subline>Idle · SOLO · 0 actions</div>
         <div class="mini-status-strip" data-agent-status-strip><span class="mini-status-chip" data-status-telegram>TG sync —</span><span class="mini-status-chip" data-status-memory>MEM local</span><span class="mini-status-chip" data-status-team>TEAM idle</span></div>
       </div>
@@ -195,33 +194,18 @@
         <button data-console-mode="basic" class="is-active" type="button" aria-selected="true">Basic</button>
         <button data-console-mode="expert" type="button" aria-selected="false">Expert</button>
       </div>
-      <button class="safety-toggle is-on" data-safety-toggle data-console-expert-only type="button" aria-pressed="true" title="Zapne/vypne approval safety policy">Safety ON</button>
       <button class="mini-action collapse-toggle" data-toggle-agent-console type="button" aria-expanded="true">›</button>
     </div>
 
-      <div class="console-body" data-console-expert-compact>
-      <div class="expert-compact-grid" data-console-expert-only>
-        <span>Expert compact</span><span data-agent-task-bridge>agent task bridge</span>
-      </div>
-      <div class="console-section task" data-console-task>
-        <small>Bob práve robí</small>
-        <b>Žiadny aktívny run</b>
-        <p>Vyber chat alebo pošli prompt. Tu bude aktuálny stav agenta, nie text chat.</p>
-      </div>
-
-      <div class="console-section team-workflow-panel" data-team-workflow-panel data-console-expert-only>
-        <div class="console-section-title"><span>TEAM Workflow</span><span data-team-workflow-count>0</span></div>
-        <div class="team-workflow-body" data-team-workflow-body>
-          <div class="team-empty">Žiadny TEAM workflow pre aktívny run.</div>
-        </div>
-      </div>
-
+    <div class="console-body">
       <div class="console-section toolbox" data-toolbox>
         <div class="console-section-title"><span data-activity-title>Tools</span><span data-tool-count>0</span></div>
         <div class="activity-tabs" role="tablist" aria-label="Console activity filter">
           <button class="is-active" data-console-activity-tab="tools" type="button" role="tab" aria-selected="true">Tools <span data-tools-tab-count>0</span></button>
           <button data-console-activity-tab="actions" type="button" role="tab" aria-selected="false">Actions <span data-actions-tab-count>0</span></button>
           <button data-console-activity-tab="terminal" type="button" role="tab" aria-selected="false">Terminal <span data-terminal-tab-count>0</span></button>
+          <button data-console-activity-tab="thinking" type="button" role="tab" aria-selected="false">Thinking <span data-thinking-tab-count>0</span></button>
+          <button data-console-activity-tab="diff" data-console-expert-only type="button" role="tab" aria-selected="false">Diff <span data-diff-tab-count>0</span></button>
           <button class="activity-close" data-close-activity-detail type="button" title="Zavrieť otvorené detaily">close</button>
         </div>
         <pre class="terminal-output" data-terminal-output hidden>Žiadny runtime výstup.</pre>
@@ -235,48 +219,42 @@
         </div>
       </div>
 
-      <div class="console-section live-progress-panel" data-live-progress-panel>
-        <div class="console-section-title"><span>Live progress</span><span data-live-progress-badge>idle</span></div>
-        <div class="stage-progress" data-live-stage-progress></div>
-        <pre class="live-progress-box" data-live-progress-box>Zatiaľ žiadny bežiaci run.</pre>
+      <div class="console-section progress-panel" data-progress-panel>
+        <div class="console-section-title"><span>Progress</span><span data-progress-badge>idle</span></div>
+        <div class="stage-progress" data-stage-progress></div>
+        <pre class="progress-box" data-progress-box>Zatiaľ žiadny bežiaci run.</pre>
       </div>
-
-      <div class="console-section diff-panel" data-diff-panel>
-        <div class="console-section-title"><span>Diff</span><span class="diff-scope-note">repo</span><button class="mini-action" data-refresh-diff type="button">refresh</button></div>
-        <div class="diff-files" data-diff-files><div class="diff-empty">Žiadne zmeny v repo.</div></div>
-        <pre class="diff-patch" data-diff-patch data-console-expert-only></pre>
-      </div>
-
-      <div class="console-section" data-thinking-panel>
-        <div class="console-section-title"><span>Thinking</span><span data-thinking-count>0</span></div>
-        <div class="thinking-feed" data-thinking-feed><div class="thinking-row"><small>idle</small>Bez thinking summary eventov.</div></div>
-      </div>
-
-      <div class="console-section" data-context-packet-panel data-console-expert-only>
-        <div class="console-section-title"><span>Context Packet</span><button class="mini-action" data-refresh-context-packet type="button">refresh</button></div>
-        <div class="context-packet-box" data-context-packet-box><div>Vyber chat pre zobrazenie presného context packetu pred runtime.</div></div>
-      </div>
-
-      <div class="detail-drawer" data-event-detail data-console-expert-only>
-        <b>Detail</b>
-        <code>Klikni na tool/action event pre payload, cestu, čas a stav. Rovnakým klikom alebo close detail zavrieš.</code>
-      </div>
-
-      <div class="console-section active-run-panel" data-active-run-panel data-console-expert-only>
-        <h3>Active run · artifacts</h3>
-        <div class="run-row"><span>Status</span><b>none</b></div>
-        <div class="gate">Run artifacts sa zobrazia po prepare kroku.</div>
-      </div>
-
-      <div class="console-section timeline progress" data-run-timeline>
-        <div class="console-section-title"><span>Progress</span><span>0</span></div>
-        <div class="step"><div class="step-num">–</div><div><h4>Žiadne run eventy</h4><p>Tooly, runtime a verifikácia sa zobrazia po spustení agenta.</p></div></div>
-      </div>
-
     </div>
 
   </aside>
 
+</div>
+
+<div class="modal-overlay" data-project-modal aria-hidden="true">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="project-modal-title">
+    <header>
+      <h2 id="project-modal-title">Nový projekt</h2>
+      <button class="modal-close" data-project-modal-close type="button" aria-label="Zavrieť">×</button>
+    </header>
+    <div class="modal-body" data-project-modal-body>
+      <div class="project-modal-choices">
+        <button class="btn-primary" data-project-choice-new type="button">+ Vytvoriť nový projekt</button>
+        <button class="btn-secondary" data-project-choice-open type="button">⇧ Otvoriť existujúci adresár</button>
+      </div>
+      <div class="project-browser" data-project-browser hidden>
+        <div class="browser-nav">
+          <button class="mini-action" data-browser-up type="button">↑ Hore</button>
+          <span class="browser-path" data-browser-path></span>
+        </div>
+        <div class="browser-list" data-browser-list></div>
+        <div class="browser-form">
+          <label for="browser-project-name">Názov projektu (voliteľné)</label>
+          <input id="browser-project-name" type="text" data-browser-project-name placeholder="Použije sa názov adresára" />
+          <button class="btn-primary" data-browser-open type="button">Otvoriť tento adresár</button>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div class="settings-overlay" data-settings-overlay aria-hidden="true">

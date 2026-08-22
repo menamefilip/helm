@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-08-22 15:37:49
+Generated: 2026-08-22 20:12:27
 Project: HELM
 
 ## Backend Routes Detected
@@ -41,6 +41,8 @@ Project: HELM
 - `POST /api/projects/{project_id}/chats` — defined in `app/main.py`
 - `DELETE /api/projects/{project_id}/chats/{chat_id}` — defined in `app/main.py`
 - `DELETE /api/projects/{project_id}` — defined in `app/main.py`
+- `GET /api/browse` — defined in `app/main.py`
+- `POST /api/projects/open` — defined in `app/main.py`
 - `GET /api/projects/{project_id}/workspace` — defined in `app/main.py`
 - `PUT /api/projects/{project_id}/context` — defined in `app/main.py`
 - `POST /api/projects/{project_id}/goals` — defined in `app/main.py`
@@ -88,6 +90,7 @@ Project: HELM
 
 ## Frontend/API Calls Detected
 
+- `/api/browse` — called from `app/main.py`
 - `/api/chats/{chat_id}/context-meter` — called from `app/main.py`
 - `/api/chats/{chat_id}/context-packet` — called from `app/main.py`
 - `/api/chats/{chat_id}/messages` — called from `app/main.py`
@@ -108,6 +111,7 @@ Project: HELM
 - `/api/memory` — called from `app/main.py`
 - `/api/memory/{memory_id}` — called from `app/main.py`
 - `/api/projects` — called from `app/main.py`
+- `/api/projects/open` — called from `app/main.py`
 - `/api/projects/{project_id}` — called from `app/main.py`
 - `/api/projects/{project_id}/chats` — called from `app/main.py`
 - `/api/projects/{project_id}/chats/{chat_id}` — called from `app/main.py`
@@ -156,12 +160,14 @@ Project: HELM
 - `/api/context/classify` — called from `shared-ui/app.js`
 - `/api/events/stream` — called from `shared-ui/app.js`
 - `/api/projects` — called from `shared-ui/app.js`
+- `/api/projects/open` — called from `shared-ui/app.js`
 - `/api/settings` — called from `shared-ui/app.js`
 - `/api/telegram/inbox` — called from `shared-ui/app.js`
 - `/api/telegram/sync` — called from `shared-ui/app.js`
 - `/api/workspace/tree` — called from `shared-ui/app.js`
 - `/health` — called from `shared-ui/app.js`
 - `/api/approvals` — called from `tests/test_api.py`
+- `/api/browse` — called from `tests/test_api.py`
 - `/api/chats/999999/context-packet` — called from `tests/test_api.py`
 - `/api/chats/{chat_id}/context-meter` — called from `tests/test_api.py`
 - `/api/chats/{chat_id}/context-packet` — called from `tests/test_api.py`
@@ -180,6 +186,7 @@ Project: HELM
 - `/api/goals/visions` — called from `tests/test_api.py`
 - `/api/memory` — called from `tests/test_api.py`
 - `/api/projects` — called from `tests/test_api.py`
+- `/api/projects/open` — called from `tests/test_api.py`
 - `/api/projects/{project_id}` — called from `tests/test_api.py`
 - `/api/projects/{project_id}/chats` — called from `tests/test_api.py`
 - `/api/projects/{project_id}/chats/{new_id}` — called from `tests/test_api.py`

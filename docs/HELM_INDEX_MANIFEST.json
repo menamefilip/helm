@@ -1,17 +1,17 @@
 {
   "project": "HELM",
-  "root": "/home/filip/bob-workspace",
-  "docs_dir": "/home/filip/bob-workspace/docs",
-  "generated_at": "2026-08-22 15:37:49",
-  "files_scanned": 50,
-  "routes_detected": 80,
-  "fetches_detected": 119,
+  "root": "/home/filip/ObsidianVault/helm/dev",
+  "docs_dir": "/home/filip/ObsidianVault/helm/dev/docs",
+  "generated_at": "2026-08-22 20:12:27",
+  "files_scanned": 47,
+  "routes_detected": 82,
+  "fetches_detected": 124,
   "tables_detected": 25,
   "large_files": 3,
   "outputs": [
-    "/home/filip/bob-workspace/docs/HELM_CONTEXT.md",
-    "/home/filip/bob-workspace/docs/FILE_INDEX.md",
-    "/home/filip/bob-workspace/docs/API_INDEX.md",
-    "/home/filip/bob-workspace/docs/HELM_SYSTEM_MAP.md"
+    "/home/filip/ObsidianVault/helm/dev/docs/HELM_CONTEXT.md",
+    "/home/filip/ObsidianVault/helm/dev/docs/FILE_INDEX.md",
+    "/home/filip/ObsidianVault/helm/dev/docs/API_INDEX.md",
+    "/home/filip/ObsidianVault/helm/dev/docs/HELM_SYSTEM_MAP.md"
   ]
 }

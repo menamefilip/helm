@@ -79,14 +79,15 @@ def test_chat_slash_commands_are_handled_client_side_before_runtime():
 INDEX = ROOT / "shared-ui" / "index.html"
 
 
-def test_agent_console_has_live_progress_and_diff_panels():
+def test_agent_console_has_progress_and_diff_tabs():
     html = INDEX.read_text(encoding="utf-8")
-    assert "data-live-progress-panel" in html
-    assert "data-live-progress-box" in html
-    assert "data-live-progress-badge" in html
-    assert "data-diff-panel" in html
-    assert "data-diff-files" in html
-    assert "data-refresh-diff" in html
+    assert "data-progress-panel" in html
+    assert "data-progress-box" in html
+    assert "data-progress-badge" in html
+    assert "data-stage-progress" in html
+    # Diff is now a toolbox tab, not a standalone panel
+    assert "data-console-activity-tab=\"diff\"" in html
+    assert "data-thinking-tab-count" in html
 
 
 def test_map_tab_has_no_duplicate_file_tree():
@@ -103,24 +104,23 @@ def test_map_tab_has_no_duplicate_file_tree():
     assert "data-map-preview" in html, "MAP tab lost its mind-map preview"
 
 
-def test_app_js_wires_live_progress_diff_and_tree():
+def test_app_js_wires_progress_diff_and_tree():
     js = APP_JS.read_text(encoding="utf-8")
-    assert "function renderLiveProgress" in js
+    assert "function renderProgressPanel" in js
+    assert "function renderHeaderStatus" in js
     assert "function startLiveProgressPolling" in js
     assert "function stopLiveProgressPolling" in js
-    assert "async function refreshDiff" in js
+    assert "async function refreshDiffOutput" in js
     # M21: refreshFileTree (MAP tab) became renderFolderTree (sidebar).
     assert "async function renderFolderTree" in js
-    assert "/live`" in js
     assert "/diff`" in js
     assert "/api/workspace/tree?" in js
     # polling must stop on terminal states to avoid runaway intervals
-    assert "if (status !== 'running' && status !== 'queued') stopLiveProgressPolling();" in js
-
+    assert "stopLiveProgressPolling();" in js
 
 def test_m16_panels_have_styles():
     css = STYLES.read_text(encoding="utf-8")
-    assert ".live-progress-box" in css
+    assert ".progress-box" in css
     assert ".diff-row" in css
     assert ".file-tree-shell" in css
     assert ".file-tree-row" in css

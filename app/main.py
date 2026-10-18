@@ -40,6 +40,7 @@ from .schemas import (
     MemoryItemUpdate,
     MessageCreate,
     ProjectCreate,
+    ProjectOpen,
     ProjectContextUpdate,
     ProjectFileCreate,
     ProjectGoalCreate,
@@ -91,15 +92,15 @@ from .workspace import (
     workspace_tree,
 )
 
-DEFAULT_DB = Path(os.getenv("BOB_WORKSPACE_DB", "/home/filip/bob-workspace/data/workspace.db"))
-DEFAULT_WORKSPACE_ROOT = Path(os.getenv("HELM_WORKSPACE_ROOT", "/home/filip/helm"))
+DEFAULT_DB = Path(os.getenv("BOB_WORKSPACE_DB", str(Path.home() / "ObsidianVault" / "helm" / "dev" / "data" / "dev" / "workspace.db")))
+DEFAULT_WORKSPACE_ROOT = Path(os.getenv("HELM_WORKSPACE_ROOT", str(Path.home() / "ObsidianVault" / "helm" / "workspace-dev")))
 # UI source root. Overridable so Dev and Live can serve *different* UI files:
-# with this hardcoded to Bob-File-Share, both instances served the same app.js,
+# with this hardcoded to the shared UI mirror, both instances served the same app.js,
 # which silently defeated the dev/prod split for all UI work (an edit in the dev
 # repo either showed up on Live too, or -- once synced -- on neither).
-# Default stays Bob-File-Share for backwards compatibility.
+# Direct local runs/tests default to the shared UI mirror; systemd units override it per instance.
 SHARED_UI_ROOT = Path(
-    os.getenv("HELM_SHARED_UI_ROOT", "/home/filip/ObsidianVault/Bob-File-Share")
+    os.getenv("HELM_SHARED_UI_ROOT", str(Path.home() / "ObsidianVault" / "helm" / "ui"))
 )
 # Which instance is this? Dev (8791) and Live (8790) serve a visually identical
 # UI, so without this it is easy to act on the wrong one -- exactly the confusion
@@ -707,7 +708,63 @@ def create_app(
             conn.execute("DELETE FROM project_files WHERE project_id = ?", (project_id,))
             conn.execute("DELETE FROM project_stage_defaults WHERE project_id = ?", (project_id,))
             conn.execute("DELETE FROM projects WHERE id = ?", (project_id,))
+            # A project's root_path may be an imported user folder. Removing the
+            # Helm record must never recursively delete user-owned files.
             return {"deleted": True, "project_id": project_id}
+
+    @app.get("/api/browse")
+    def browse_directory(path: str | None = None):
+        """List subdirectories of a given path (restricted to home dir for security)."""
+        home = Path.home().resolve()
+        target = Path(path).expanduser().resolve() if path else home
+        # Security: restrict to home directory
+        try:
+            target.relative_to(home)
+        except ValueError:
+            raise HTTPException(status_code=403, detail="Cesta je mimo domáceho adresára")
+        if not target.exists():
+            raise HTTPException(status_code=404, detail="Adresár neexistuje")
+        if not target.is_dir():
+            raise HTTPException(status_code=400, detail="Cesta nie je adresár")
+        try:
+            entries = sorted(target.iterdir(), key=lambda e: (not e.is_dir(), e.name.lower()))
+            directories = [
+                {"name": e.name, "path": str(e), "is_dir": True}
+                for e in entries
+                if e.is_dir() and not e.name.startswith(".")
+            ]
+            return {"path": str(target), "parent": str(target.parent) if str(target.parent) != str(target) else None, "directories": directories}
+        except PermissionError:
+            raise HTTPException(status_code=403, detail="Prístup zamietnutý")
+
+    @app.post("/api/projects/open", status_code=201)
+    def open_existing_folder(body: ProjectOpen):
+        """Register an existing directory inside the user's home as a project."""
+        home = Path.home().resolve()
+        folder_path = Path(body.path).expanduser().resolve()
+        try:
+            relative_path = folder_path.relative_to(home)
+        except ValueError:
+            raise HTTPException(status_code=403, detail="Cesta je mimo domáceho adresára")
+        if not relative_path.parts:
+            raise HTTPException(status_code=403, detail="Domovský adresár nemožno otvoriť ako projekt")
+        if not folder_path.exists() or not folder_path.is_dir():
+            raise HTTPException(status_code=404, detail="Adresár neexistuje")
+        name = body.name or folder_path.name
+        with get_conn() as conn:
+            slug = _unique_project_slug(conn, name)
+            root_path = str(folder_path)
+            cur = conn.execute(
+                "INSERT INTO projects(name, slug, description, root_path, mode_default) VALUES (?, ?, ?, ?, ?)",
+                (name, slug, body.description or f"Existujúci adresár: {root_path}", root_path, body.mode_default),
+            )
+            project_id = cur.lastrowid
+            conn.execute(
+                "INSERT INTO chats(project_id, title, mode) VALUES (?, ?, ?)",
+                (project_id, "Main", body.mode_default),
+            )
+            row = conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
+            return row_to_dict(row)
 
     @app.get("/api/projects/{project_id}/workspace")
     def get_project_workspace(project_id: int):

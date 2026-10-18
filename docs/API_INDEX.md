@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-08-22 20:12:27
+Generated: 2026-10-18 11:31:52
 Project: HELM
 
 ## Backend Routes Detected
@@ -240,6 +240,7 @@ Project: HELM
 - `telegram_outbox` — referenced in `app/db.py`
 - `messages` — referenced in `tests/test_api.py`
 - `sessions` — referenced in `tests/test_api.py`
+- `records` — referenced in `tests/test_sqlite_backup.py`
 - `messages` — referenced in `tests/test_tool_harvest_fix.py`
 - `sessions` — referenced in `tests/test_tool_harvest_fix.py`
 

@@ -7,16 +7,20 @@ only recorded what had already been live for hours. There was no staging.
 
 ## Current topology
 
+Last verified: 2026-10-18. M27 hardening is in progress in Dev; no new Live release has been approved.
+
 | | Live | Dev |
 |---|---|---|
 | URL | http://home-server.tail2f547f.ts.net:8790/ | http://home-server.tail2f547f.ts.net:8791/ |
 | unit | `helm-live.service` | `helm-dev.service` |
-| code | `/home/filip/helm-live-src` (separate checkout) | `/home/filip/bob-workspace` (working repo) |
-| UI files | `/home/filip/helm-live-src/shared-ui` | `/home/filip/bob-workspace/shared-ui` |
-| database | `/home/filip/helm-live-data/workspace.db` | `<repo>/data/dev/workspace.db` |
-| workspace root | `/home/filip/helm-live` | `/home/filip/helm-dev` |
-| reload on edit | no — deploy required | yes (`--reload`) |
-| badge in UI | none | gold **HELM-DEV** next to the logo |
+| code | `/home/filip/ObsidianVault/helm/live` (separate checkout) | `/home/filip/ObsidianVault/helm/dev` (working repo) |
+| UI source | `/home/filip/ObsidianVault/helm/live/shared-ui` | `/home/filip/ObsidianVault/helm/dev/shared-ui` |
+| database | `/home/filip/ObsidianVault/helm/data/workspace.db` | `/home/filip/ObsidianVault/helm/dev/data/dev/workspace.db` |
+| workspace root | `/home/filip/ObsidianVault/helm/workspace-live` | `/home/filip/ObsidianVault/helm/workspace-dev` |
+| reload on edit | no — guarded deployment required | yes (`--reload`) |
+| shared UI mirror | not served directly | `/home/filip/ObsidianVault/helm/ui` (Syncthing target) |
+
+Code edits belong only in Dev. Live is a separate, read-only checkout; do not hand-edit it.
 
 Editing the dev repo can no longer affect Live: different checkout, different UI
 root, different DB. Verified by injecting a marker into `shared-ui/app.js` and
@@ -29,22 +33,24 @@ scripts/deploy_live.sh --dry-run   # show commits + files that would ship
 scripts/deploy_live.sh             # deploy
 ```
 
-The script refuses to run on a dirty tree (what you'd ship wouldn't be what you
-tested), backs up the live DB to `~/helm-backups/` first, checks out the dev
-repo's `HEAD` in the live checkout, restarts the unit, then verifies `/health`
-returned 200 — and dumps the journal if it didn't.
+The script refuses if either Dev or Live checkout is dirty; a dirty tree is never
+silently overwritten. It reads the current Dev branch locally (no remote push is
+required), fetches that commit into the Live checkout, creates a verified,
+WAL-consistent backup with SQLite's online backup API at
+`~/ObsidianVault/helm/backups/`, restarts the unit, then verifies `/health` is 200.
+`--dry-run` is read-only. Live deployment still requires Filip's explicit approval.
 
 ## Two things that matter
 
-**The DB is outside every git checkout.** `data/` is gitignored, so while the
-live DB lived at `<repo>/data/live/workspace.db` a `git clean -xfd` would have
-silently deleted real chat history. Code is recoverable from git; the DB is not.
-It is backed up to `~/helm-backups/` before every deploy.
+**The DB is outside every git checkout.** Live uses
+`~/ObsidianVault/helm/data/workspace.db`; Dev uses
+`~/ObsidianVault/helm/dev/data/dev/workspace.db`. The Live DB is backed up to
+`~/ObsidianVault/helm/backups/` before each approved deployment.
 
-**`HELM_SHARED_UI_ROOT` is why the split works for UI work.** `SHARED_UI_ROOT`
-used to be hardcoded to the Obsidian mirror, so both instances served the *same*
-`app.js` no matter which checkout they ran from — the split would have looked
-correct for backend changes while not existing at all for frontend changes.
+**UI roots are explicitly per-instance.** Live serves
+`~/ObsidianVault/helm/live/shared-ui`; Dev serves
+`~/ObsidianVault/helm/dev/shared-ui`. `~/ObsidianVault/helm/ui` is the shared
+Syncthing mirror, not the runtime root for either service.
 
 ## Verification
 

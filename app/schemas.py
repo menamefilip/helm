@@ -29,6 +29,13 @@ class ProjectCreate(BaseModel):
     description: str = ""
 
 
+class ProjectOpen(BaseModel):
+    path: str = Field(min_length=1)
+    name: str = Field(default="", max_length=80)
+    mode_default: str = Field(default="work", pattern="^(learning|work|sideproject)$")
+    description: str = ""
+
+
 class ProjectContextUpdate(BaseModel):
     content: str
 

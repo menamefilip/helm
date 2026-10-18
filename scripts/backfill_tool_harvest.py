@@ -48,7 +48,7 @@ from app.main import (  # noqa: E402
     _runtime_state_db_path,
 )
 
-DEFAULT_DB = Path(os.getenv("BOB_WORKSPACE_DB", "/home/filip/bob-workspace/data/live/workspace.db"))
+DEFAULT_DB = Path(os.getenv("BOB_WORKSPACE_DB", str(Path.home() / "ObsidianVault" / "helm" / "dev" / "data" / "live" / "workspace.db")))
 
 
 def _tool_count(conn, run_id: int) -> int:

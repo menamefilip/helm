@@ -1,5 +1,9 @@
 # Agent Console Basic / Expert plan
 
+## Roadmap status
+
+M26 Basic/Expert simplification is complete. The filters and role-lane grouping below are a **M28 candidate** after M27 project-folder safety and Dev/Live release-path hardening; do not start it before M27 closes.
+
 ## Goal
 
 Reduce right-panel noise while preserving power-user observability. The same Agent Console can switch between:

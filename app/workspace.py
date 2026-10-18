@@ -10,9 +10,9 @@ READABLE_ARTIFACTS = {"input.md", "run-contract.md", "plan.md", "output.md", "re
 WRITABLE_ARTIFACTS = {"input.md", "run-contract.md", "plan.md", "output.md", "review.md"}
 SAFE_ARTIFACTS = READABLE_ARTIFACTS
 DEFAULT_RUNTIME_CONTRACT_PATHS = [
-    Path("/home/filip/ObsidianVault/Agents/Bob/SOUL.md"),
-    Path("/home/filip/ObsidianVault/Agent-Shared/session-health-and-handoff.md"),
-    Path("/home/filip/ObsidianVault/Agent-Shared/AGENTS.md"),
+    Path.home() / "ObsidianVault" / "Agents" / "Bob" / "SOUL.md",
+    Path.home() / "ObsidianVault" / "Agent-Shared" / "session-health-and-handoff.md",
+    Path.home() / "ObsidianVault" / "Agent-Shared" / "AGENTS.md",
 ]
 
 POLICY_FILES = {
@@ -22,7 +22,7 @@ POLICY_FILES = {
     "system/policies/adaptive-router.md": "# Adaptive Router\n\n- 0–4: SOLO.\n- 5–7: SOLO+CRITIC.\n- 8–10: TEAM.\n- MODE používaj len pri technických alebo väčších úlohách.\n",
     "system/policies/dox-lite.md": "# DOX-lite for Helm Changes\n\n- Pred Helm zmenou nájdi najbližší owning contract alebo index (`AGENTS.md`, policy, stage contract).\n- Edituj najmenší owning dokument; neduplikuj globálne pravidlá.\n- Runtime/UX zmeny musia mať test alebo smoke verifikáciu a krátky audit event.\n- Po väčšom milestone aktualizuj kompaktný context/handoff namiesto ukladania chat histórie.\n",
     "system/policies/ui-architecture.md": "# Helm UI Architecture Policy\n\n- Center workspace panel contains the user-facing text chat plus Quest/Map/Chat workspace views. Do not duplicate the text chat inside Agent Console.\n- Right Agent Console is for agent observability: current run state, runtime/tool activity, context packet, thinking/events, artifacts, verification and debugging details.\n- Basic Agent Console should be minimal but still about tools/context/run status. Minimal does not mean blank, and it does not mean adding a second chat input/output area.\n- Expert Agent Console may expose deeper event feeds, artifacts, context packet details and diagnostics.\n- When Filip asks to simplify Agent Console, preserve this separation unless he explicitly asks to redesign the whole Helm layout.\n",
-    "system/policies/environment-routing.md": "# Environment Routing Policy\n\n- Helm Live is the stable user-facing environment; keep it usable for Filip while development continues.\n- Any task that modifies Helm/Bob code, runtime behavior, policies, or UI source belongs in the local git workspace first: `/home/filip/bob-workspace`.\n- Do not edit live Obsidian shared UI files directly unless explicitly doing a live emergency patch; sync tracked sources back afterward.\n- Runtime dispatch must send the rendered `input.md` bundle to the agent process, not only the raw user prompt.\n- Default Helm runtime should use the isolated Hermes profile/alias that is proven for Helm work (`helmdev -z`) unless `HELM_RUNTIME_COMMAND` overrides it.\n- External sends, publishing, real accounts, or user-data deletion still require Filip approval even when the runtime runs through Helm Live.\n",
+    "system/policies/environment-routing.md": "# Environment Routing Policy\n\n- Helm Live is the stable user-facing environment; keep it usable for Filip while development continues.\n- Any task that modifies Helm/Bob code, runtime behavior, policies, or UI source belongs in the local git workspace first: `~/ObsidianVault/helm/dev`.\n- Do not edit live Obsidian shared UI files directly unless explicitly doing a live emergency patch; sync tracked sources back afterward.\n- Runtime dispatch must send the rendered `input.md` bundle to the agent process, not only the raw user prompt.\n- Default Helm runtime should use the isolated Hermes profile/alias that is proven for Helm work (`helmdev -z`) unless `HELM_RUNTIME_COMMAND` overrides it.\n- External sends, publishing, real accounts, or user-data deletion still require Filip approval even when the runtime runs through Helm Live.\n",
     "system/policies/run-contract.md": "# Run Contract Policy\n\nPred väčším Helm taskom vytvor a používaj `run-contract.md` ako pracovnú zmluvu runu. Musí obsahovať Goal, Non-goals, Scope, Verification, Stop Conditions a Next Milestone Link. Runtime sa neriadi iba chatom; run-contract je editovateľný artifact a zdroj pravdy pre plánovanie.\n",
     "system/policies/milestone-context-reset.md": "# Milestone Context Reset Policy\n\nPo každom väčšom Helm milestone obnov kompaktný kontext pred ďalším milestone: `docs/HELM_CONTEXT.md`, `docs/FILE_INDEX.md`, `docs/API_INDEX.md`, roadmap/brief, verification status a after-snapshot. Nevstupuj do ďalšieho milestone so zastaranými indexmi.\n",
     "system/policies/autonomy-lanes.md": "# Autonomy Lanes Policy\n\nGreen lane: lokálne čítanie, testy, snapshoty, localhost smoke a bezpečné úpravy v schválenom scope bez otázky. Yellow lane: väčšie lokálne zmeny, dev DB migrácie, runtime pravidlá a mazanie mock/test dát konať s jasným audit/reportom. Red lane: externé odoslanie, publikovanie, reálne účty/služby, finančné/školské/oficiálne výstupy, mazanie user dát a zmeny identity/user-profile vždy vyžadujú Filipov approval.\n",
@@ -518,7 +518,7 @@ def render_context_navigation(map_docs: list[dict[str, object]]) -> str:
 def _retrieval_roots(root: str | Path) -> list[Path]:
     primary = Path(root).expanduser()
     fallback = project_docs_fallback_root()
-    live_roots = {Path("/home/filip/helm").expanduser(), Path("/home/filip/helm-live").expanduser()}
+    live_roots = {Path.home() / "ObsidianVault" / "helm" / "workspace-live", Path.home() / "ObsidianVault" / "helm" / "live"}
     if configured_root := os.getenv("HELM_WORKSPACE_ROOT"):
         live_roots.add(Path(configured_root).expanduser())
     if primary != fallback and primary not in live_roots:

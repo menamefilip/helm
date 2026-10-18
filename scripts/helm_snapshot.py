@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Create local Helm system snapshots before risky changes.
 
-This snapshots the Helm source/API files plus the shared Bob UI files into
-/home/filip/bob-workspace/snapshots/helm/<timestamp>-<label>/.
+This snapshots the Helm source/API files plus the shared UI mirror into
+~/ObsidianVault/helm/dev/snapshots/helm/<timestamp>-<label>/.
 It intentionally skips caches, venvs and live runtime DB by default.
 """
 from __future__ import annotations
@@ -14,13 +14,16 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-BOB_WORKSPACE = Path("/home/filip/bob-workspace")
-BOB_SHARE = Path("/home/filip/ObsidianVault/Bob-File-Share")
+BOB_WORKSPACE = Path.home() / "ObsidianVault" / "helm" / "dev"
+BOB_SHARE = Path.home() / "ObsidianVault" / "helm" / "ui"
 SNAPSHOT_ROOT = BOB_WORKSPACE / "snapshots" / "helm"
 
 INCLUDE_PATHS = [
+    BOB_WORKSPACE / "HELM_ROADMAP.md",
     BOB_WORKSPACE / "app",
     BOB_WORKSPACE / "tests",
+    BOB_WORKSPACE / "scripts",
+    BOB_WORKSPACE / "shared-ui",
     BOB_WORKSPACE / "docs",
     BOB_WORKSPACE / "requirements.txt",
     BOB_WORKSPACE / "pytest.ini",
@@ -77,9 +80,9 @@ def copy_path(src: Path, dest_root: Path, files: list[dict[str, object]]) -> Non
 def source_relative(path: Path) -> Path:
     path = path.resolve()
     if path == BOB_WORKSPACE.resolve() or BOB_WORKSPACE.resolve() in path.parents:
-        return Path("bob-workspace") / path.relative_to(BOB_WORKSPACE)
+        return Path("helm-dev") / path.relative_to(BOB_WORKSPACE)
     if path == BOB_SHARE.resolve() or BOB_SHARE.resolve() in path.parents:
-        return Path("Bob-File-Share") / path.relative_to(BOB_SHARE)
+        return Path("helm-ui") / path.relative_to(BOB_SHARE)
     raise ValueError(f"Path is outside known Helm roots: {path}")
 
 
@@ -99,7 +102,7 @@ def create_snapshot(label: str) -> Path:
         "sources": [str(path) for path in INCLUDE_PATHS],
         "file_count": len(files),
         "files": files,
-        "restore_note": "Manual restore: copy files from bob-workspace/ and Bob-File-Share/ inside this snapshot back to their original roots.",
+        "restore_note": "Manual restore: copy files from helm-dev/ and helm-ui/ inside this snapshot back to their original roots.",
     }
     (snapshot_dir / "MANIFEST.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (SNAPSHOT_ROOT / "LATEST").write_text(str(snapshot_dir) + "\n", encoding="utf-8")

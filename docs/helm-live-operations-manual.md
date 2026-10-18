@@ -1,6 +1,6 @@
 # Helm Live — Operations Manual
 
-> **Verzia:** 1.0 · **Dátum:** 2026-08-18 · **Autor:** Bob (pre Filipa)
+> **Verzia:** 2.0 · **Dátum:** 2026-10-18 · **Autor:** Bob (pre Filipa)
 > **Účel:** Rýchla referencia pre ovládanie, diagnostiku a deploy Helm systému.
 
 ---
@@ -13,20 +13,20 @@ Filip píše v Live (8790)
         ▼
 ┌─────────────────────────────────────────────┐
 │  HELM LIVE  :8790  (stabilný, systemd)      │
-│  kód:   /home/filip/helm-live-src           │
-│  DB:    /home/filip/helm-live-data/workspace.db │
-│  workspace: /home/filip/helm-live           │
+│  kód:   /home/filip/ObsidianVault/helm/live           │
+│  DB:    /home/filip/ObsidianVault/helm/data/workspace.db │
+│  workspace: /home/filip/ObsidianVault/helm/workspace-live           │
 │  → beží stále, prežíva reboot               │
 └─────────────────────────────────────────────┘
         │                           ▲
-        │   scripts/deploy_live.sh  │  (gate: iba čistý commit)
-        │   --dry-run / --apply     │
+        │   scripts/deploy_live.sh  │  (gate: Dev/Live trees clean)
+        │   --dry-run / explicit approval     │
         ▼                           │
 ┌─────────────────────────────────────────────┐
 │  HELM DEV   :8791  (vývojový, systemd)      │
-│  kód:   /home/filip/bob-workspace  (main)   │
-│  DB:    /home/filip/bob-workspace/data/dev/workspace.db │
-│  workspace: /home/filip/helm-dev            │
+│  kód:   /home/filip/ObsidianVault/helm/dev  (main)   │
+│  DB:    /home/filip/ObsidianVault/helm/dev/data/dev/workspace.db │
+│  workspace: /home/filip/ObsidianVault/helm/workspace-dev            │
 │  → --reload, edit = hneď viditeľný          │
 └─────────────────────────────────────────────┘
 ```
@@ -82,7 +82,7 @@ systemctl --user start helm-live.service
 
 ### 4.1 Dry-run (ukáže čo sa zmení, nič nezmení)
 ```bash
-cd /home/filip/bob-workspace
+cd /home/filip/ObsidianVault/helm/dev
 scripts/deploy_live.sh --dry-run
 ```
 Výpisuje:
@@ -93,24 +93,27 @@ Výpisuje:
 
 ### 4.2 Deploy (naostro)
 ```bash
-cd /home/filip/bob-workspace
+cd /home/filip/ObsidianVault/helm/dev
 scripts/deploy_live.sh
 ```
 Čo spraví:
-1. **Odmietne** ak je dev repo dirty (necommitované zmeny)
-2. Zálohuje Live DB do `~/helm-backups/workspace.db.YYYYMMDDTHHMMSS`
-3. `git fetch` + `git checkout <dev HEAD>` v Live checkoute
-4. `systemctl --user restart helm-live.service`
-3. Health check na `/health` — ak nevráti 200, vypíše log a skončí s chybou
+1. **Odmietne** deploy, ak je Dev alebo Live checkout dirty.
+2. Zoberie posledný commit aktuálnej Dev vetvy a vypíše rozdiel oproti Live.
+3. Pri schválenom deployi vytvorí konzistentnú Live DB zálohu cez `scripts/backup_sqlite_db.py` (SQLite online backup, vrátane WAL) do `~/ObsidianVault/helm/backups/`.
+4. Fetchne commit priamo z lokálneho Dev repa do Live checkoutu (nepoužíva starý `origin` path).
+5. Reštartuje `helm-live.service` a overí `/health`.
+
+`--dry-run` nemení súbory ani DB. Skutočný Live deploy vykonať až po úspešnom testovaní Deve a Filipovom výslovnom schválení.
 
 ### 4.3 Deploy flow krok za krokom
 ```
-1. Vypracuj zmeny v /home/filip/bob-workspace
+1. Vypracuj zmeny v `/home/filip/ObsidianVault/helm/dev`
 2. Otestuj na Dev (8791)
-3. Commitni: git add . && git commit -m "..."
-4. scripts/deploy_live.sh --dry-run    (over čo ide nahor)
-5. scripts/deploy_live.sh              (deploy)
-6. Otvor Live (8790) a over
+3. Commitni iba overené zmeny
+4. `scripts/deploy_live.sh --dry-run` (over čo ide nahor)
+5. Získaj Filipovo výslovné schválenie Live deployu
+6. `scripts/deploy_live.sh`
+7. Otvor Live (8790) a over `/health` + očakávané UI správanie
 ```
 
 ---
@@ -119,49 +122,51 @@ scripts/deploy_live.sh
 
 | Čo | Cesta |
 |----|-------|
-| Dev repo (main zdroj) | `/home/filip/bob-workspace/` |
-| Live checkout (čítaný kód) | `/home/filip/helm-live-src/` |
-| Live DB | `/home/filip/helm-live-data/workspace.db` |
-| Dev DB | `/home/filip/bob-workspace/data/dev/workspace.db` |
-| Live workspace | `/home/filip/helm-live/` |
-| Dev workspace | `/home/filip/helm-dev/` |
-| Shared UI (zdroj) | `/home/filip/bob-workspace/shared-ui/` |
-| Bob-File-Share (sync cieľ) | `/home/filip/ObsidianVault/Bob-File-Share/` |
-| DB zálohy | `/home/filip/helm-backups/` |
-| Deploy skript | `/home/filip/bob-workspace/scripts/deploy_live.sh` |
-| Sync UI skript | `/home/filip/bob-workspace/scripts/sync_shared_ui.py` |
+| Dev repo (main zdroj) | `/home/filip/ObsidianVault/helm/dev/` |
+| Live checkout (čítaný kód) | `/home/filip/ObsidianVault/helm/live/` |
+| Live DB | `/home/filip/ObsidianVault/helm/data/workspace.db` |
+| Dev DB | `/home/filip/ObsidianVault/helm/dev/data/dev/workspace.db` |
+| Live workspace | `/home/filip/ObsidianVault/helm/workspace-live/` |
+| Dev workspace | `/home/filip/ObsidianVault/helm/workspace-dev/` |
+| Live UI source | `/home/filip/ObsidianVault/helm/live/shared-ui/` |
+| Dev UI source | `/home/filip/ObsidianVault/helm/dev/shared-ui/` |
+| Shared UI mirror (Syncthing target) | `/home/filip/ObsidianVault/helm/ui/` |
+| DB zálohy | `/home/filip/ObsidianVault/helm/backups/` |
+| Deploy skript | `/home/filip/ObsidianVault/helm/dev/scripts/deploy_live.sh` |
+| Sync UI skript | `/home/filip/ObsidianVault/helm/dev/scripts/sync_shared_ui.py` |
 | Live service súbor | `/home/filip/.config/systemd/user/helm-live.service` |
 | Dev service súbor | `/home/filip/.config/systemd/user/helm-dev.service` |
 
 ---
 
-## 6. UI sync (shared-ui → Bob-File-Share)
+## 6. UI sync (shared-ui → helm/ui mirror)
 
 ```bash
-cd /home/filip/bob-workspace
-python scripts/sync_shared_ui.py        # sync shared-ui/* → Bob-File-Share/*
-python scripts/sync_shared_ui.py --check  # overí bez zápisu
-python scripts/sync_shared_ui.py --pull   # opačný smer (Bob-File-Share → shared-ui)
+cd /home/filip/ObsidianVault/helm/dev
+python scripts/sync_shared_ui.py         # sync shared-ui/* → helm/ui/*
+python scripts/sync_shared_ui.py --check  # verify without writing
+python scripts/sync_shared_ui.py --pull   # explicitly pull helm/ui → shared-ui
 ```
 
-Sync prenáša: `index.html`, `styles.css`, `app.js`.
+Sync prenáša: `index.html`, `styles.css`, `app.js` a `assets/helm-logo.png`. Dev and Live serve their own `shared-ui` roots; the mirror is not served directly.
 
 ---
 
 ## 7. DB zálohy
 
 - Deploy automaticky zálohuje Live DB pred každým nasadením
-- Zálohy: `/home/filip/helm-backups/workspace.db.YYYYMMDDTHHMMSS`
-- Ručné zálohovanie:
+- Zálohy: `/home/filip/ObsidianVault/helm/backups/workspace.db.YYYYMMDDTHHMMSS`
+- Ručné WAL-safe zálohovanie:
   ```bash
-  cp -a /home/filip/helm-live-data/workspace.db \
-        /home/filip/helm-backups/workspace.db.manual-$(date +%Y%m%dT%H%M%S)
+  python3 /home/filip/ObsidianVault/helm/dev/scripts/backup_sqlite_db.py \
+    /home/filip/ObsidianVault/helm/data/workspace.db \
+    /home/filip/ObsidianVault/helm/backups/workspace.db.manual-$(date +%Y%m%dT%H%M%S)
   ```
 - Obnova zo zálohy:
   ```bash
   systemctl --user stop helm-live.service
-  cp -a /home/filip/helm-backups/workspace.db.YYYYMMDDTHHMMSS \
-        /home/filip/helm-live-data/workspace.db
+  cp -a /home/filip/ObsidianVault/helm/backups/workspace.db.YYYYMMDDTHHMMSS \
+        /home/filip/ObsidianVault/helm/data/workspace.db
   systemctl --user start helm-live.service
   ```
 
@@ -179,14 +184,11 @@ Typické príčiny:
 - Port obsadený → `ss -tlnp | grep 8790`
 
 ### Rollback na predchádzajúci commit
-```bash
-cd /home/filip/bob-workspace
-git log --oneline -5                      # nájdi predchádzajúci commit
-git checkout <predchádzajúci-commit>      # dočasný checkout
-scripts/deploy_live.sh                    # deploy staršie verzie
-# Alebo — vráť dev repo na starý commit:
-git checkout <predchádzajúci-commit>
-```
+
+Neprepínaj Live ani Dev priamo na detached commit. Vytvor v Dev nový `git revert` commit,
+spusti testy a `scripts/deploy_live.sh --dry-run`; Live rollback vyžaduje výslovné Filipovo
+schválenie a prechod cez guarded deploy script. Databázu obnovuj zo zálohy iba pri
+preukázanom dátovom probléme a po samostatnom schválení.
 
 ### Dev nevidí zmeny po editácii
 - Dev beží s `--reload`, zmeny v `shared-ui/` sa preberú do sekundy
@@ -194,7 +196,7 @@ git checkout <predchádzajúci-commit>
 - Ak nič: `systemctl --user restart helm-dev.service`
 
 ### Live Diff tab ukazuje prázdno
-- **Známe správanie:** Live Diff tab ukazuje diff svojho vlastného checkoutu (`helm-live-src`), nie dev repa
+- **Známe správanie:** Live Diff tab ukazuje diff svojho vlastného checkoutu (`helm/live`), nie Dev repa
 - Po deploii je Live checkout aktuálny → diff je prázdny (správne)
 - **Review rob v Dev UI (8791)**, kde je vidieť čo agent zmenil
 
@@ -207,11 +209,11 @@ git checkout <predchádzajúci-commit>
 
 ## 9. Bezpečnostné pravidlá
 
-1. **Live nikdy nemení kód sám** — vždy cez `deploy_live.sh`
-2. **Deploy = iba čistý strom** — dirty tree je odmietnutá
-3. **DB je mimo git** — `git clean` ju nezmaže, záloha pred každým deploii
-4. **Dva nezávislé DB** — Dev a Live nezdieľajú dáta
-5. **Review v Dev UI** — Live Diff tab klame po deploii
+1. **Live kód sa mení iba cez `deploy_live.sh`**
+2. **Deploy odmieta dirty Dev aj Live checkout** — pred nasadením treba bezpečne zosúladiť obidva
+3. **DB je mimo git** — `git clean` ju nezmaže, záloha pred každým schváleným deployom
+4. **Dve nezávislé DB** — Dev a Live nezdieľajú dáta
+5. **Review v Dev UI** — Live Diff tab ukazuje iba Live checkout
 
 ---
 
@@ -219,7 +221,7 @@ git checkout <predchádzajúci-commit>
 
 ```python
 # Rýchly prehľad v jednom príkaze
-cd /home/filip/bob-workspace
+cd /home/filip/ObsidianVault/helm/dev
 echo "=== Live ==="
 systemctl --user is-active helm-live.service
 curl -s http://127.0.0.1:8790/health
@@ -230,8 +232,8 @@ curl -s http://127.0.0.1:8791/health
 echo
 echo "=== Git ==="
 echo "Dev  HEAD: $(git rev-parse --short HEAD)"
-echo "Live HEAD: $(git -C /home/filip/helm-live-src rev-parse --short HEAD)"
-echo "Commits ahead: $(git --no-pager log --oneline $(git -C /home/filip/helm-live-src rev-parse HEAD)..HEAD | wc -l)"
+echo "Live HEAD: $(git -C /home/filip/ObsidianVault/helm/live rev-parse --short HEAD)"
+echo "Commits ahead: $(git --no-pager log --oneline $(git -C /home/filip/ObsidianVault/helm/live rev-parse HEAD)..HEAD | wc -l)"
 ```
 
 ---

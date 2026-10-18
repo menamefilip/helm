@@ -1,5 +1,7 @@
 # Helm Polish Backlog
 
+> Historical backlog snapshot (last updated 2026-06-07), not current task triage. Check `HELM_ROADMAP.md` for the current priority and milestone before pulling items from this list.
+
 Last updated: 2026-06-07 UTC
 
 Purpose: keep cosmetic/UX improvements visible without letting them derail M13-light–M15. Pull from this backlog when a polish issue blocks usability or safety; otherwise continue milestone work.

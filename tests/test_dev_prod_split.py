@@ -1,15 +1,16 @@
 """Tests for the dev/prod split (M23).
 
 Origin: until 2026-08-18 there was exactly one `helm-live.service`, and its
-`WorkingDirectory` was `/home/filip/bob-workspace` -- the development repo
-itself. Editing `app/main.py` therefore mutated the code under the service Filip
-was actively using, and "committing to prod" only recorded what had already been
-live for hours. Filip believed a dev/prod split existed; it did not.
+`WorkingDirectory` was the development repo itself. Editing source therefore
+changed the code serving Filip; "committing to prod" only recorded an edit that
+was already live. The actual split was built in M23.
 
-The split now is:
+Current paths after the 2026-08-22 vault migration:
 
-  Live  8790  cwd=/home/filip/helm-live-src   DB=/home/filip/helm-live-data/workspace.db
-  Dev   8791  cwd=/home/filip/bob-workspace   DB=<repo>/data/dev/workspace.db
+  Live  8790  cwd=/home/filip/ObsidianVault/helm/live
+             DB=/home/filip/ObsidianVault/helm/data/workspace.db
+  Dev   8791  cwd=/home/filip/ObsidianVault/helm/dev
+             DB=/home/filip/ObsidianVault/helm/dev/data/dev/workspace.db
 
 These tests pin the properties that make the split real rather than nominal.
 They assert on configuration, not on live services, so they pass in CI too.
@@ -157,8 +158,26 @@ def test_deploy_script_refuses_a_dirty_tree_and_backs_up_the_db():
     body = (REPO / "scripts" / "deploy_live.sh").read_text(encoding="utf-8")
     assert "git status --porcelain" in body, "deploy does not check for a dirty tree"
     assert "REFUSING" in body, "deploy does not refuse a dirty tree"
-    assert "helm-backups" in body, "deploy does not back up the live DB"
+    assert "helm/backups" in body, "deploy does not back up the live DB"
+    assert "backup_sqlite_db.py" in body, "deploy must use SQLite's consistent online backup API"
+    assert 'cp -a "$LIVE_DB"' not in body, "copying a live SQLite file can miss WAL data"
     assert "/health" in body, "deploy does not verify Live came back up"
+
+
+def test_deploy_script_uses_expanded_home_paths():
+    body = (REPO / "scripts" / "deploy_live.sh").read_text(encoding="utf-8")
+    assert 'DEV_REPO="${HOME}/ObsidianVault/helm/dev"' in body
+    assert 'LIVE_SRC="${HOME}/ObsidianVault/helm/live"' in body
+    assert 'LIVE_DB="${HOME}/ObsidianVault/helm/data/workspace.db"' in body
+    assert 'BACKUP_DIR="${HOME}/ObsidianVault/helm/backups"' in body
+    assert '"~/ObsidianVault/' not in body
+
+
+def test_deploy_script_fetches_current_dev_and_refuses_dirty_live():
+    body = (REPO / "scripts" / "deploy_live.sh").read_text(encoding="utf-8")
+    assert 'git -C "$LIVE_SRC" status --porcelain' in body
+    assert 'REFUSING: live tree is dirty' in body
+    assert 'git -C "$LIVE_SRC" fetch --quiet "$DEV_REPO" "$dev_branch"' in body
 
 
 def test_health_reports_which_environment_it_is():

@@ -459,7 +459,7 @@ def test_hybrid_retrieval_allows_helm_live_root_fallback(tmp_path, monkeypatch):
     monkeypatch.delenv("HELM_WORKSPACE_ROOT", raising=False)
 
     chunks = load_retrieved_context_chunks(
-        "/home/filip/helm-live",
+        str(Path.home() / "ObsidianVault" / "helm" / "workspace-live"),
         "fix Agent Console runtime event polling regression",
     )
 
@@ -1987,21 +1987,26 @@ def test_team_workflow_steps_track_agent_task_execution_bridge(tmp_path):
     assert agent_payloads[-1]["verified_evidence_present"] is True
 
 
-def test_agent_console_expert_tab_is_compact_and_agent_task_aware(tmp_path):
+def test_agent_console_m26_uses_activity_tabs_and_single_progress_panel(tmp_path):
     client, _ = make_client(tmp_path)
 
     html = client.get("/").text
     js = client.get("/app.js").text
     css = client.get("/styles.css").text
 
-    assert 'data-console-expert-compact' in html
-    assert 'data-agent-task-bridge' in html
-    assert "team_agent_task_updated: 'Agent task updated'" in js
-    assert "const thinking = events.filter(isThinkingEvent).slice(-3);" in js
-    assert "const groups = groupToolEvents(visibleEvents).slice(consoleMode === 'expert' ? -10 : -8);" in js
-    assert "agent_status" in js
-    assert ".expert-compact-grid" in css
-    assert ".agent-task-bridge" in css
+    assert 'data-console-mode="basic"' in html
+    assert 'data-console-mode="expert"' in html
+    assert 'data-console-activity-tab="thinking"' in html
+    assert 'data-console-activity-tab="diff"' in html
+    assert 'data-progress-panel' in html
+    assert 'data-stage-progress' in html
+    assert "function renderProgressPanel" in js
+    assert "refreshDiffOutput" in js
+    assert "progress-panel" in css
+    # M26 intentionally removed the duplicate standalone Expert and TEAM panels.
+    assert 'data-console-expert-compact' not in html
+    assert 'data-agent-task-bridge' not in html
+    assert 'data-team-workflow-panel' not in html
 
 
 def test_team_workflow_rejects_invalid_role_status_and_cross_project_links(tmp_path):
@@ -2026,7 +2031,7 @@ def test_team_workflow_rejects_invalid_role_status_and_cross_project_links(tmp_p
 
 
 def test_helm_ui_removes_today_workspace_and_keeps_agent_status_strip():
-    html_path = Path("/home/filip/ObsidianVault/Bob-File-Share/index.html")
+    html_path = Path.home() / "ObsidianVault" / "helm" / "ui" / "index.html"
     text = html_path.read_text(encoding="utf-8")
 
     removed_today_selectors = [
@@ -2045,13 +2050,25 @@ def test_helm_ui_removes_today_workspace_and_keeps_agent_status_strip():
     assert "data-status-telegram" in text
     assert "data-status-memory" in text
     assert "data-status-team" in text
-    assert "data-team-workflow-panel" in text
-    assert "data-team-workflow-body" in text
+    # M26 intentionally removes the standalone TEAM workflow console panel.
+    assert "data-team-workflow-panel" not in text
+    assert "data-team-workflow-body" not in text
 
-    app_js = Path("/home/filip/ObsidianVault/Bob-File-Share/app.js").read_text(encoding="utf-8")
-    assert "team-workflows?status=all" in app_js
-    assert "team-workflow-template" in app_js
-    assert "updateTeamStepStatus" in app_js
+    app_js = (Path.home() / "ObsidianVault" / "helm" / "ui" / "app.js").read_text(encoding="utf-8")
+    assert "function renderProgressPanel" in app_js
+    assert 'data-console-activity-tab="thinking"' in text
+
+
+def test_project_delete_confirmation_explains_helm_data_loss_and_keeps_files():
+    repo_root = Path(__file__).resolve().parents[1]
+    source_app_js = (repo_root / "shared-ui" / "app.js").read_text(encoding="utf-8")
+    mirror_app_js = (Path.home() / "ObsidianVault" / "helm" / "ui" / "app.js").read_text(encoding="utf-8")
+
+    assert source_app_js == mirror_app_js
+    assert "Z Helmu sa odstránia jeho projektové dáta" in source_app_js
+    assert "Denné položky a Telegram inbox/outbox záznamy zostanú" in source_app_js
+    assert "bez väzby na projekt/chat/správu/run" in source_app_js
+    assert "Priečinok a súbory na disku zostanú nedotknuté" in source_app_js
 
 
 def test_memory_update_rejects_cross_project_link_after_partial_patch(tmp_path):
@@ -2103,7 +2120,7 @@ def test_telegram_state_sync_script_allows_only_configured_user_and_dedupes(tmp_
         "HELM_TELEGRAM_ALLOWED_USER_ID": "7105254438",
         "HELM_TELEGRAM_SYNC_BATCH_LIMIT": "bad-int",
     })
-    script = "/home/filip/.hermes/scripts/helm_telegram_state_sync.py"
+    script = str(Path.home() / ".hermes" / "scripts" / "helm_telegram_state_sync.py")
     first = subprocess.run([sys.executable, script], env=env, text=True, capture_output=True, check=True)
     assert "Synced 1" in first.stdout
     second = subprocess.run([sys.executable, script], env=env, text=True, capture_output=True, check=True)
@@ -2649,6 +2666,179 @@ def test_delete_project_cascades_to_all_chats(tmp_path):
     state2 = client.get("/api/state").json()
     ids = [p["id"] for p in state2["projects"]]
     assert project_id not in ids
+
+
+def test_browse_lists_subdirectories(tmp_path, monkeypatch):
+    """GET /api/browse should list subdirectories of a given path."""
+    # Create a test directory structure inside home (browse is restricted to home)
+    test_dir = tmp_path / "browse_test"
+    test_dir.mkdir()
+    (test_dir / "sub1").mkdir()
+    (test_dir / "sub2").mkdir()
+    (test_dir / "file.txt").write_text("not a dir")
+
+    # Make the app think tmp_path is inside home
+    monkeypatch.setattr("app.main.Path.home", classmethod(lambda cls: tmp_path))
+
+    client, _ = make_client(tmp_path)
+    resp = client.get("/api/browse", params={"path": str(test_dir)})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["path"] == str(test_dir)
+    names = [d["name"] for d in data["directories"]]
+    assert "sub1" in names
+    assert "sub2" in names
+    assert "file.txt" not in names
+
+
+def test_browse_blocks_paths_outside_home(tmp_path, monkeypatch):
+    """GET /api/browse must reject paths outside home directory."""
+    # Set home to tmp_path, then try to access /etc which is outside
+    monkeypatch.setattr("app.main.Path.home", classmethod(lambda cls: tmp_path))
+
+    client, _ = make_client(tmp_path)
+    resp = client.get("/api/browse", params={"path": "/etc"})
+    assert resp.status_code == 403
+
+
+def test_browse_allows_home_path_behind_symlink(tmp_path, monkeypatch):
+    """Resolve both HOME and the requested path before containment checks."""
+    real_home = tmp_path / "real-home"
+    real_home.mkdir()
+    project = real_home / "project"
+    project.mkdir()
+    home_alias = tmp_path / "home-link"
+    home_alias.symlink_to(real_home, target_is_directory=True)
+    monkeypatch.setattr("app.main.Path.home", classmethod(lambda cls: home_alias))
+
+    client, _ = make_client(tmp_path)
+    response = client.get("/api/browse", params={"path": str(home_alias / "project")})
+
+    assert response.status_code == 200
+    assert response.json()["path"] == str(project)
+
+
+def test_browse_rejects_symlink_escape(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    home.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    escape = home / "outside-link"
+    escape.symlink_to(outside, target_is_directory=True)
+    monkeypatch.setattr("app.main.Path.home", classmethod(lambda cls: home))
+
+    client, _ = make_client(tmp_path)
+    response = client.get("/api/browse", params={"path": str(escape)})
+
+    assert response.status_code == 403
+
+
+def test_open_existing_folder_registers_project(tmp_path, monkeypatch):
+    """POST /api/projects/open should register an existing directory as a project."""
+    # Create an existing directory to open
+    existing = tmp_path / "my-existing-project"
+    existing.mkdir()
+    (existing / "README.md").write_text("# My Project")
+
+    # Make the app think tmp_path is inside home
+    monkeypatch.setattr("app.main.Path.home", classmethod(lambda cls: tmp_path))
+
+    client, _ = make_client(tmp_path)
+    resp = client.post("/api/projects/open", json={
+        "path": str(existing),
+        "name": "Môj existujúci projekt",
+        "mode_default": "work",
+    })
+    assert resp.status_code == 201
+    project = resp.json()
+    assert project["name"] == "Môj existujúci projekt"
+    assert project["slug"] == "môj-existujúci-projekt"
+    assert project["root_path"] == str(existing)
+    # Should have a Main chat
+    state = client.get("/api/state").json()
+    found = next((p for p in state["projects"] if p["slug"] == "môj-existujúci-projekt"), None)
+    assert found is not None
+    assert [c["title"] for c in found["chats"]] == ["Main"]
+
+
+def test_open_existing_folder_defaults_name_to_dir_name(tmp_path, monkeypatch):
+    """POST /api/projects/open should use directory name if no name given."""
+    existing = tmp_path / "auto-named"
+    existing.mkdir()
+
+    # Make the app think tmp_path is inside home
+    monkeypatch.setattr("app.main.Path.home", classmethod(lambda cls: tmp_path))
+
+    client, _ = make_client(tmp_path)
+    resp = client.post("/api/projects/open", json={"path": str(existing)})
+    assert resp.status_code == 201
+    assert resp.json()["name"] == "auto-named"
+
+
+def test_open_existing_folder_rejects_nonexistent_path(tmp_path, monkeypatch):
+    """POST /api/projects/open must reject paths that don't exist."""
+    monkeypatch.setattr("app.main.Path.home", classmethod(lambda cls: tmp_path))
+
+    client, _ = make_client(tmp_path)
+    resp = client.post("/api/projects/open", json={"path": str(tmp_path / "nonexistent")})
+    assert resp.status_code == 404
+
+
+def test_open_existing_folder_rejects_path_outside_home(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    home.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    monkeypatch.setattr("app.main.Path.home", classmethod(lambda cls: home))
+
+    client, _ = make_client(tmp_path)
+    resp = client.post("/api/projects/open", json={"path": str(outside)})
+
+    assert resp.status_code == 403
+
+
+def test_open_existing_folder_rejects_home_directory(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setattr("app.main.Path.home", classmethod(lambda cls: home))
+
+    client, _ = make_client(tmp_path)
+    resp = client.post("/api/projects/open", json={"path": str(home)})
+
+    assert resp.status_code == 403
+
+
+def test_open_existing_folder_rejects_symlink_escape(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    home.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    link = home / "linked-project"
+    link.symlink_to(outside, target_is_directory=True)
+    monkeypatch.setattr("app.main.Path.home", classmethod(lambda cls: home))
+
+    client, _ = make_client(tmp_path)
+    resp = client.post("/api/projects/open", json={"path": str(link)})
+
+    assert resp.status_code == 403
+
+
+def test_delete_project_preserves_opened_folder_contents(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    existing = home / "imported-project"
+    existing.mkdir(parents=True)
+    marker = existing / "keep.txt"
+    marker.write_text("user data", encoding="utf-8")
+    monkeypatch.setattr("app.main.Path.home", classmethod(lambda cls: home))
+
+    client, _ = make_client(tmp_path)
+    opened = client.post("/api/projects/open", json={"path": str(existing)})
+    assert opened.status_code == 201
+
+    deleted = client.delete(f"/api/projects/{opened.json()['id']}")
+
+    assert deleted.status_code == 200
+    assert marker.read_text(encoding="utf-8") == "user data"
 
 
 def test_new_chat_gets_unique_session_id(tmp_path):

@@ -1,5 +1,7 @@
 # Helm M10–M15 Execution Plan
 
+> Historical execution plan (last updated 2026-06-27). Its M14d "next up" recommendation is from that point in time, not the current roadmap. Use `HELM_ROADMAP.md` for the current milestone and next step.
+
 > For Bob/Hermes: load `docs/HELM_CONTEXT.md` before implementing this plan. Use Adaptive Router. For implementation milestones use SOLO+CRITIC or TEAM with tests + browser verification.
 
 Last updated: 2026-06-27 UTC

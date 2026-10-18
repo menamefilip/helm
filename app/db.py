@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_PROJECTS = [
-    ("Helm", "helm", "Sideprojekt", "/home/filip/bob-workspace", "sideproject"),
+    ("Helm", "helm", "Sideprojekt", str(Path.home() / "ObsidianVault" / "helm" / "dev"), "sideproject"),
 ]
 
 

@@ -1390,7 +1390,9 @@
     }
   }
 
-  // ── M16: diff view ──────────────────────────────────────────────────────
+  // ── M21: live folder tree in the left sidebar ───────────────────────────
+  const expandedFolders = new Set();
+
   function folderTreeRow(entry, isExpanded) {
     const indent = Math.max(0, (Number(entry.depth) || 1) - 1) * 12;
     const isDir = entry.type === 'dir';
@@ -1666,7 +1668,7 @@
 
   async function deleteProject(project) {
     if (window.location.protocol === 'file:') return;
-    const confirmed = window.confirm(`Naozaj chceš zmazať projekt "${project.name || project.slug}" a všetky jeho chaty?`);
+    const confirmed = window.confirm(`Odstrániť projekt "${project.name || project.slug}"? Z Helmu sa odstránia jeho projektové dáta (chaty, správy, runy, ciele, úlohy, poznámky, pamäte, TEAM workflowy a metadáta súborov). Denné položky a Telegram inbox/outbox záznamy zostanú, ale bez väzby na projekt/chat/správu/run. Priečinok a súbory na disku zostanú nedotknuté.`);
     if (!confirmed) return;
     try {
       await apiFetch(`/api/projects/${project.id}`, { method: 'DELETE' });

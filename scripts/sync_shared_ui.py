@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Sync git-tracked shared UI source to the Obsidian Bob-File-Share target.
+"""Sync git-tracked shared UI source to the Obsidian Helm UI mirror.
 
 Default direction:
-  shared-ui/* -> ~/ObsidianVault/Bob-File-Share/*
+  shared-ui/* -> ~/ObsidianVault/helm/ui/*
 
-Use --check to verify tracked files match live files without writing.
-Use --pull to refresh tracked source from the live Obsidian files.
+Use --check to verify tracked files match the mirror without writing.
+Use --pull to refresh tracked source from the mirror.
 """
 from __future__ import annotations
 
@@ -16,15 +16,15 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TRACKED_ROOT = REPO_ROOT / "shared-ui"
-LIVE_ROOT = Path.home() / "ObsidianVault" / "Bob-File-Share"
-SYNC_FILES = ["index.html", "styles.css", "app.js"]
+MIRROR_ROOT = Path.home() / "ObsidianVault" / "helm" / "ui"
+SYNC_FILES = ["index.html", "styles.css", "app.js", "assets/helm-logo.png"]
 
 
 def require_roots() -> None:
     if not TRACKED_ROOT.exists():
         raise SystemExit(f"Missing tracked UI source dir: {TRACKED_ROOT}")
-    if not LIVE_ROOT.exists():
-        raise SystemExit(f"Missing live UI target dir: {LIVE_ROOT}")
+    if not MIRROR_ROOT.exists():
+        raise SystemExit(f"Missing UI mirror target dir: {MIRROR_ROOT}")
 
 
 def copy_files(src_root: Path, dst_root: Path) -> None:
@@ -42,33 +42,33 @@ def check_files() -> None:
     diffs: list[str] = []
     for name in SYNC_FILES:
         tracked = TRACKED_ROOT / name
-        live = LIVE_ROOT / name
+        live = MIRROR_ROOT / name
         if not tracked.exists():
             diffs.append(f"missing tracked: {tracked}")
             continue
         if not live.exists():
-            diffs.append(f"missing live: {live}")
+            diffs.append(f"missing mirror: {live}")
             continue
         if not filecmp.cmp(tracked, live, shallow=False):
             diffs.append(f"diff: {name}")
     if diffs:
         raise SystemExit("DIFF: shared UI mismatch\n" + "\n".join(diffs))
-    print("OK: shared-ui files match live Bob-File-Share files")
+    print("OK: shared UI files match helm/ui mirror")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Sync Helm shared UI files")
-    parser.add_argument("--check", action="store_true", help="Only verify that tracked and live files match")
-    parser.add_argument("--pull", action="store_true", help="Copy live Obsidian files back into tracked shared-ui source")
+    parser.add_argument("--check", action="store_true", help="Only verify that tracked files match the helm/ui mirror")
+    parser.add_argument("--pull", action="store_true", help="Copy helm/ui mirror files back into tracked shared-ui source")
     args = parser.parse_args()
 
     require_roots()
     if args.check:
         check_files()
     elif args.pull:
-        copy_files(LIVE_ROOT, TRACKED_ROOT)
+        copy_files(MIRROR_ROOT, TRACKED_ROOT)
     else:
-        copy_files(TRACKED_ROOT, LIVE_ROOT)
+        copy_files(TRACKED_ROOT, MIRROR_ROOT)
 
 
 if __name__ == "__main__":

@@ -11,18 +11,30 @@ def test_sync_shared_ui_push_pull_and_check(tmp_path, monkeypatch, capsys):
     tracked.mkdir()
     live.mkdir()
     monkeypatch.setattr(sync_shared_ui, "TRACKED_ROOT", tracked)
-    monkeypatch.setattr(sync_shared_ui, "LIVE_ROOT", live)
+    monkeypatch.setattr(sync_shared_ui, "MIRROR_ROOT", live)
 
+    assert "assets/helm-logo.png" in sync_shared_ui.SYNC_FILES
     for name in sync_shared_ui.SYNC_FILES:
-        (tracked / name).write_text(f"tracked {name}", encoding="utf-8")
+        source = tracked / name
+        source.parent.mkdir(parents=True, exist_ok=True)
+        if name.endswith(".png"):
+            source.write_bytes(b"png-fixture")
+        else:
+            source.write_text(f"tracked {name}", encoding="utf-8")
 
     sync_shared_ui.copy_files(tracked, live)
     sync_shared_ui.check_files()
-    assert "OK: shared-ui files match" in capsys.readouterr().out
+    assert "OK: shared UI files match" in capsys.readouterr().out
 
     for name in sync_shared_ui.SYNC_FILES:
-        assert (live / name).read_text(encoding="utf-8") == f"tracked {name}"
-        (live / name).write_text(f"live {name}", encoding="utf-8")
+        live_file = live / name
+        tracked_file = tracked / name
+        if name.endswith(".png"):
+            assert live_file.read_bytes() == tracked_file.read_bytes()
+            live_file.write_bytes(b"png-changed")
+        else:
+            assert live_file.read_text(encoding="utf-8") == f"tracked {name}"
+            live_file.write_text(f"live {name}", encoding="utf-8")
 
     with pytest.raises(SystemExit, match="DIFF: shared UI mismatch"):
         sync_shared_ui.check_files()
@@ -30,7 +42,10 @@ def test_sync_shared_ui_push_pull_and_check(tmp_path, monkeypatch, capsys):
     sync_shared_ui.copy_files(live, tracked)
     sync_shared_ui.check_files()
     for name in sync_shared_ui.SYNC_FILES:
-        assert (tracked / name).read_text(encoding="utf-8") == f"live {name}"
+        if name.endswith(".png"):
+            assert (tracked / name).read_bytes() == (live / name).read_bytes()
+        else:
+            assert (tracked / name).read_text(encoding="utf-8") == f"live {name}"
 
 
 def test_sync_shared_ui_missing_source_fails(tmp_path, monkeypatch):
@@ -39,7 +54,7 @@ def test_sync_shared_ui_missing_source_fails(tmp_path, monkeypatch):
     tracked.mkdir()
     live.mkdir()
     monkeypatch.setattr(sync_shared_ui, "TRACKED_ROOT", tracked)
-    monkeypatch.setattr(sync_shared_ui, "LIVE_ROOT", live)
+    monkeypatch.setattr(sync_shared_ui, "MIRROR_ROOT", live)
 
     with pytest.raises(SystemExit, match="Missing source UI file"):
         sync_shared_ui.copy_files(tracked, live)

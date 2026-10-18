@@ -40,11 +40,11 @@ This runs read-only docs/index/UI/syntax/diff checks and the full pytest suite w
 Optional checks:
 
 ```bash
-scripts/verify_dev.sh --http-smoke
+HELM_VERIFY_LEDGER="$HOME/.hermes/cache/scratch/helm-task-ledgers/task.md" scripts/verify_dev.sh --http-smoke
 scripts/verify_dev.sh --preflight-only
 ```
 
-`--http-smoke` makes GET-only requests to Dev at `127.0.0.1:8791`; it never touches Live. The script never applies docs, stages/commits files, backs up a real database, restarts services, or deploys. UI behavior changes still need a manual browser/DOM check; HTTP smoke is not a substitute.
+`HELM_VERIFY_LEDGER` adds a link to the task ledger in the report. `--http-smoke` is hard-pinned to `http://127.0.0.1:8791` and makes GET-only requests; the URL cannot be redirected to Live. The script never applies docs, stages/commits files, backs up a real database, restarts services, or deploys. UI behavior changes still need a manual browser/DOM check; HTTP smoke is not a substitute.
 
 ## 6. Commit and release boundary
 

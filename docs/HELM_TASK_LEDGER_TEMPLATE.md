@@ -26,7 +26,7 @@ Copy this file to `~/.hermes/cache/scratch/` at task start. Keep it concise; do 
 
 ## Verification
 
-Record the exact tree/commit tested. Do not merge outputs from delayed processes with a different session ID.
+Set `HELM_VERIFY_LEDGER` to this file when running `scripts/verify_dev.sh` so the report links back here. Record the exact tree/commit tested; do not merge outputs from delayed processes with a different session ID.
 
 - Focused tests: command → result → process/session ID
 - Full suite: command → result → process/session ID

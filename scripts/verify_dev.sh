@@ -7,7 +7,8 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 LIVE_DIR="${HELM_VERIFY_LIVE_DIR:-${HOME}/ObsidianVault/helm/live}"
 SCRATCH_ROOT="${HELM_VERIFY_SCRATCH_ROOT:-${HOME}/.hermes/cache/scratch}"
-DEV_URL="${HELM_DEV_URL:-http://127.0.0.1:8791}"
+DEV_URL="http://127.0.0.1:8791"
+TASK_LEDGER="${HELM_VERIFY_LEDGER:-}"
 MODE="full"
 HTTP_SMOKE=0
 
@@ -20,9 +21,10 @@ isolated DB, workspace, and pytest temporary paths under Hermes scratch.
 
 Options:
   --preflight-only  Write a compact state report, but run no checks/tests.
-  --http-smoke      Also GET Dev /health, /, /app.js and the logo (port 8791).
+  --http-smoke      Also GET Dev /health, /, /app.js and logo; fixed to 127.0.0.1:8791.
   -h, --help        Show this help.
 
+Set HELM_VERIFY_LEDGER=/path/to/task-ledger.md to link the report to the current task ledger.
 The script never runs doc --apply, git add/commit, deploy, or DB backup.
 Reports and scratch test data are retained under the scratch run directory.
 USAGE
@@ -69,10 +71,19 @@ record "# Helm Dev verification"
 record "Generated: $(date -Is)"
 record "Mode: $MODE"
 record "Repository: $REPO_ROOT"
+if [[ -n "$TASK_LEDGER" ]]; then
+  if [[ -f "$TASK_LEDGER" ]]; then
+    record "Task ledger: $TASK_LEDGER"
+  else
+    record "Task ledger: missing ($TASK_LEDGER)"
+  fi
+else
+  record "Task ledger: not linked (set HELM_VERIFY_LEDGER)"
+fi
 DEV_BRANCH="$(git -C "$REPO_ROOT" branch --show-current || true)"
 [[ -n "$DEV_BRANCH" ]] || DEV_BRANCH="(detached)"
 record "Dev branch: $DEV_BRANCH"
-record "Dev HEAD: $(git -C "$REPO_ROOT" rev-parse --short HEAD)"
+record "Dev HEAD: $(git -C "$REPO_ROOT" rev-parse HEAD)"
 DEV_STATUS="$(git -C "$REPO_ROOT" status --short)"
 if [[ -n "$DEV_STATUS" ]]; then
   record "Dev worktree: dirty"
@@ -88,7 +99,7 @@ if git -C "$LIVE_DIR" rev-parse --show-toplevel >/dev/null 2>&1; then
   LIVE_BRANCH="$(git -C "$LIVE_DIR" branch --show-current || true)"
   [[ -n "$LIVE_BRANCH" ]] || LIVE_BRANCH="(detached)"
   record "Live branch: $LIVE_BRANCH"
-  record "Live HEAD: $(git -C "$LIVE_DIR" rev-parse --short HEAD)"
+  record "Live HEAD: $(git -C "$LIVE_DIR" rev-parse HEAD)"
   LIVE_STATUS="$(git -C "$LIVE_DIR" status --short)"
   if [[ -n "$LIVE_STATUS" ]]; then
     record "Live worktree: dirty (deployment remains blocked)"

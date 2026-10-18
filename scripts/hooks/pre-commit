@@ -18,7 +18,7 @@ repo_root="$(git rev-parse --show-toplevel)"
 cd "$repo_root"
 
 # Only act when tracked sources that feed the indexes are part of this commit.
-if ! git diff --cached --name-only | grep -Eq '^(app/.*\.py|scripts/.*\.py|shared-ui/.*\.js|tests/.*\.py|docs/.*\.md)$'; then
+if ! git diff --cached --name-only | grep -Eq '^(README\.md|app/.*\.py|scripts/.*\.(py|sh)|shared-ui/.*\.(js|html|css|png)|tests/.*\.py|docs/.*\.md)$'; then
   exit 0
 fi
 

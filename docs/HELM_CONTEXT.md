@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-10-18 11:31:52
+Generated: 2026-10-18 13:21:20
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -18,7 +18,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Detected Shape
 
-- Scanned files: 53
+- Scanned files: 57
 - API routes detected: 82
 - Frontend fetch calls detected: 124
 - DB/table hints detected: 26
@@ -67,6 +67,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `tests/test_sync_shared_ui.py` — tests; 71 lines; no special notes
 - `tests/test_terminal_panel.py` — tests; 105 lines; calls API endpoints
 - `tests/test_tool_harvest_fix.py` — tests; 145 lines; database-related, calls API endpoints
+- `tests/test_verify_dev_script.py` — tests; 50 lines; no special notes
 
 ## Large / Chunk-Only Files
 

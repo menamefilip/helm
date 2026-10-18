@@ -138,27 +138,7 @@ run_check "Diff whitespace" git diff --check HEAD
 
 if (( HTTP_SMOKE )); then
   run_http_smoke() {
-    python3 - "$DEV_URL" <<'PY'
-import json
-import sys
-import urllib.request
-
-base = sys.argv[1].rstrip("/")
-checks = ("/health", "/", "/app.js", "/assets/helm-logo.png")
-for path in checks:
-    with urllib.request.urlopen(base + path, timeout=8) as response:
-        payload = response.read()
-        content_type = response.headers.get_content_type()
-        if response.status != 200:
-            raise SystemExit(f"{path}: HTTP {response.status}")
-        if path == "/health":
-            health = json.loads(payload)
-            if health.get("status") != "ok" or health.get("env") != "dev":
-                raise SystemExit(f"/health did not identify a healthy Dev service: {health!r}")
-        if path == "/assets/helm-logo.png" and content_type != "image/png":
-            raise SystemExit(f"logo returned unexpected content type: {content_type}")
-        print(f"{path}: HTTP {response.status}, {content_type}, {len(payload)} bytes")
-PY
+    python3 "$SCRIPT_DIR/verify_dev_http.py" "$DEV_URL"
   }
   run_check "Dev HTTP smoke (read-only GETs)" run_http_smoke
 else

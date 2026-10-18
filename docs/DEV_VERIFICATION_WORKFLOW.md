@@ -44,7 +44,7 @@ HELM_VERIFY_LEDGER="$HOME/.hermes/cache/scratch/helm-task-ledgers/task.md" scrip
 scripts/verify_dev.sh --preflight-only
 ```
 
-`HELM_VERIFY_LEDGER` adds a link to the task ledger in the report. `--http-smoke` is hard-pinned to `http://127.0.0.1:8791` and makes GET-only requests; the URL cannot be redirected to Live. The script never applies docs, stages/commits files, backs up a real database, restarts services, or deploys. UI behavior changes still need a manual browser/DOM check; HTTP smoke is not a substitute.
+`HELM_VERIFY_LEDGER` adds a link to the task ledger in the report. `--http-smoke` is hard-pinned to `http://127.0.0.1:8791`, makes GET-only requests, and refuses HTTP redirects; it cannot be redirected to Live. The script never applies docs, stages/commits files, backs up a real database, restarts services, or deploys. UI behavior changes still need a manual browser/DOM check; HTTP smoke is not a substitute.
 
 ## 6. Commit and release boundary
 

@@ -43,6 +43,7 @@ def test_http_smoke_is_pinned_to_local_dev_port():
     source = SCRIPT.read_text(encoding="utf-8")
 
     assert 'DEV_URL="http://127.0.0.1:8791"' in source
+    assert 'verify_dev_http.py' in source
     assert "HELM_DEV_URL" not in source
 
 

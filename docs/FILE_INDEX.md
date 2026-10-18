@@ -1,6 +1,6 @@
 # FILE_INDEX
 
-Generated: 2026-10-18 13:29:23
+Generated: 2026-10-18 13:35:44
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -26,7 +26,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `README.md` — 32 lines; 928 bytes
 - `docs/CODE_INDEX.md` — 440 lines; 21882 bytes
 - `docs/DEV_LIVE_SPLIT.md` — 67 lines; 3250 bytes; notes: database-related
-- `docs/DEV_VERIFICATION_WORKFLOW.md` — 54 lines; 3146 bytes
+- `docs/DEV_VERIFICATION_WORKFLOW.md` — 54 lines; 3166 bytes
 - `docs/HELM_TASK_LEDGER_TEMPLATE.md` — 49 lines; 1339 bytes
 - `docs/M10-M15-plan.md` — 280 lines; 10567 bytes
 - `docs/M13-light-brief.md` — 278 lines; 7298 bytes
@@ -51,7 +51,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `requirements.txt` — 5 lines; 29 bytes
 - `scripts/deploy_live.sh` — 97 lines; 3195 bytes; notes: database-related
 - `scripts/install_hooks.sh` — 18 lines; 552 bytes
-- `scripts/verify_dev.sh` — 186 lines; 6286 bytes
+- `scripts/verify_dev.sh` — 166 lines; 5395 bytes
 
 ## python/module
 
@@ -70,6 +70,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `scripts/repair_fabricated_summaries.py` — 144 lines; 5501 bytes; symbols: def _has_runtime_started, def _tool_count, def main; notes: database-related
 - `scripts/sweep_symbol_index.py` — 157 lines; 5629 bytes; symbols: def chars, def collect_lookups, def evaluate, def main; notes: database-related
 - `scripts/sync_shared_ui.py` — 76 lines; 2432 bytes; symbols: def require_roots, def copy_files, def check_files, def main
+- `scripts/verify_dev_http.py` — 81 lines; 2861 bytes; symbols: class RejectRedirectHandler, def validate_base_url, def open_get, def verify, def main
 
 ## tests
 
@@ -87,4 +88,5 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `tests/test_sync_shared_ui.py` — 71 lines; 2659 bytes; symbols: def test_sync_shared_ui_push_pull_and_check, def test_sync_shared_ui_missing_source_fails, def test_chat_renderer_does_not_limit_history_to_last_four_messages
 - `tests/test_terminal_panel.py` — 105 lines; 4889 bytes; symbols: def _run, class TestTerminalEndpoint, class TestTerminalUiWiring; notes: calls API endpoints
 - `tests/test_tool_harvest_fix.py` — 145 lines; 7225 bytes; symbols: def _make_realistic_state_db, def _tool_events, class TestRoleToolRowsAreHarvested, class TestBackfillDryRunSafety; tables: messages, sessions; notes: database-related, calls API endpoints
-- `tests/test_verify_dev_script.py` — 61 lines; 1914 bytes; symbols: def test_preflight_only_writes_compact_report_under_configured_scratch, def test_http_smoke_is_pinned_to_local_dev_port, def test_help_lists_read_only_optional_http_smoke
+- `tests/test_verify_dev_http.py` — 45 lines; 1331 bytes; symbols: def test_http_get_rejects_redirect_without_contacting_target, def test_smoke_base_url_rejects_non_dev_origin
+- `tests/test_verify_dev_script.py` — 62 lines; 1956 bytes; symbols: def test_preflight_only_writes_compact_report_under_configured_scratch, def test_http_smoke_is_pinned_to_local_dev_port, def test_help_lists_read_only_optional_http_smoke

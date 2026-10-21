@@ -7,7 +7,7 @@ only recorded what had already been live for hours. There was no staging.
 
 ## Current topology
 
-Last verified: 2026-10-18. M27 hardening is in progress in Dev; no new Live release has been approved.
+Last verified: 2026-10-21. M27 is deployed to Live at `b08441f`; the current Dev application source matches that release, with post-release changes limited to documentation/context. Live health was verified after the guarded release.
 
 | | Live | Dev |
 |---|---|---|

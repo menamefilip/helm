@@ -1,8 +1,8 @@
 # Helm Roadmap
 
-<!-- HELM_ROADMAP_STATE completed=M26 active=M27 -->
+<!-- HELM_ROADMAP_STATE completed=M27 active=none -->
 
-Last updated: 2026-10-18 UTC
+Last updated: 2026-10-21 UTC
 
 ## Product goal
 
@@ -13,27 +13,31 @@ Last updated: 2026-10-18 UTC
 - **M0–M23:** foundation, workspace, personal OS, runtime/coding layers, and the Dev/Live split — complete or historically removed where noted in the detailed roadmap.
 - **M24 — Responsive layout:** complete (commit `7da9066`).
 - **M25 — Per-project workspace tree and project-switch console reset:** complete (commit `a7541c7`).
-- **M26 — Agent Console minimization:** complete (HEAD `cf0b600`).
+- **M26 — Agent Console minimization:** complete (commit `cf0b600`).
+- **M27 — Safe project lifecycle and release-path hardening:** complete and deployed to Live on 2026-10-21 at `b08441f`.
 
-## Active focus — M27: safe project lifecycle and release-path recovery
+## Completed — M27: safe project lifecycle and release-path hardening
 
-**Status: implementation in Dev; not yet released to Live.** Close the existing folder-onboarding and post-migration work safely before adding another feature.
+**Status: deployed to Live (8790) on 2026-10-21 at `b08441f`.** The current Dev application source still matches this Live release; the post-release changes are documentation/context only. The guarded deployment created and verified a SQLite online backup; Live `/health` returned HTTP 200.
 
-1. Delete project-linked Helm records with a warning that names the data removed; never recursively delete `root_path` or any user files beneath it.
-2. Restrict opening existing folders to resolved descendants of the user's home; reject the home root and symlink escapes.
-3. Keep Dev as the only code-edit source. Make the deploy script use expanded `$HOME` paths, fetch the committed Dev branch directly, refuse dirty Dev/Live trees, and take a verified SQLite online backup before any deploy.
-4. Reconcile the previously uncommitted Dev/Live changes without discarding either tree; run regression tests and Dev-only smoke checks.
-5. Refresh generated indexes and the user-facing roadmap mirrors. Deploy to Live only after Dev verification and Filip's explicit approval.
-6. Keep `assets/helm-logo.png` versioned with the Dev UI source and sync it with the HTML/CSS/JS; verify `/assets/helm-logo.png` returns 200 on Dev.
+1. Project deletion removes Helm-linked records but never recursively deletes `root_path` or user files; the UI confirmation names the affected data.
+2. Opening existing folders is restricted to resolved descendants of the user's home; the home root and symlink escapes are rejected.
+3. The guarded deploy path uses expanded `$HOME` paths, fetches the committed Dev branch, refuses dirty trees, and verifies the online DB backup.
+4. The previously uncommitted Live edits were preserved separately before release; they were not merged into the deployment.
+5. The tracked Helm logo is served from Live and the Dev/Live UI roots remain separate.
 
-**Acceptance:** folder-preservation/path-boundary tests pass; full test suite and JS syntax check pass; Dev health/API checks pass; doc-refresh dry-run reports accurate drift; canonical roadmap and mirrors agree; deploy dry-run resolves paths and refuses dirty trees without changing Live.
+**Verification:** isolated full suite — 300 passed; Dev GET smoke returned 200 for health, home, app.js, and logo; post-deploy Live health returned 200; browser smoke switched to MAP without captured JavaScript errors. The test environment required `pytest-asyncio`, installed only in the temporary verification environment.
 
-## Next product candidate — M28
+## Next focus — Helm bug triage
 
-Agent Console Expert-mode filters (Thinking / Tools / Contracts / Results) and compact planner/executor/reviewer/verifier lane grouping, as proposed in `docs/agent-console-basic-expert-plan.md`. Start only after M27 is verified and the roadmap is re-evaluated against real project state.
+Filip wants to continue by fixing existing Helm bugs. The next step is to collect and reproduce each reported issue in Dev, then rank and fix it with a regression test. No specific bug has been triaged in this checkpoint.
 
-## Non-goals before M27 closes
+## Deferred product candidate — M28
 
-- No large dashboard or broad cosmetic pass.
-- No full vector-memory redesign.
-- No Live source edits or deployment outside the guarded Dev → Live release path.
+Agent Console Expert-mode filters (Thinking / Tools / Contracts / Results) and compact planner/executor/reviewer/verifier lane grouping, as proposed in `docs/agent-console-basic-expert-plan.md`. Defer until bug triage is complete and the roadmap is re-evaluated against real usage.
+
+## Guardrails for next work
+
+- Reproduce bugs and fix them in Dev first; deploy only through `scripts/deploy_live.sh` after verification and explicit approval.
+- Defer broad cosmetic work and full vector-memory redesign unless a verified bug or real usage justifies them.
+- Keep project deletion and external-send safeguards intact.

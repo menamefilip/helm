@@ -1,6 +1,6 @@
 # FILE_INDEX
 
-Generated: 2026-10-25 13:54:44
+Generated: 2026-10-25 17:54:59
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -21,11 +21,11 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 
 ## docs
 
-- `/home/filip/ObsidianVault/helm/ui/helm-roadmap.md` — 240 lines; 12658 bytes; notes: database-related
-- `HELM_ROADMAP.md` — 44 lines; 3360 bytes; notes: database-related
+- `/home/filip/ObsidianVault/helm/ui/helm-roadmap.md` — 240 lines; 13084 bytes; notes: database-related
+- `HELM_ROADMAP.md` — 44 lines; 4004 bytes; notes: database-related
 - `README.md` — 32 lines; 928 bytes
-- `docs/CODE_INDEX.md` — 440 lines; 21882 bytes
-- `docs/DEV_LIVE_SPLIT.md` — 67 lines; 3381 bytes; notes: database-related
+- `docs/CODE_INDEX.md` — 444 lines; 22120 bytes
+- `docs/DEV_LIVE_SPLIT.md` — 67 lines; 3440 bytes; notes: database-related
 - `docs/DEV_VERIFICATION_WORKFLOW.md` — 54 lines; 3166 bytes
 - `docs/HELM_TASK_LEDGER_TEMPLATE.md` — 49 lines; 1339 bytes
 - `docs/M10-M15-plan.md` — 280 lines; 10567 bytes
@@ -40,11 +40,11 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 
 ## frontend/ui
 
-- `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — 149 lines; 11055 bytes; notes: database-related
-- `/home/filip/ObsidianVault/helm/ui/index.html` — 281 lines; 14567 bytes
-- `shared-ui/app.js` — 2132 lines; 100835 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
-- `shared-ui/index.html` — 281 lines; 14567 bytes
-- `shared-ui/styles.css` — 2231 lines; 68707 bytes
+- `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — 149 lines; 11409 bytes
+- `/home/filip/ObsidianVault/helm/ui/index.html` — 281 lines; 14427 bytes
+- `shared-ui/app.js` — 2245 lines; 105101 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/index.html` — 281 lines; 14427 bytes
+- `shared-ui/styles.css` — 2266 lines; 69740 bytes
 
 ## other
 
@@ -81,7 +81,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `tests/test_doc_refresh.py` — 260 lines; 10475 bytes; symbols: def run_script, def make_refresh_fixture, def test_dry_run_does_not_modify_files, def test_dry_run_reports_drift_without_writing, def test_dry_run_ignores_generated_timestamp_only, def test_normalized_content_hash_ignores_json_generated_at, def test_apply_does_not_rewrite_timestamp_only_indexes, def test_apply_regenerates_only_fixture_docs_and_mirrors, def test_roadmap_staleness_detection, def test_roadmap_sync_replaces_every_state_marker, def test_apply_propagates_code_index_generator_failure, def test_all_doc_outputs_exist
 - `tests/test_helm_snapshot.py` — 22 lines; 728 bytes; symbols: def test_snapshot_includes_roadmap_scripts_and_tracked_ui_source, def test_snapshot_manifest_labels_use_current_helm_roots
 - `tests/test_run_lifecycle.py` — 100 lines; 4785 bytes; symbols: def _run_to_completion, class TestGreenRunsSelfComplete, class TestSafetyGate, class TestStuckRunRecovery; notes: calls API endpoints
-- `tests/test_shared_ui_static.py` — 182 lines; 7604 bytes; symbols: def test_sidebar_folder_tree_is_live_not_hardcoded, def test_sidebar_folder_tree_renders_and_expands_from_api, def test_duplicate_map_tab_tree_removed, def test_quest_tab_uses_theme_variables_for_shell_and_rows, def test_chat_slash_commands_are_handled_client_side_before_runtime, def test_agent_console_has_progress_and_diff_tabs, def test_map_tab_has_no_duplicate_file_tree, def test_app_js_wires_progress_diff_and_tree, def test_m16_panels_have_styles, def test_tier_badge_present_in_ui, def test_tier_badge_styled, def test_tier_preview_and_override_wired; notes: calls API endpoints
+- `tests/test_shared_ui_static.py` — 320 lines; 14100 bytes; symbols: def test_sidebar_folder_tree_is_live_not_hardcoded, def test_sidebar_folder_tree_renders_and_expands_from_api, def test_duplicate_map_tab_tree_removed, def test_quest_tab_uses_theme_variables_for_shell_and_rows, def test_chat_slash_commands_are_handled_client_side_before_runtime, def test_agent_console_has_progress_and_diff_tabs, def test_map_tab_has_no_duplicate_file_tree, def test_app_js_wires_progress_diff_and_tree, def test_m16_panels_have_styles, def test_tier_badge_present_in_ui, def test_tier_badge_styled, def test_tier_preview_and_override_wired; notes: calls API endpoints
 - `tests/test_sqlite_backup.py` — 27 lines; 996 bytes; symbols: def test_online_backup_contains_committed_wal_rows; tables: records; notes: database-related
 - `tests/test_sse.py` — 96 lines; 2837 bytes; symbols: async def test_broadcaster_register_unregister, async def test_broadcast_delivers_to_client, async def test_broadcast_to_multiple_clients, async def test_slow_client_is_dropped, def test_broadcast_sync_no_loop, class TestSSEEndpoint
 - `tests/test_symbol_index.py` — 320 lines; 12947 bytes; symbols: def _make_repo, def test_symbol_lookup_finds_python_symbol_with_line_number, def test_symbol_lookup_finds_js_symbol, def test_symbol_lookup_is_bounded, def test_symbol_lookup_returns_nothing_for_unrelated_prompt, def test_render_symbol_index_gives_actionable_read_instruction, def test_render_symbol_index_empty_is_empty_string, def test_partial_word_match_does_not_emit_symbols, def test_exact_symbol_mention_still_matches, def test_scores_are_exact_match_strength, def test_prompt_naming_no_real_symbol_costs_nothing, def test_local_variables_are_not_indexed_as_symbols

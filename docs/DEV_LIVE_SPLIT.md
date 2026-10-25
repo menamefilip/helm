@@ -7,7 +7,7 @@ only recorded what had already been live for hours. There was no staging.
 
 ## Current topology
 
-Last verified: 2026-10-21. M27 is deployed to Live at `b08441f`; the current Dev application source matches that release, with post-release changes limited to documentation/context. Live health was verified after the guarded release.
+Last verified: 2026-10-25. M27 is deployed to Live at `b08441f`. Since that release, Dev has received Dev-only responsive-layout, ChatGPT-like empty-chat/first-prompt, and run-loop message-display fixes; they have not been promoted to Live. Live health was verified after the guarded release.
 
 | | Live | Dev |
 |---|---|---|

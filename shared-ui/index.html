@@ -150,13 +150,13 @@
       </div>
 
       <div class="stage-view active" data-view="chat">
-        <div class="chat-head"><strong>CHAT</strong><span>BOB ONLINE</span></div>
-        <div class="chat-thread" data-chat-thread>
-          <div class="msg user"><div class="role">FILIP</div>Nechajme to takto a hore pridaj Chat.</div>
-          <div class="msg assistant"><div class="role">BOB</div>Jasné. Quest, Map a Chat budú tri hlavné režimy stredného panelu.</div>
-          <div class="msg user"><div class="role">FILIP</div>Bob, vysvetli planner.ts</div>
-          <div class="msg assistant"><div class="role">BOB</div>planner.ts rieši plánovanie úloh, priority a XP. Viem z neho rovno vytvoriť refactor quest.</div>
+        <div class="chat-welcome" data-chat-welcome>
+          <span class="chat-welcome-mark" aria-hidden="true">✦</span>
+          <h2>Čím ti dnes môžem pomôcť?</h2>
+          <p data-chat-welcome-copy>Napíš správu a Helm automaticky začne nový chat.</p>
         </div>
+        <div class="chat-head" data-chat-head hidden><strong>CHAT</strong><span>BOB ONLINE</span></div>
+        <div class="chat-thread" data-chat-thread hidden></div>
       </div>
     </section>
 
@@ -164,13 +164,13 @@
     <div class="composer">
       <div class="input-bar">
         <button class="btn-plus">+</button>
-        <textarea class="placeholder" data-prompt-input placeholder="Bob, vysvetli planner.ts" autocomplete="off" rows="1"></textarea>
+        <textarea class="placeholder" data-prompt-input placeholder="Napíš správu pre Helm..." aria-label="Napíš správu pre Helm" autocomplete="off" rows="1" disabled></textarea>
         <span class="context-inline" data-context-inline title="Reálny context usage">
           <span data-context-label>Context 0%</span>
           <span class="meter"><span data-context-meter style="width:0%"></span></span>
         </span>
         <button class="tier-badge" data-tier-badge title="Context tier — klikni pre manuálne prepnutie">M</button>
-        <button class="btn-send" data-send-run>SEND</button>
+        <button class="btn-send" data-send-run disabled>SEND</button>
       </div>
     </div>
 

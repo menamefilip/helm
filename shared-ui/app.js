@@ -32,6 +32,9 @@
   let activeChat = null;
   let activeRun = null;
   let activeMessages = [];
+  let messageRefreshRequestId = 0;
+  let isSendingMessage = false;
+  let isCreatingChatForPrompt = false;
   let activeArtifacts = [];
   let activeRunStages = [];
   let activeTeamWorkflows = [];
@@ -206,12 +209,12 @@
     renderFolderTree(null, project?.id).catch(() => {});
     refreshContextMeter().catch(() => renderContextMeter(null));
   }
-  function selectChat(chat) {
+  function selectChat(chat, { skipMessages = false } = {}) {
     if (!chat) return;
     activeChat = chat; activeMessages = [];
     if (chat?.mode) setMode(chat.mode);
     renderChats(activeProject); updateChatHeader();
-    refreshMessages().catch(() => renderChatMessages([], 'Správy sa nepodarilo načítať.'));
+    if (!skipMessages) refreshMessages().catch(() => renderChatMessages([], 'Správy sa nepodarilo načítať.'));
     refreshLatestRun().catch(() => renderNoActiveRun('Active run API nedostupné.'));
     refreshContextMeter().catch(() => renderContextMeter(null));
   }
@@ -455,32 +458,81 @@
   }
 
   async function refreshMessages() {
-    if (window.location.protocol === 'file:' || !activeChat) return renderChatMessages([], 'Vyber chat alebo napíš správu dole.');
+    if (window.location.protocol === 'file:' || !activeChat) return renderChatMessages([]);
+    const requestId = ++messageRefreshRequestId;
     const chatId = activeChat.id;
-    const response = await apiFetch(`/api/chats/${chatId}/messages`);
-    if (!activeChat || activeChat.id !== chatId) return null;
+    let response;
+    try {
+      response = await apiFetch(`/api/chats/${chatId}/messages`);
+    } catch (error) {
+      if (requestId !== messageRefreshRequestId || !activeChat || activeChat.id !== chatId) return null;
+      throw error;
+    }
+    if (requestId !== messageRefreshRequestId || !activeChat || activeChat.id !== chatId) return null;
     activeMessages = response.messages || [];
     renderChatMessages(activeMessages);
+  }
+
+  function syncComposerAvailability() {
+    const input = document.querySelector('[data-prompt-input]');
+    const button = document.querySelector('[data-send-run]');
+    const canCompose = Boolean(activeProject);
+    const isBusy = isSendingMessage || isCreatingChatForPrompt;
+    if (input) {
+      input.disabled = !canCompose || isBusy;
+      input.placeholder = canCompose ? 'Napíš správu pre Helm...' : 'Najprv vytvor alebo otvor projekt...';
+    }
+    if (button) {
+      button.disabled = !canCompose || isBusy;
+      button.setAttribute('aria-disabled', String(button.disabled));
+    }
+    const newChatButton = document.querySelector('[data-new-chat]');
+    if (newChatButton) {
+      newChatButton.disabled = isCreatingChatForPrompt;
+      newChatButton.setAttribute('aria-disabled', String(isCreatingChatForPrompt));
+    }
+    document.querySelectorAll('.mode').forEach(modeButton => {
+      if ('disabled' in modeButton) modeButton.disabled = isCreatingChatForPrompt;
+      modeButton.setAttribute('aria-disabled', String(isCreatingChatForPrompt));
+    });
+  }
+
+  function renderChatWelcome(note = '') {
+    const welcome = document.querySelector('[data-chat-welcome]');
+    const chatHead = document.querySelector('[data-chat-head]');
+    const thread = document.querySelector('[data-chat-thread]');
+    const copy = document.querySelector('[data-chat-welcome-copy]');
+    if (welcome) welcome.hidden = false;
+    if (chatHead) chatHead.hidden = true;
+    if (thread) {
+      thread.hidden = true;
+      thread.replaceChildren();
+    }
+    if (copy) {
+      copy.textContent = note || (activeChat
+        ? 'Napíš správu a pokračuj v tomto chate.'
+        : activeProject
+          ? 'Napíš správu a Helm automaticky začne nový chat.'
+          : 'Vytvor alebo otvor projekt, aby si mohol začať.');
+    }
+    syncComposerAvailability();
   }
 
   function renderChatMessages(messages = activeMessages, emptyText = '') {
     const thread = document.querySelector('[data-chat-thread]');
     if (!thread) return;
     const rows = (Array.isArray(messages) ? messages : []).map(message => renderMessageBubble(message));
-    if (!rows.length) {
-      if (emptyText) {
-        rows.push(renderMessageBubble({ role: 'assistant', content: emptyText }));
-      } else {
-        rows.push(
-          renderMessageBubble({ role: 'user', content: 'Nechajme to takto a hore pridaj Chat.' }),
-          renderMessageBubble({ role: 'assistant', content: 'Jasné. Quest, Map a Chat budú tri hlavné režimy stredného panelu.' }),
-          renderMessageBubble({ role: 'user', content: 'Bob, vysvetli planner.ts' }),
-          renderMessageBubble({ role: 'assistant', content: 'planner.ts rieši plánovanie úloh, priority a XP. Viem z neho rovno vytvoriť refactor quest.' })
-        );
-      }
-    }
+    if (!rows.length && (!activeChat || !emptyText)) return renderChatWelcome(emptyText);
+
+    const welcome = document.querySelector('[data-chat-welcome]');
+    const chatHead = document.querySelector('[data-chat-head]');
+    if (welcome) welcome.hidden = true;
+    if (chatHead) chatHead.hidden = false;
+    thread.hidden = false;
+    if (!rows.length && emptyText) rows.push(renderMessageBubble({ role: 'assistant', content: emptyText }));
     thread.replaceChildren(...rows);
     scrollChatThreadAfterRender(thread);
+    syncComposerAvailability();
   }
 
   function scrollChatThreadAfterRender(thread) {
@@ -537,6 +589,7 @@
   }
 
   function appendLocalMessage(role, content) {
+    messageRefreshRequestId += 1;
     activeMessages = [...activeMessages, { role, content, created_at: new Date().toISOString() }];
     renderChatMessages(activeMessages);
   }
@@ -661,8 +714,14 @@
     if (!activeChat || activeChat.id !== chatId) return null;
     try {
       const eventResponse = await apiFetch(`/api/runs/${latest.run.id}/events`);
+      if (!activeChat || activeChat.id !== chatId) return null;
       renderRunEvents(eventResponse.events || [], latest.run);
-    } catch (_) { renderRunEvents([], latest.run); }
+    } catch (_) {
+      if (!activeChat || activeChat.id !== chatId) return null;
+      renderRunEvents([], latest.run);
+    }
+    if (!activeChat || activeChat.id !== chatId) return null;
+    activeRun = latest.run;
     refreshTelegramSyncPanel().catch(() => {});
     const liveStatus = String(latest.run.status || '');
     if (liveStatus === 'running' || liveStatus === 'queued') { startLiveProgressPolling(); }
@@ -1268,16 +1327,23 @@
     const prompt = (input?.value || '').trim();
     if (!prompt) return;
     if (handleSlashCommand(prompt)) {
-      if (input) { input.value = ''; input.style.height = 'auto'; } return;
+      if (input) { input.value = ''; input.style.height = 'auto'; }
+      return;
     }
-    if (!activeChat) return;
-    const chatId = activeChat.id;
-    const button = document.querySelector('[data-send-run]');
-    if (button) button.disabled = true;
-    if (input) { input.value = ''; input.style.height = 'auto'; }
-    setWorkspaceView('chat'); appendLocalMessage('user', prompt);
-    renderTypingBubble('Bob run-loop sa spúšťa…');
+    if (!activeProject || isSendingMessage) return;
+
+    isSendingMessage = true;
+    syncComposerAvailability();
+    let chatId = null;
     try {
+      let targetChat = activeChat;
+      if (!targetChat) targetChat = await createChatForPrompt(prompt);
+      if (!targetChat) throw new Error('Nový chat sa nepodarilo vytvoriť.');
+      activeChat = targetChat;
+      chatId = targetChat.id;
+      if (input) { input.value = ''; input.style.height = 'auto'; }
+      setWorkspaceView('chat'); appendLocalMessage('user', prompt);
+      renderTypingBubble('Bob run-loop sa spúšťa…');
       const tierOverride = consumeTierOverride();
       const runBody = { content: prompt, start_runtime: true, timeout_seconds: 900 };
       if (tierOverride) runBody.context_tier = tierOverride;
@@ -1287,18 +1353,24 @@
       });
       const run = data.run;
       const summary = document.querySelector('[data-bob-summary]');
-      if (summary && run) { summary.textContent = `Run #${run.id} beží. Agent Console ukazuje reálny priebeh.`; }
+      if (summary && run && activeChat?.id === chatId) { summary.textContent = `Run #${run.id} beží. Agent Console ukazuje reálny priebeh.`; }
       await refreshMessages().catch(() => {}); await refreshLatestRun();
       if (run) startLiveProgressPolling();
       if (run && data.runtime?.started) startRuntimePolling(run.id);
       await refreshProjectWorkspace().catch(() => {}); await refreshContextMeter().catch(() => {});
     } catch (error) {
-      if (activeChat && activeChat.id === chatId) {
+      if (input && !chatId) { input.value = prompt; input.style.height = 'auto'; }
+      if (chatId && activeChat?.id === chatId) {
         activeMessages = activeMessages.filter(message => !message.pending);
         renderChatMessages([...activeMessages, { role: 'assistant', content: `Nepodarilo sa spustiť run-loop: ${error.message || 'runtime/API error'}`, created_at: new Date().toISOString() }]);
+      } else if (!chatId) {
+        renderChatWelcome(error.message || 'Chat sa nepodarilo vytvoriť.');
       }
       renderNoActiveRun(error.message || 'Run-loop sa nepodarilo vytvoriť/spustiť.');
-    } finally { if (button) button.disabled = false; }
+    } finally {
+      isSendingMessage = false;
+      syncComposerAvailability();
+    }
   }
   async function apiFetch(url, options) {
     const response = await fetch(url, options);
@@ -1539,27 +1611,67 @@
       activeMessages = [];
       renderChatMessages([], 'V tomto móde zatiaľ nie je projekt. Vytvor + folder.');
       renderChats({ chats: [] }); renderRunEvents([]); renderProjectWorkspace(null);
-      return;
+      return null;
     }
     const nextProject = state.projects.find(project => project.slug === preferredProjectSlug)
       || state.projects.find(project => project.slug === state.active_project_slug) || state.projects[0];
     selectProject(nextProject);
+    let nextChat = null;
     if (preferredChatId) {
-      const nextChat = (nextProject.chats || []).find(chat => chat.id === preferredChatId);
-      if (nextChat) selectChat(nextChat);
+      nextChat = (nextProject.chats || []).find(chat => chat.id === preferredChatId) || null;
+      if (nextChat) selectChat(nextChat, { skipMessages: true });
+    }
+    return nextChat;
+  }
+  function selectCreatedChatLocally(project, chat) {
+    const projectWithChat = {
+      ...project,
+      chats: [...(project.chats || []).filter(existingChat => existingChat.id !== chat.id), chat]
+    };
+    selectProject(projectWithChat);
+    selectChat(chat, { skipMessages: true });
+  }
+  async function createChatForPrompt(prompt) {
+    if (window.location.protocol === 'file:' || !activeProject || isCreatingChatForPrompt) return null;
+    const targetMode = currentUiMode;
+    const targetProject = activeProject;
+    const projectId = targetProject.id;
+    const projectSlug = targetProject.slug;
+    const title = String(prompt || '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Nový chat';
+    const apiMode = UI_MODE_TO_API[normalizeMode(targetMode)] || 'sideproject';
+    isCreatingChatForPrompt = true;
+    syncComposerAvailability();
+    try {
+      const chat = await apiFetch(`/api/projects/${projectId}/chats`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, mode: apiMode })
+      });
+      setMode(targetMode);
+      let createdChat = null;
+      try {
+        createdChat = await hydrateState(targetMode, projectSlug, chat.id);
+      } catch (_) {}
+      if (!createdChat || createdChat.id !== chat.id) {
+        selectCreatedChatLocally(targetProject, chat);
+        return chat;
+      }
+      return createdChat;
+    } finally {
+      isCreatingChatForPrompt = false;
+      syncComposerAvailability();
     }
   }
+
   async function createNewChat() {
-    if (window.location.protocol === 'file:' || !activeProject) return;
+    if (window.location.protocol === 'file:' || !activeProject || isCreatingChatForPrompt) return;
     const title = window.prompt('Názov nového chatu:', 'Nový chat');
     if (!title || !title.trim()) return;
     try {
-      const chat = await apiFetch(`/api/projects/${activeProject.id}/chats`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: title.trim(), mode: currentApiMode() })
-      });
-      await hydrateState(currentUiMode, activeProject.slug, chat.id);
-    } catch (error) { renderNoActiveRun(error.message || 'Chat sa nepodarilo vytvoriť.'); }
+      await createChatForPrompt(title.trim());
+    } catch (error) {
+      renderChatWelcome(error.message || 'Chat sa nepodarilo vytvoriť.');
+      renderNoActiveRun(error.message || 'Chat sa nepodarilo vytvoriť.');
+    }
   }
   function openProjectModal() {
     if (window.location.protocol === 'file:') return;
@@ -1884,6 +1996,7 @@
       btn.addEventListener('click', () => {
         const mode = modeMap[btn.textContent.trim()];
         if (!mode) return;
+        if (isCreatingChatForPrompt) return;
         setMode(mode);
         if (window.location.protocol !== 'file:') hydrateState(mode).catch(() => {});
       });

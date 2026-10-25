@@ -179,3 +179,141 @@ def test_narrow_topbar_allows_project_column_to_shrink_for_controls():
     media = css.split("@media (max-width: 1380px)", 1)[1].split("@media (max-width: 1240px)", 1)[0]
     assert "grid-template-columns: minmax(0, 1fr) auto auto" in media
     assert "grid-template-columns: minmax(220px, 1fr) auto auto" not in media
+
+
+def test_empty_chat_home_is_welcome_without_fake_conversation():
+    html = INDEX.read_text(encoding="utf-8")
+    js = APP_JS.read_text(encoding="utf-8")
+    welcome = re.search(r'<div class="chat-welcome"([^>]*)>', html)
+    chat_head = re.search(r'<div class="chat-head"([^>]*)>', html)
+    thread = re.search(r'<div class="chat-thread"([^>]*)>', html)
+    assert welcome and "data-chat-welcome" in welcome.group(1)
+    assert chat_head and "hidden" in chat_head.group(1)
+    assert thread and "hidden" in thread.group(1)
+    assert "Čím ti dnes môžem pomôcť?" in html
+    assert "Nechajme to takto a hore pridaj Chat." not in html + js
+    assert "Vyber chat alebo napíš správu dole." not in js
+
+
+def test_empty_existing_chat_welcome_copy_matches_selected_chat():
+    js = APP_JS.read_text(encoding="utf-8")
+    start = js.index("function renderChatWelcome(")
+    end = js.index("function renderChatMessages", start)
+    welcome_body = js[start:end]
+
+    assert "activeChat" in welcome_body
+    assert "pokračuj v tomto chate" in welcome_body
+
+
+def test_first_prompt_creates_chat_when_no_chat_is_selected():
+    js = APP_JS.read_text(encoding="utf-8")
+    send_start = js.index("async function createMessageAndRun()")
+    send_end = js.index("async function apiFetch", send_start)
+    send_body = js[send_start:send_end]
+    assert "async function createChatForPrompt" in js
+    assert "const projectId = activeProject.id" in js
+    assert "apiFetch(`/api/projects/${projectId}/chats`" in js
+    assert "await createChatForPrompt(prompt)" in send_body
+    assert "if (!activeChat) return;" not in send_body
+
+
+def test_first_prompt_pins_mode_and_returns_created_chat_after_async_create():
+    js = APP_JS.read_text(encoding="utf-8")
+    helper_start = js.index("async function createChatForPrompt(")
+    helper_end = js.index("\n  async function createNewChat", helper_start)
+    helper = js[helper_start:helper_end]
+    request_start = helper.index("await apiFetch")
+    before_request = helper[:request_start]
+    after_request = helper[request_start:]
+
+    assert re.search(r"const (?:targetMode|projectMode|mode) = currentUiMode;", before_request)
+    assert "hydrateState(targetMode, projectSlug, chat.id)" in after_request
+    assert "return createdChat;" in after_request
+    assert "return activeChat;" not in after_request
+
+
+def test_mode_switch_is_ignored_while_first_chat_creation_is_pending():
+    js = APP_JS.read_text(encoding="utf-8")
+    mode_handler_start = js.index("document.querySelectorAll('.mode').forEach(btn => {", js.index("function init"))
+    mode_handler_end = js.index("\n    });", mode_handler_start)
+    mode_handler = js[mode_handler_start:mode_handler_end]
+
+    assert "if (isCreatingChatForPrompt) return;" in mode_handler
+
+
+def test_new_chat_hydration_skips_background_message_refresh():
+    js = APP_JS.read_text(encoding="utf-8")
+    hydrate_start = js.index("async function hydrateState(")
+    hydrate_end = js.index("async function createChatForPrompt", hydrate_start)
+    hydrate_body = js[hydrate_start:hydrate_end]
+    select_start = js.index("function selectChat(")
+    select_end = js.index("function updateChatHeader", select_start)
+    select_body = js[select_start:select_end]
+
+    assert "selectChat(nextChat, { skipMessages: true })" in hydrate_body
+    assert "if (!skipMessages) refreshMessages().catch" in select_body
+
+
+def test_message_refresh_discards_stale_responses_after_local_append():
+    js = APP_JS.read_text(encoding="utf-8")
+    refresh_start = js.index("async function refreshMessages(")
+    refresh_end = js.index("function syncComposerAvailability", refresh_start)
+    refresh_body = js[refresh_start:refresh_end]
+    append_start = js.index("function appendLocalMessage(")
+    append_end = js.index("function handleSlashCommand", append_start)
+    append_body = js[append_start:append_end]
+
+    assert "const requestId = ++messageRefreshRequestId;" in refresh_body
+    assert "requestId !== messageRefreshRequestId" in refresh_body
+    assert re.search(r"catch \(error\) \{[\s\S]*?requestId !== messageRefreshRequestId[\s\S]*?throw error;", refresh_body)
+    assert "messageRefreshRequestId += 1;" in append_body
+
+
+def test_latest_run_is_hydrated_into_active_run_for_runtime_polling():
+    js = APP_JS.read_text(encoding="utf-8")
+    refresh_start = js.index("async function refreshLatestRun(")
+    refresh_end = js.index("function renderRunEvents", refresh_start)
+    refresh_body = js[refresh_start:refresh_end]
+
+    assert "activeRun = latest.run;" in refresh_body
+
+
+def test_latest_run_ignores_event_errors_after_active_chat_changes():
+    js = APP_JS.read_text(encoding="utf-8")
+    refresh_start = js.index("async function refreshLatestRun(")
+    refresh_end = js.index("function renderRunEvents", refresh_start)
+    refresh_body = js[refresh_start:refresh_end]
+
+    assert re.search(
+        r"\} catch \(_\) \{\s*if \(!activeChat \|\| activeChat\.id !== chatId\) return null;\s*renderRunEvents\(\[\], latest\.run\);\s*\}",
+        refresh_body,
+    )
+
+
+def test_created_chat_is_selected_if_followup_hydration_fails():
+    js = APP_JS.read_text(encoding="utf-8")
+    helper_start = js.index("async function createChatForPrompt(")
+    helper_end = js.index("async function createNewChat", helper_start)
+    helper = js[helper_start:helper_end]
+
+    assert "const targetProject = activeProject;" in helper
+    assert "if (!createdChat || createdChat.id !== chat.id)" in helper
+    assert "selectCreatedChatLocally(targetProject, chat);" in helper
+    assert "return chat;" in helper
+
+
+def test_chat_creation_is_single_flight_and_locks_plus_chat_action():
+    js = APP_JS.read_text(encoding="utf-8")
+    create_start = js.index("async function createChatForPrompt(")
+    create_end = js.index("async function createNewChat", create_start)
+    create_body = js[create_start:create_end]
+    new_chat_start = js.index("async function createNewChat(")
+    new_chat_end = js.index("function openProjectModal", new_chat_start)
+    new_chat_body = js[new_chat_start:new_chat_end]
+    availability_start = js.index("function syncComposerAvailability(")
+    availability_end = js.index("function renderChatWelcome", availability_start)
+    availability_body = js[availability_start:availability_end]
+
+    assert "|| isCreatingChatForPrompt) return null;" in create_body
+    assert "|| isCreatingChatForPrompt) return;" in new_chat_body
+    assert "newChatButton.disabled = isCreatingChatForPrompt;" in availability_body

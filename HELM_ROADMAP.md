@@ -18,7 +18,7 @@ Last updated: 2026-10-25 UTC
 
 ## Completed — M27: safe project lifecycle and release-path hardening
 
-**Status: deployed to Live (8790) on 2026-10-21 at `b08441f`.** The current Dev application source still matches this Live release; the post-release changes are documentation/context only. The guarded deployment created and verified a SQLite online backup; Live `/health` returned HTTP 200.
+**Status: deployed to Live (8790) on 2026-10-21 at `b08441f`.** Live remains on that release; Dev now contains additional post-release, Dev-only UI fixes for responsive overflow, ChatGPT-like empty-chat/first-prompt flow, and run-loop message display. These fixes have not been promoted to Live. The guarded deployment created and verified a SQLite online backup; Live `/health` returned HTTP 200.
 
 1. Project deletion removes Helm-linked records but never recursively deletes `root_path` or user files; the UI confirmation names the affected data.
 2. Opening existing folders is restricted to resolved descendants of the user's home; the home root and symlink escapes are rejected.
@@ -30,7 +30,7 @@ Last updated: 2026-10-25 UTC
 
 ## Next focus — Helm bug triage
 
-Filip wants to continue by fixing existing Helm bugs. A 2026-10-25 Dev triage pass reproduced and fixed two responsive shared-UI issues: workspace-path overflow/collision and composer SEND clipping. Four regression tests were added; full Dev verification passed 304 tests, and browser smoke passed at 1280×577 and 1440×900 with no console errors. No Live changes were made. Continue bug triage for newly reported issues; M28 stays deferred.
+Filip wants to continue by fixing existing Helm bugs. A 2026-10-25 Dev triage pass fixed responsive workspace-path/composer overflow and replaced the fake no-chat transcript with a ChatGPT-like welcome. With a project selected, the composer is enabled; the first prompt creates/selects a chat and enters the existing run-loop. Fifteen regression checks were added; the isolated Dev suite passed 315 tests. Scratch browser smoke with delayed create/hydration failure verified mode and `+ chat` locks, fallback to the created chat, persisted user/assistant messages, completed fake-runtime run, assistant visible in the thread, and reload to an unselected home. Stale message responses/errors are ignored, `refreshLatestRun()` hydrates `activeRun`, and chat creation is single-flight. Empty existing chats now say the prompt continues in the selected chat. No Live data changed; Dev HTTP smoke returned 200 for health/UI/assets. Continue triage for new reports; M28 stays deferred.
 
 ## Deferred product candidate — M28
 

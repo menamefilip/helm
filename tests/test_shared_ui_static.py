@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -143,3 +144,38 @@ def test_tier_preview_and_override_wired():
     assert "scheduleTierPreview" in js
     assert "consumeTierOverride" in js
     assert "runBody.context_tier" in js
+
+
+def test_workspace_path_is_truncated_within_topbar():
+    css = STYLES.read_text(encoding="utf-8")
+    project_rule = re.search(r"\.topbar-project\s*\{([^}]*)\}", css, re.S)
+    path_rule = re.search(r"\.topbar-project\s+\[data-active-project-path\]\s*\{([^}]*)\}", css, re.S)
+    assert project_rule, "topbar project column must have an explicit shrink rule"
+    assert "min-width: 0" in project_rule.group(1)
+    assert path_rule, "active workspace path needs a bounded overflow rule"
+    for declaration in ("max-width: 100%", "overflow: hidden", "text-overflow: ellipsis", "white-space: nowrap"):
+        assert declaration in path_rule.group(1)
+
+
+def test_composer_shrinks_to_main_panel_without_clipping_send_button():
+    css = STYLES.read_text(encoding="utf-8")
+    composer_rule = re.search(r"\.composer\s*\{([^}]*)\}", css, re.S)
+    input_rule = re.search(r"\.input-bar\s*\{([^}]*)\}", css, re.S)
+    assert composer_rule and "min-width: 0" in composer_rule.group(1)
+    assert "width: 100%" in composer_rule.group(1)
+    assert input_rule and "min-width: 0" in input_rule.group(1)
+    assert "width: 100%" in input_rule.group(1)
+
+
+def test_main_panel_grid_track_can_shrink_to_available_width():
+    css = STYLES.read_text(encoding="utf-8")
+    main_rule = re.search(r"\.main\s*\{([^}]*)\}", css, re.S)
+    assert main_rule and "min-width: 0" in main_rule.group(1)
+    assert "grid-template-columns: minmax(0, 1fr)" in main_rule.group(1)
+
+
+def test_narrow_topbar_allows_project_column_to_shrink_for_controls():
+    css = STYLES.read_text(encoding="utf-8")
+    media = css.split("@media (max-width: 1380px)", 1)[1].split("@media (max-width: 1240px)", 1)[0]
+    assert "grid-template-columns: minmax(0, 1fr) auto auto" in media
+    assert "grid-template-columns: minmax(220px, 1fr) auto auto" not in media

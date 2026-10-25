@@ -2,7 +2,7 @@
 
 <!-- HELM_ROADMAP_STATE completed=M27 active=none -->
 
-Last updated: 2026-10-21 UTC
+Last updated: 2026-10-25 UTC
 
 ## Product goal
 
@@ -30,7 +30,7 @@ Last updated: 2026-10-21 UTC
 
 ## Next focus — Helm bug triage
 
-Filip wants to continue by fixing existing Helm bugs. The next step is to collect and reproduce each reported issue in Dev, then rank and fix it with a regression test. No specific bug has been triaged in this checkpoint.
+Filip wants to continue by fixing existing Helm bugs. A 2026-10-25 Dev triage pass reproduced and fixed two responsive shared-UI issues: workspace-path overflow/collision and composer SEND clipping. Four regression tests were added; full Dev verification passed 304 tests, and browser smoke passed at 1280×577 and 1440×900 with no console errors. No Live changes were made. Continue bug triage for newly reported issues; M28 stays deferred.
 
 ## Deferred product candidate — M28
 

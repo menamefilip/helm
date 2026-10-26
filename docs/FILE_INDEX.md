@@ -1,6 +1,6 @@
 # FILE_INDEX
 
-Generated: 2026-10-26 19:42:50
+Generated: 2026-10-26 20:09:46
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -22,11 +22,12 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 ## docs
 
 - `/home/filip/ObsidianVault/helm/ui/helm-roadmap.md` — 240 lines; 12759 bytes; notes: database-related
-- `HELM_ROADMAP.md` — 44 lines; 4131 bytes; notes: database-related
+- `HELM_ROADMAP.md` — 44 lines; 4459 bytes; notes: database-related
 - `README.md` — 32 lines; 928 bytes
 - `docs/CODE_INDEX.md` — 444 lines; 22121 bytes
-- `docs/DEV_LIVE_SPLIT.md` — 67 lines; 3404 bytes; notes: database-related
+- `docs/DEV_LIVE_SPLIT.md` — 67 lines; 3521 bytes; notes: database-related
 - `docs/DEV_VERIFICATION_WORKFLOW.md` — 54 lines; 3166 bytes
+- `docs/HELM_GLOSSARY.md` — 37 lines; 3449 bytes; notes: database-related
 - `docs/HELM_TASK_LEDGER_TEMPLATE.md` — 49 lines; 1339 bytes
 - `docs/M10-M15-plan.md` — 280 lines; 10567 bytes
 - `docs/M13-light-brief.md` — 278 lines; 7298 bytes

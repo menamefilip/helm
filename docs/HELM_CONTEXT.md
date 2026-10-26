@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-10-26 19:34:15
+Generated: 2026-10-26 19:42:50
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -27,7 +27,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 ## Current Milestone / Routing Notes
 
 - **M26 — Agent Console minimization completed (2026-08-22)**; commit `cf0b600`.
-- **M27 — safe project-folder lifecycle and release-path hardening was deployed to Live at `b08441f` on 2026-10-21.** Live is a separate checkout; `b08441f` is the historical M27 release baseline, not a substitute for reading the current Live HEAD. Dev additionally contains responsive-layout, ChatGPT-like empty-chat/first-prompt, run-loop display, and per-run Hermes CLI toolset fixes. Project deletion removes Helm-linked records but never deletes `root_path` or user files; existing-folder opening is restricted to resolved descendants of home. Only the guarded deploy promotes committed Dev HEAD to Live; it backs up SQLite and verifies health.
+- **M27 — safe project-folder lifecycle and release-path hardening was deployed to Live at `b08441f` on 2026-10-21.** Live is a separate checkout; `b08441f` is the historical M27 release baseline, not a substitute for reading the current Live HEAD. The responsive-layout, chat-home, first-prompt, and runtime-toolset follow-up was promoted in code release `ed8c2f5`; later documentation-only commits may advance Live HEAD without changing that code release. Dev additionally contains the same fixes. Project deletion removes Helm-linked records but never deletes `root_path` or user files; existing-folder opening is restricted to resolved descendants of home. Only the guarded deploy promotes committed Dev HEAD to Live; it backs up SQLite and verifies health.
 
 - Previous uncommitted Live edits were preserved in a stash and were not applied to the deployed tree. The exact patch is stored under HelmDev profile scratch.
 - **Bug triage update (2026-10-26):** fixed responsive header/composer overflow and the no-chat experience. With a project selected, Helm shows a ChatGPT-like welcome, enables the composer without an active chat, and creates/selects a chat on the first prompt before using the existing run-loop. Fifteen static regression checks were added; the full isolated Dev suite now passes 318 tests with 332 warnings. Scratch browser smoke verified mode and `+ chat` locks during create, fallback after a simulated post-create state 503, persisted user/assistant messages, completed fake-runtime run, assistant visible in the thread, unselected welcome after reload, and 0 JS errors. Stale message requests/errors no longer overwrite local edits or a newly selected chat; `refreshLatestRun()` hydrates `activeRun` for terminal polling. Empty existing chats now describe continuing in the selected chat. A runtime test exposed that the `helmdev` CLI profile has no default tools; Helm now adds `file,terminal` per Hermes CLI invocation without changing profile-global settings, preserves explicit separated/equals toolset overrides, and leaves custom non-Hermes commands unchanged. The launcher can read `input.md` and run coding commands. Dev HTTP smoke returned 200 for health, home, JS, and logo. M28 remains deferred.

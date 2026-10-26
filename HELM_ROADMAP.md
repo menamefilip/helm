@@ -2,7 +2,7 @@
 
 <!-- HELM_ROADMAP_STATE completed=M27 active=none -->
 
-Last updated: 2026-10-25 UTC
+Last updated: 2026-10-26 UTC
 
 ## Product goal
 
@@ -30,7 +30,7 @@ Last updated: 2026-10-25 UTC
 
 ## Next focus — Helm bug triage
 
-Filip wants to continue by fixing existing Helm bugs. A 2026-10-25 Dev triage pass fixed responsive workspace-path/composer overflow and replaced the fake no-chat transcript with a ChatGPT-like welcome. With a project selected, the composer is enabled; the first prompt creates/selects a chat and enters the existing run-loop. Fifteen regression checks were added; the isolated Dev suite passed 315 tests. Scratch browser smoke with delayed create/hydration failure verified mode and `+ chat` locks, fallback to the created chat, persisted user/assistant messages, completed fake-runtime run, assistant visible in the thread, and reload to an unselected home. Stale message responses/errors are ignored, `refreshLatestRun()` hydrates `activeRun`, and chat creation is single-flight. Empty existing chats now say the prompt continues in the selected chat. No Live data changed; Dev HTTP smoke returned 200 for health/UI/assets. Continue triage for new reports; M28 stays deferred.
+Filip wants to continue by fixing existing Helm bugs. A 2026-10-26 Dev triage pass fixed responsive workspace-path/composer overflow and replaced the fake no-chat transcript with a ChatGPT-like welcome. With a project selected, the composer is enabled; the first prompt creates/selects a chat and enters the existing run-loop. Fifteen UI regression checks plus runtime-command tests pass in the isolated Dev suite: 318 tests. Scratch browser smoke verified mode and `+ chat` locks, fallback to the created chat after a simulated state 503, persisted user/assistant messages, completed fake-runtime run, visible reply, and reload to an unselected home. Stale message responses/errors are ignored; `refreshLatestRun()` hydrates `activeRun`; chat creation is single-flight. Empty existing chats say the prompt continues there. The `helmdev` runtime receives per-invocation `file,terminal` toolsets; explicit separated/equals overrides are preserved and custom agents are unchanged. No Live DB data changed; Dev HTTP smoke returned 200 for health/UI/assets. Continue triage for new reports; M28 stays deferred.
 
 ## Deferred product candidate — M28
 

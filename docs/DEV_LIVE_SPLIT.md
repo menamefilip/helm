@@ -7,7 +7,7 @@ only recorded what had already been live for hours. There was no staging.
 
 ## Current topology
 
-Last verified: 2026-10-25. M27 is deployed to Live at `b08441f`. Since that release, Dev has received Dev-only responsive-layout, ChatGPT-like empty-chat/first-prompt, and run-loop message-display fixes; they have not been promoted to Live. Live health was verified after the guarded release.
+Last verified: 2026-10-26. Live and Dev are separate checkouts. `b08441f` is the historical M27 release baseline; read the actual Live checkout `HEAD` for current parity. Later changes move from Dev to Live only through the guarded deploy script.
 
 | | Live | Dev |
 |---|---|---|
@@ -34,9 +34,9 @@ scripts/deploy_live.sh             # deploy
 ```
 
 The script refuses if either Dev or Live checkout is dirty; a dirty tree is never
-silently overwritten. It reads the current Dev branch locally (no remote push is
-required), fetches that commit into the Live checkout, creates a verified,
-WAL-consistent backup with SQLite's online backup API at
+silently overwritten. It reads the current committed Dev branch locally (no
+GitHub push is required), fetches that commit into the Live checkout, creates a
+verified, WAL-consistent backup with SQLite's online backup API at
 `~/ObsidianVault/helm/backups/`, restarts the unit, then verifies `/health` is 200.
 `--dry-run` is read-only. Live deployment still requires Filip's explicit approval.
 

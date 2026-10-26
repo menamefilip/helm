@@ -127,11 +127,31 @@ def _runtime_command(runtime_command: Sequence[str] | str | None = None) -> tupl
     if runtime_command is None:
         env_command = os.getenv("HELM_RUNTIME_COMMAND", "").strip()
         if env_command:
-            return tuple(shlex.split(env_command))
-        return DEFAULT_RUNTIME_COMMAND
-    if isinstance(runtime_command, str):
-        return tuple(shlex.split(runtime_command))
-    return tuple(str(part) for part in runtime_command)
+            command = tuple(shlex.split(env_command))
+        else:
+            command = DEFAULT_RUNTIME_COMMAND
+    elif isinstance(runtime_command, str):
+        command = tuple(shlex.split(runtime_command))
+    else:
+        command = tuple(str(part) for part in runtime_command)
+
+    # Helm's launcher prompt tells the CLI agent to read input.md, and the
+    # runtime contract assumes file access plus a terminal for coding work.
+    # Keep these tools scoped to Helm invocations instead of enabling them
+    # globally in the user's Hermes profile.
+    if (
+        command
+        and Path(command[0]).name in {"helmdev", "hermes"}
+        and not any(
+            part in {"-t", "--toolsets"}
+            or part.startswith("--toolsets=")
+            or (part.startswith("-t") and part != "-t")
+            for part in command
+        )
+    ):
+        insert_at = command.index("-z") if "-z" in command else len(command)
+        command = command[:insert_at] + ("-t", "file,terminal") + command[insert_at:]
+    return command
 
 
 def create_app(

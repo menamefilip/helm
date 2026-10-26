@@ -983,7 +983,26 @@ def test_chat_context_meter_returns_real_counts(tmp_path):
 def test_default_runtime_command_uses_helmdev_profile_alias(monkeypatch):
     monkeypatch.delenv("HELM_RUNTIME_COMMAND", raising=False)
 
-    assert _runtime_command() == ("helmdev", "-z")
+    assert _runtime_command() == ("helmdev", "-t", "file,terminal", "-z")
+
+
+def test_helmdev_runtime_env_override_gets_required_tools(monkeypatch):
+    monkeypatch.setenv("HELM_RUNTIME_COMMAND", "helmdev -z")
+
+    assert _runtime_command() == ("helmdev", "-t", "file,terminal", "-z")
+
+
+def test_helmdev_explicit_toolset_overrides_are_preserved(monkeypatch):
+    for option in ("-t file,terminal", "--toolsets file,terminal", "-t=file,terminal", "--toolsets=file,terminal"):
+        command = ("helmdev", *option.split(), "-z")
+        monkeypatch.setenv("HELM_RUNTIME_COMMAND", " ".join(command))
+        assert _runtime_command() == command
+
+
+def test_helmdev_toolset_flags_append_when_query_flag_is_missing(monkeypatch):
+    monkeypatch.setenv("HELM_RUNTIME_COMMAND", "helmdev")
+
+    assert _runtime_command() == ("helmdev", "-t", "file,terminal")
 
 
 def test_runtime_command_env_override_still_takes_precedence(monkeypatch):

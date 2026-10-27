@@ -1,8 +1,8 @@
 # Agent Console Basic / Expert plan
 
-## Roadmap status
+## Archived status — not an active roadmap
 
-M26 Basic/Expert simplification is complete. The filters and role-lane grouping below are a **M28 candidate** after M27 project-folder safety and Dev/Live release-path hardening; do not start it before M27 closes.
+M26 Basic/Expert simplification is complete. The filters and role-lane grouping below were an older M28 candidate, superseded by the current Helm Live IDE roadmap. Current priorities and sequencing live only in `docs/HELM_LIVE_IDE_ROADMAP.md`. Revisit this proposal only if it supports an IDE acceptance criterion and is deliberately reprioritized.
 
 ## Goal
 
@@ -18,6 +18,6 @@ Reduce right-panel noise while preserving power-user observability. The same Age
 - Expert hides Basic-only current/context/artifact identity blocks and prioritizes Thinking + Tool Calls + event detail.
 - Thinking uses safe summary events (`thought_summary`, `reasoning_summary`, `plan_note`), not raw chain-of-thought.
 
-## Next implementation step
+## Deferred ideas
 
-If Filip likes this direction, next milestone should make Expert richer with filters: Thinking / Tools / Contracts / Results, plus compact lane grouping for planner/executor/reviewer/verifier events.
+Possible polish: add Thinking / Tools / Contracts / Results filters and compact lane grouping for planner/executor/reviewer/verifier events. This is not the next implementation step.

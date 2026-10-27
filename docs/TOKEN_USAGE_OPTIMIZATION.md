@@ -52,7 +52,9 @@ Goal: keep Bob/Helm work fast and cheap without losing grounding.
 - Snapshot only before risky cross-root changes, destructive cleanup, or shared UI changes that touch files outside the repo.
 - Keep only the last few snapshots unless Filip asks otherwise.
 
-## Concrete next milestones
+## Archived proposals — not current next steps
+
+These ideas came from an earlier context-optimization pass; they are not active milestones. The current priority order is only in `docs/HELM_LIVE_IDE_ROADMAP.md`. Revisit a proposal below only if it supports an acceptance criterion there.
 
 1. Create `docs/UI_INDEX.md` for current monolithic `index.html` line/section map.
 2. Refactor shared UI source into smaller files under repo control and copy/build to `~/ObsidianVault/Bob-File-Share/index.html`.

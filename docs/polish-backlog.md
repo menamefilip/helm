@@ -1,6 +1,6 @@
 # Helm Polish Backlog
 
-> Historical backlog snapshot (last updated 2026-06-07), not current task triage. Check `HELM_ROADMAP.md` for the current priority and milestone before pulling items from this list.
+> Historical backlog snapshot (last updated 2026-06-07), not current task triage. Use `docs/HELM_LIVE_IDE_ROADMAP.md` for the active priority order; pull an old polish item only if it blocks a roadmap acceptance criterion.
 
 Last updated: 2026-06-07 UTC
 

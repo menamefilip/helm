@@ -7,7 +7,7 @@ only recorded what had already been live for hours. There was no staging.
 
 ## Current topology
 
-Last verified: 2026-10-26. Live and Dev are separate checkouts. `b08441f` is the historical M27 release baseline; read the actual Live checkout `HEAD` for current parity. Later changes move from Dev to Live only through the guarded deploy script. Terminology: see [[HELM_GLOSSARY]], especially the distinction between a local commit, GitHub push, and Live deploy.
+Last verified: 2026-10-26. Live and Dev are separate checkouts. `b08441f` is the historical M27 release baseline; read the actual Live checkout `HEAD` for current parity. Later changes move from Dev to Live only through the guarded deploy script. Terminology: see [[HELM_GLOSSARY]], especially the distinction between a local commit, GitHub push, and Live deploy. For the current M28 Live-IDE goal and source-root boundary, see [[HELM_LIVE_IDE_ROADMAP]].
 
 | | Live | Dev |
 |---|---|---|

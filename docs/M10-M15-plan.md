@@ -1,6 +1,6 @@
 # Helm M10–M15 Execution Plan
 
-> Historical execution plan (last updated 2026-06-27). Its M14d "next up" recommendation is from that point in time, not the current roadmap. Use `HELM_ROADMAP.md` for the current milestone and next step.
+> Historical execution plan (last updated 2026-06-27). Its M14d “next up” recommendation is archival only. The sole current priority and next step are in `docs/HELM_LIVE_IDE_ROADMAP.md`.
 
 > For Bob/Hermes: load `docs/HELM_CONTEXT.md` before implementing this plan. Use Adaptive Router. For implementation milestones use SOLO+CRITIC or TEAM with tests + browser verification.
 
@@ -10,12 +10,14 @@ Last updated: 2026-06-27 UTC
 
 Turn Helm from a working AI workspace into Filip's practical personal AI operating system: goals, Telegram continuity, context efficiency, multi-agent work, and persistent project memory.
 
-## Recommended order
+## Historical recommendation (archived from 2026-06-27)
 
-1. **M14d — Real TEAM execution/spawn bridge** (next up)
+This was the planned order at the time; it does not describe current priorities.
+
+1. **M14d — Real TEAM execution/spawn bridge** (then next up)
 2. **M16+ — Product polish/dashboard/reliability/security**
 
-Reasoning: M10/M12/M13-light/M14a–M14c/M15a are complete. M11 tutor policy/gate was removed from live Helm, and learning-mode runs now use the normal run path. M15a added durable project/run summaries. M14d real TEAM spawning is next.
+Reasoning recorded then: M10/M12/M13-light/M14a–M14c/M15a were complete; M14d was the next proposed step. Current priorities are governed only by `docs/HELM_LIVE_IDE_ROADMAP.md`.
 
 ---
 

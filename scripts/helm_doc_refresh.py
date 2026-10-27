@@ -4,7 +4,7 @@ helm_doc_refresh.py — self-sustaining doc/index refresh for Helm.
 
 What it does:
 1. Regenerates all docs/ indexes (CODE_INDEX, HELM_CONTEXT, FILE_INDEX, API_INDEX, HELM_SYSTEM_MAP, HELM_INDEX_MANIFEST)
-2. Syncs UI mirror copies (helm-roadmap.md, helm-roadmap.html, DEV_LIVE_SPLIT.md)
+2. Refreshes the split/operations mirrors and syncs the M28 state marker into legacy roadmap redirect files; the only active roadmap content lives in `docs/HELM_LIVE_IDE_ROADMAP.md`.
 3. Runs --check modes to verify freshness
 4. Reports what changed (for cron output / Filip notification)
 
@@ -188,14 +188,17 @@ ROADMAP_STATE_PATTERN = re.compile(
 
 
 def sync_roadmap_state(apply: bool = False) -> dict:
-    """Check/sync the current-state marker from the Dev roadmap to UI mirrors."""
+    """Sync the state marker from the legacy root redirect into legacy UI redirect files.
+
+    Current roadmap text and priorities live only in docs/HELM_LIVE_IDE_ROADMAP.md.
+    """
     source = REPO / "HELM_ROADMAP.md"
     if not source.exists():
-        return {"state": None, "status": "missing canonical roadmap", "targets": []}
+        return {"state": None, "status": "missing legacy roadmap state file", "targets": []}
     source_text = source.read_text(encoding="utf-8")
     source_match = ROADMAP_STATE_PATTERN.search(source_text)
     if not source_match:
-        return {"state": None, "status": "missing canonical roadmap state", "targets": []}
+        return {"state": None, "status": "missing state marker in legacy roadmap redirect", "targets": []}
 
     marker = source_match.group(0)
     state = source_match.group(1) + " / " + source_match.group(2)

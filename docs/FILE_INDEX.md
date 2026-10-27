@@ -1,6 +1,6 @@
 # FILE_INDEX
 
-Generated: 2026-10-26 20:09:46
+Generated: 2026-10-27 12:00:04
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -21,27 +21,28 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 
 ## docs
 
-- `/home/filip/ObsidianVault/helm/ui/helm-roadmap.md` — 240 lines; 12759 bytes; notes: database-related
-- `HELM_ROADMAP.md` — 44 lines; 4459 bytes; notes: database-related
+- `/home/filip/ObsidianVault/helm/ui/helm-roadmap.md` — 12 lines; 459 bytes
+- `HELM_ROADMAP.md` — 12 lines; 595 bytes
 - `README.md` — 32 lines; 928 bytes
 - `docs/CODE_INDEX.md` — 444 lines; 22121 bytes
-- `docs/DEV_LIVE_SPLIT.md` — 67 lines; 3521 bytes; notes: database-related
+- `docs/DEV_LIVE_SPLIT.md` — 67 lines; 3612 bytes; notes: database-related
 - `docs/DEV_VERIFICATION_WORKFLOW.md` — 54 lines; 3166 bytes
 - `docs/HELM_GLOSSARY.md` — 37 lines; 3449 bytes; notes: database-related
+- `docs/HELM_LIVE_IDE_ROADMAP.md` — 97 lines; 13117 bytes; notes: database-related
 - `docs/HELM_TASK_LEDGER_TEMPLATE.md` — 49 lines; 1339 bytes
-- `docs/M10-M15-plan.md` — 280 lines; 10567 bytes
+- `docs/M10-M15-plan.md` — 282 lines; 10619 bytes
 - `docs/M13-light-brief.md` — 278 lines; 7298 bytes
-- `docs/TOKEN_USAGE_OPTIMIZATION.md` — 65 lines; 3272 bytes
+- `docs/TOKEN_USAGE_OPTIMIZATION.md` — 67 lines; 3533 bytes
 - `docs/UI_INDEX.md` — 103 lines; 4736 bytes
-- `docs/agent-console-basic-expert-plan.md` — 24 lines; 1228 bytes
+- `docs/agent-console-basic-expert-plan.md` — 24 lines; 1363 bytes
 - `docs/helm-live-operations-manual.md` — 242 lines; 9132 bytes; notes: database-related
 - `docs/plans/2026-06-03-backend-mvp.md` — 41 lines; 1342 bytes; notes: database-related
-- `docs/polish-backlog.md` — 90 lines; 3466 bytes
+- `docs/polish-backlog.md` — 90 lines; 3507 bytes
 - `docs/whitepaper_beyond_context_window.md` — 994 lines; 58069 bytes; notes: database-related
 
 ## frontend/ui
 
-- `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — 149 lines; 11236 bytes
+- `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — 24 lines; 1240 bytes
 - `/home/filip/ObsidianVault/helm/ui/index.html` — 281 lines; 14427 bytes
 - `shared-ui/app.js` — 2245 lines; 105101 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `shared-ui/index.html` — 281 lines; 14427 bytes
@@ -65,7 +66,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `scripts/demo_symbol_index_savings.py` — 116 lines; 3958 bytes; symbols: def main; notes: database-related
 - `scripts/diagnose_symbol_index.py` — 138 lines; 4889 bytes; symbols: def main; notes: database-related
 - `scripts/generate_code_index.py` — 171 lines; 6531 bytes; symbols: def js_symbol_name, def python_symbols, def js_symbols, def collect, def render, def main
-- `scripts/helm_doc_refresh.py` — 271 lines; 10404 bytes; symbols: def file_hash, def normalized_content_hash, def run, def regenerate_code_index, def regenerate_project_index, def sync_bob_share, def sync_roadmap_state, def check_roadmap_staleness, def main
+- `scripts/helm_doc_refresh.py` — 274 lines; 10630 bytes; symbols: def file_hash, def normalized_content_hash, def run, def regenerate_code_index, def regenerate_project_index, def sync_bob_share, def sync_roadmap_state, def check_roadmap_staleness, def main
 - `scripts/helm_snapshot.py` — 123 lines; 4487 bytes; symbols: def safe_label, def sha256, def should_skip, def copy_path, def source_relative, def create_snapshot, def main
 - `scripts/measure_symbol_index.py` — 156 lines; 5256 bytes; symbols: def chars, def main; notes: database-related
 - `scripts/repair_fabricated_summaries.py` — 144 lines; 5501 bytes; symbols: def _has_runtime_started, def _tool_count, def main; notes: database-related

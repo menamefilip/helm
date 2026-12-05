@@ -93,7 +93,12 @@ from .workspace import (
 )
 
 HELM_DATA_HOME = Path(os.getenv("HELM_DATA_HOME", str(Path.home() / ".local" / "share" / "helm")))
-DEFAULT_DB = Path(os.getenv("BOB_WORKSPACE_DB", str(HELM_DATA_HOME / "workspace.db")))
+# HELM_WORKSPACE_DB is preferred; BOB_WORKSPACE_DB is kept as a legacy fallback.
+DEFAULT_DB = Path(
+    os.getenv("HELM_WORKSPACE_DB")
+    or os.getenv("BOB_WORKSPACE_DB")
+    or str(HELM_DATA_HOME / "workspace.db")
+)
 DEFAULT_WORKSPACE_ROOT = Path(os.getenv("HELM_WORKSPACE_ROOT", str(HELM_DATA_HOME / "workspace")))
 # Use the repository's tracked UI by default. Deployments can override this
 # when they need a separately managed UI root.

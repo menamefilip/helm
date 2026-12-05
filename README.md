@@ -36,13 +36,13 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt -r requirements-dev.txt
 mkdir -p .local
 
-BOB_WORKSPACE_DB="$PWD/.local/helm.db" \
+HELM_WORKSPACE_DB="$PWD/.local/helm.db" \
 HELM_WORKSPACE_ROOT="$PWD/.local/workspace" \
 HELM_SHARED_UI_ROOT="$PWD/shared-ui" \
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open <http://127.0.0.1:8000/>. This example keeps data under the Git-ignored `.local/` directory; for a separate data location, set `HELM_DATA_HOME`, `BOB_WORKSPACE_DB`, and `HELM_WORKSPACE_ROOT`. Set `HELM_RUNTIME_COMMAND` to your local Hermes-compatible command if you want to start real agent runs. Tests use isolated databases and fake runtimes; they do not need provider credentials.
+Open <http://127.0.0.1:8000/>. This example keeps data under the Git-ignored `.local/` directory; for a separate data location, set `HELM_DATA_HOME`, `HELM_WORKSPACE_DB`, and `HELM_WORKSPACE_ROOT` (the older `BOB_WORKSPACE_DB` name is still accepted). Set `HELM_RUNTIME_COMMAND` to your local Hermes-compatible command if you want to start real agent runs. Tests use isolated databases and fake runtimes; they do not need provider credentials.
 
 ## Verify
 

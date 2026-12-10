@@ -145,7 +145,7 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `_safe_artifact_version_path` — def, line 2608, span 5
 - `_unique_project_slug` — def, line 2617, span 8
 
-## `app/runtime_bridge.py` — 925 lines
+## `app/runtime_bridge.py` — 930 lines
 
 - `_record_run_event` — def, line 102, span 7
 - `_seconds_from_now_iso` — def, line 111, span 3
@@ -158,20 +158,20 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `_scrub_secrets` — def, line 196, span 19
 - `_start_runtime_bridge_background` — def, line 217, span 66
 - `_run_runtime_bridge_worker` — def, line 285, span 25
-- `_runtime_launcher_prompt` — def, line 312, span 16
-- `_execute_runtime_process` — def, line 330, span 126
-- `_drain_stderr` — def, line 385, span 11
-- `_on_deadline` — def, line 402, span 10
-- `_extract_test_results` — def, line 458, span 9
-- `_summarise_runtime_stdout` — def, line 469, span 10
-- `_auto_run_summary` — def, line 481, span 80
-- `_assess_run_completion` — def, line 563, span 30
-- `_finalize_runtime_bridge` — def, line 595, span 124
-- `_plain_assistant_message` — def, line 721, span 5
-- `_ingest_runtime_events` — def, line 728, span 33
-- `_harvest_runtime_tool_events` — def, line 763, span 117
-- `_python_syntax_check` — def, line 882, span 21
-- `_write_runtime_output` — def, line 905, span 21
+- `_runtime_launcher_prompt` — def, line 312, span 21
+- `_execute_runtime_process` — def, line 335, span 126
+- `_drain_stderr` — def, line 390, span 11
+- `_on_deadline` — def, line 407, span 10
+- `_extract_test_results` — def, line 463, span 9
+- `_summarise_runtime_stdout` — def, line 474, span 10
+- `_auto_run_summary` — def, line 486, span 80
+- `_assess_run_completion` — def, line 568, span 30
+- `_finalize_runtime_bridge` — def, line 600, span 124
+- `_plain_assistant_message` — def, line 726, span 5
+- `_ingest_runtime_events` — def, line 733, span 33
+- `_harvest_runtime_tool_events` — def, line 768, span 117
+- `_python_syntax_check` — def, line 887, span 21
+- `_write_runtime_output` — def, line 910, span 21
 
 ## `app/schemas.py` — 434 lines
 

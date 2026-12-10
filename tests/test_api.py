@@ -3255,6 +3255,20 @@ def test_run_input_retrieves_maps_and_chunks_from_project_source_root(tmp_path):
     assert str(source_root.resolve()) in content
 
 
+def test_runtime_launcher_prompt_describes_cwd_honestly(tmp_path):
+    """P1.11: launcher prompt must not claim /workspace CWD for runs that
+    actually start in the artifact dir (host/non-sandboxed execution)."""
+    from app.runtime_bridge import _runtime_launcher_prompt
+
+    plain = _runtime_launcher_prompt(tmp_path / "input.md")
+    assert "/workspace" not in plain
+    assert "artifact directory" in plain
+
+    sandboxed = _runtime_launcher_prompt(tmp_path / "input.md", source_root="/some/repo")
+    assert "/workspace" in sandboxed
+    assert "/some/repo" in sandboxed
+
+
 # ── M15a: automatic run summaries ─────────────────────────────────────────
 
 

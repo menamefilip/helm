@@ -324,6 +324,11 @@ def _runtime_launcher_prompt(input_path: Path, source_root: str = "") -> str:
             "the terminal starts at `/workspace`. This run's writable artifacts are mounted at `/run-artifacts` "
             f"and at `{input_path.parent}`. Keep code edits inside `/workspace`; do not try to access host paths outside these mounts."
         )
+    else:
+        prompt += (
+            " Your working directory is this run's artifact directory; "
+            "project files live under the workspace root (see input.md)."
+        )
     return prompt
 
 

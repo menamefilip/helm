@@ -1427,19 +1427,21 @@ def create_app(
         run_mode = project["mode_default"]
         project_context = _read_project_context(project)
         source_root_raw = str(project.get("source_root") or "").strip()
-        base_commit = (
-            _git_head_commit(_validate_source_root(source_root_raw, app.state.allowed_source_roots))
+        source_root_path = (
+            _validate_source_root(source_root_raw, app.state.allowed_source_roots)
             if source_root_raw
-            else _git_head_commit()
+            else None
         )
+        base_commit = _git_head_commit(source_root_path) if source_root_raw else _git_head_commit()
         cur = conn.execute(
             "INSERT INTO runs(chat_id, status, mode, prompt, current_stage, stage_status, base_commit) VALUES (?, ?, ?, ?, ?, ?, ?)",
             (chat_id, "queued", run_mode, prompt, "input", "active", base_commit or None),
         )
         run_id = cur.lastrowid
-        project_map_docs = load_project_map_docs(app.state.workspace_root)
-        retrieved_context_chunks = load_retrieved_context_chunks(app.state.workspace_root, prompt)
-        symbol_index = load_symbol_index(app.state.workspace_root, prompt)
+        retrieval_root = source_root_path or app.state.workspace_root
+        project_map_docs = load_project_map_docs(retrieval_root)
+        retrieved_context_chunks = load_retrieved_context_chunks(retrieval_root, prompt)
+        symbol_index = load_symbol_index(retrieval_root, prompt)
         workflow_policies = load_workflow_policies(app.state.workspace_root)
         runtime_contracts = load_runtime_contracts()
         # M15a -> M17 bridge: auto-generated summaries are fresher than any

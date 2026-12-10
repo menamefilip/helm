@@ -3224,6 +3224,37 @@ def test_run_diff_and_base_commit_use_project_source_root(tmp_path):
     assert any(f["path"] == "app/main.py" for f in data["files"])
 
 
+def test_run_input_retrieves_maps_and_chunks_from_project_source_root(tmp_path):
+    """P1 retrieval: input.md maps+chunks for a source-root project come from
+    the source repo, not the app workspace/checkout."""
+    source_root = tmp_path / "allowed-repo"
+    (source_root / "docs").mkdir(parents=True)
+    (source_root / "app").mkdir()
+    (source_root / "docs" / "HELM_CONTEXT.md").write_text(
+        "# SOURCE_MARKER_CONTEXT\nUNIQUE_SOURCE_MARKER_TOKEN\n", encoding="utf-8"
+    )
+    (source_root / "app" / "main.py").write_text(
+        "def unique_source_retrieval_marker():\n    return 'UNIQUE_CHUNK_MARKER'\n",
+        encoding="utf-8",
+    )
+    client, _ = make_client(tmp_path, allowed_source_roots=[source_root])
+    project = next(p for p in client.get("/api/state").json()["projects"] if p["slug"] == "helm")
+    assert client.put(
+        f"/api/projects/{project['id']}/source-root",
+        json={"source_root": str(source_root)},
+    ).status_code == 200
+    chat_id = project["chats"][0]["id"]
+    run = client.post(
+        f"/api/chats/{chat_id}/runs",
+        json={"prompt": "find UNIQUE_SOURCE_MARKER_TOKEN and unique_source_retrieval_marker"},
+    ).json()
+
+    input_path = Path(run["artifact_path"]) / "input.md"
+    content = input_path.read_text(encoding="utf-8")
+    assert "UNIQUE_SOURCE_MARKER_TOKEN" in content
+    assert str(source_root.resolve()) in content
+
+
 # ── M15a: automatic run summaries ─────────────────────────────────────────
 
 

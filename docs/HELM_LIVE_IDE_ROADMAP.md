@@ -101,6 +101,36 @@
 - Access, path scope, deletion recovery, external sends, GitHub push, and Live deploy have tested gates.
 - Local commit, GitHub push, and Live deploy remain separate operations.
 
+## Refactor track (codebase split) — active 2026-12-10
+
+Behaviour-preserving modularization, no roadmap feature work inside these
+patches. `app/main.py` must shrink until it only wires the app together.
+
+- [x] `app/source_sandbox.py` — source-root validation, Docker mounts/env
+- [x] `app/git_tools.py` — HEAD, scoped changed files, diff payload, undo
+- [x] `app/payloads.py` — SELECT constants, `*_to_dict`, payload builders, settings helpers
+- [x] `app/context_packet.py` — context meter/packet and section builders
+- [x] `app/runtime_bridge.py` — runtime start/execute/finalize, event ingest,
+      tool harvest, syntax check, token-refresh helpers
+- [ ] **Routers by domain** (next): split the 85 routes inside `create_app`
+      (~1850 lines) into `APIRouter` modules under `app/routes/` —
+      `settings.py`, `projects.py`, `chats.py`, `runs.py`, `goals.py`,
+      `everyday.py`, `memory.py`, `telegram.py`, `workflows.py` — wired via
+      `app.state` dependencies (db_path, workspace_root, allowed_source_roots,
+      runtime command). Target: `create_app` ≤ 300 lines, `main.py` owns only
+      app factory, middleware, router registration and startup. Preserve all
+      public `app.main` re-exports; full suite green after each router move.
+- [ ] `shared-ui/app.js` (2270 lines) split after backend routers:
+      `ui/state.js`, `ui/projects.js`, `ui/chat.js`, `ui/console.js`,
+      `ui/events.js`, `ui/settings.js`, `ui/everyday.js`, `ui/tree.js`,
+      `ui/boot.js` — plain scripts first, no build step.
+- [ ] `tests/test_api.py` (3448 lines) split by domain with shared
+      `tests/conftest.py` (`make_client`, `wait_for_run_status`).
+
+Acceptance per slice: `pytest -q` green, `verify_dev.sh --http-smoke` PASS,
+CODE_INDEX + doc refresh regenerated, snapshot taken, commit. Never move a
+router and change its behaviour in the same patch.
+
 ## Execution rule
 
 Do not implement the whole roadmap in one patch. Start with P0 safety/recovery, then P1 source-root/Git integration; create a bite-sized TDD implementation plan for each phase, verify it in Dev, and deploy only when Filip explicitly requests it. The first practical milestone should be **P0.1/P1.1: safe persistent source-root support**.

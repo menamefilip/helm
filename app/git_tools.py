@@ -6,13 +6,13 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-def _git_head_commit() -> str:
-    """Current HEAD of the Helm dev repo, or '' when unavailable.
+def _git_head_commit(repo: Path | None = None) -> str:
+    """Current HEAD of `repo` (default: Helm app checkout), or '' when unavailable.
 
     Recorded at run creation so a run's changes can later be diffed against the
     state the run actually started from.
     """
-    repo = Path(__file__).resolve().parents[1]
+    repo = repo or Path(__file__).resolve().parents[1]
     try:
         proc = subprocess.run(
             ["git", "-C", str(repo), "rev-parse", "HEAD"],
@@ -28,7 +28,7 @@ def _git_head_commit() -> str:
     return ""
 
 
-def _run_scoped_changed_files(base_commit: str | None) -> list[str] | None:
+def _run_scoped_changed_files(base_commit: str | None, repo: Path | None = None) -> list[str] | None:
     """Files changed since `base_commit`, or None when it cannot be determined.
 
     Returning None (rather than an empty list) is deliberate: it distinguishes
@@ -38,7 +38,7 @@ def _run_scoped_changed_files(base_commit: str | None) -> list[str] | None:
     """
     if not base_commit:
         return None
-    repo = Path(__file__).resolve().parents[1]
+    repo = repo or Path(__file__).resolve().parents[1]
     try:
         proc = subprocess.run(
             ["git", "-C", str(repo), "diff", "--name-only", base_commit],
@@ -58,19 +58,19 @@ DIFF_MAX_PATCH_BYTES = 40_000
 DIFF_PER_FILE_MAX_BYTES = 10_000
 
 
-def _repo_diff_payload(run_id: int) -> dict[str, object]:
-    """Return the CURRENT git working-tree diff for the Helm dev repo.
+def _repo_diff_payload(run_id: int, repo: Path | None = None, scope: str = "repo_working_tree") -> dict[str, object]:
+    """Return the CURRENT git working-tree diff for `repo`.
 
     Scope note: this is repo-wide (`git diff HEAD`), not per-run. Runs do not
     record a base commit, so `run_id` is contextual only and the payload
-    reports `scope: "repo_working_tree"` so the UI cannot imply run isolation.
+    reports the resolved `scope` so the UI cannot imply run isolation.
     Never raises: missing git or a non-repo path returns available=False.
     """
-    repo = Path(__file__).resolve().parents[1]
+    repo = repo or Path(__file__).resolve().parents[1]
     payload: dict[str, object] = {
         "run_id": run_id,
         "repo": str(repo),
-        "scope": "repo_working_tree",
+        "scope": scope,
         "available": False,
         "files": [],
         "patch": "",

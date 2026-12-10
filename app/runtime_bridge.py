@@ -133,6 +133,20 @@ def _is_token_exhaustion_error(result: dict[str, object]) -> bool:
     return any(pattern in combined for pattern in TOKEN_EXHAUSTION_PATTERNS)
 
 
+def _run_source_root(conn, run: dict) -> Path | None:
+    """Project source root for a run, or None (app checkout default)."""
+    row = conn.execute(
+        """
+        SELECT projects.source_root
+        FROM projects JOIN chats ON chats.project_id = projects.id
+        WHERE chats.id = ?
+        """,
+        (run.get("chat_id"),),
+    ).fetchone()
+    raw = str(dict(row)["source_root"] or "").strip() if row else ""
+    return Path(raw).expanduser().resolve() if raw else None
+
+
 def _get_token_refresh_seconds(default: int = 60) -> int:
     """Seconds to wait before attempting a token-refresh retry."""
     raw = os.getenv("HELM_TOKEN_REFRESH_SECONDS", str(default))
@@ -507,7 +521,7 @@ def _auto_run_summary(conn, run: dict, result: dict[str, object]) -> None:
         # creation. None means no baseline (legacy run) -> report no file list
         # rather than falling back to a repo-wide `git diff HEAD`, which would
         # attribute unrelated working-tree edits to this run.
-        changed_files = _run_scoped_changed_files(run.get("base_commit"))
+        changed_files = _run_scoped_changed_files(run.get("base_commit"), repo=_run_source_root(conn, run))
         if changed_files:
             names = changed_files[:8]
             changes = f"{len(changed_files)} file(s): " + ", ".join(names)

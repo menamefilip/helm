@@ -3182,6 +3182,48 @@ def test_run_undo_rejects_project_without_source_root(tmp_path):
     assert "source" in resp.text.lower()
 
 
+def test_run_diff_and_base_commit_use_project_source_root(tmp_path):
+    """P1.3: run baseline and diff resolve in the project's source_root (a
+    git repo under tmp), not in the Helm application checkout."""
+    import subprocess as _sp
+
+    source_root = tmp_path / "allowed-repo"
+    (source_root / "app").mkdir(parents=True)
+    (source_root / "app" / "main.py").write_text("v1 = 1\n", encoding="utf-8")
+    for cmd in (
+        ["git", "init", "-q"],
+        ["git", "config", "user.email", "t@t.t"],
+        ["git", "config", "user.name", "t"],
+        ["git", "add", "-A"],
+        ["git", "commit", "-qm", "init"],
+    ):
+        _sp.run(cmd, cwd=str(source_root), check=True, capture_output=True)
+
+    client, _ = make_client(tmp_path, allowed_source_roots=[source_root])
+    project = next(p for p in client.get("/api/state").json()["projects"] if p["slug"] == "helm")
+    assert client.put(
+        f"/api/projects/{project['id']}/source-root",
+        json={"source_root": str(source_root)},
+    ).status_code == 200
+    chat_id = project["chats"][0]["id"]
+    run = client.post(f"/api/chats/{chat_id}/runs", json={"prompt": "p13"}).json()
+
+    # baseline recorded from the source repo HEAD, not the app checkout
+    head = _sp.run(
+        ["git", "-C", str(source_root), "rev-parse", "HEAD"],
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    assert run["base_commit"] == head
+
+    # dirty edit in the source repo shows up scoped to that repo
+    (source_root / "app" / "main.py").write_text("v1 = 2\n", encoding="utf-8")
+    data = client.get(f"/api/runs/{run['id']}/diff").json()
+    assert data["available"] is True
+    assert data["repo"] == str(source_root.resolve())
+    assert data["scope"] == "project_source_root"
+    assert any(f["path"] == "app/main.py" for f in data["files"])
+
+
 # ── M15a: automatic run summaries ─────────────────────────────────────────
 
 

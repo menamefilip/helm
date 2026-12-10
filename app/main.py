@@ -1373,6 +1373,19 @@ def create_app(
             row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
             if row is None:
                 raise HTTPException(status_code=404, detail="Run not found")
+            chat_id = row["chat_id"]
+            project_row = conn.execute(
+                """
+                SELECT projects.source_root
+                FROM projects JOIN chats ON chats.project_id = projects.id
+                WHERE chats.id = ?
+                """,
+                (chat_id,),
+            ).fetchone()
+        source_root_raw = str(dict(project_row)["source_root"] or "").strip() if project_row else ""
+        if source_root_raw:
+            source_root = _validate_source_root(source_root_raw, app.state.allowed_source_roots)
+            return _repo_diff_payload(run_id, repo=source_root, scope="project_source_root")
         return _repo_diff_payload(run_id)
 
     @app.post("/api/runs/{run_id}/undo")
@@ -1413,9 +1426,15 @@ def create_app(
         project = _require_project(conn, chat["project_id"])
         run_mode = project["mode_default"]
         project_context = _read_project_context(project)
+        source_root_raw = str(project.get("source_root") or "").strip()
+        base_commit = (
+            _git_head_commit(_validate_source_root(source_root_raw, app.state.allowed_source_roots))
+            if source_root_raw
+            else _git_head_commit()
+        )
         cur = conn.execute(
             "INSERT INTO runs(chat_id, status, mode, prompt, current_stage, stage_status, base_commit) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (chat_id, "queued", run_mode, prompt, "input", "active", _git_head_commit() or None),
+            (chat_id, "queued", run_mode, prompt, "input", "active", base_commit or None),
         )
         run_id = cur.lastrowid
         project_map_docs = load_project_map_docs(app.state.workspace_root)

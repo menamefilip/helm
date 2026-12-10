@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-10-27 12:00:04
+Generated: 2026-12-10 07:43:09
 Project: HELM
 
 ## Backend Routes Detected
@@ -38,6 +38,7 @@ Project: HELM
 - `POST /api/telegram/outbox` — defined in `app/main.py`
 - `PATCH /api/telegram/outbox/{outbox_id}` — defined in `app/main.py`
 - `POST /api/projects` — defined in `app/main.py`
+- `PUT /api/projects/{project_id}/source-root` — defined in `app/main.py`
 - `POST /api/projects/{project_id}/chats` — defined in `app/main.py`
 - `DELETE /api/projects/{project_id}/chats/{chat_id}` — defined in `app/main.py`
 - `DELETE /api/projects/{project_id}` — defined in `app/main.py`
@@ -62,6 +63,7 @@ Project: HELM
 - `GET /api/workspace/tree` — defined in `app/main.py`
 - `GET /api/runs/{run_id}/live` — defined in `app/main.py`
 - `GET /api/runs/{run_id}/diff` — defined in `app/main.py`
+- `POST /api/runs/{run_id}/undo` — defined in `app/main.py`
 - `GET /api/chats/{chat_id}/messages` — defined in `app/main.py`
 - `POST /api/chats/{chat_id}/messages` — defined in `app/main.py`
 - `POST /api/chats/{chat_id}/runs` — defined in `app/main.py`
@@ -121,6 +123,7 @@ Project: HELM
 - `/api/projects/{project_id}/goals/{goal_id}` — called from `app/main.py`
 - `/api/projects/{project_id}/notes` — called from `app/main.py`
 - `/api/projects/{project_id}/run-summaries` — called from `app/main.py`
+- `/api/projects/{project_id}/source-root` — called from `app/main.py`
 - `/api/projects/{project_id}/stage-defaults/{stage}` — called from `app/main.py`
 - `/api/projects/{project_id}/tasks` — called from `app/main.py`
 - `/api/projects/{project_id}/tasks/{task_id}` — called from `app/main.py`
@@ -144,6 +147,7 @@ Project: HELM
 - `/api/runs/{run_id}/terminal` — called from `app/main.py`
 - `/api/runs/{run_id}/token-refresh` — called from `app/main.py`
 - `/api/runs/{run_id}/token-refresh/retry` — called from `app/main.py`
+- `/api/runs/{run_id}/undo` — called from `app/main.py`
 - `/api/settings` — called from `app/main.py`
 - `/api/state` — called from `app/main.py`
 - `/api/team-workflows/{workflow_id}/steps` — called from `app/main.py`
@@ -239,6 +243,7 @@ Project: HELM
 - `telegram_inbox` — referenced in `app/db.py`
 - `telegram_outbox` — referenced in `app/db.py`
 - `messages` — referenced in `tests/test_api.py`
+- `projects` — referenced in `tests/test_api.py`
 - `sessions` — referenced in `tests/test_api.py`
 - `records` — referenced in `tests/test_sqlite_backup.py`
 - `messages` — referenced in `tests/test_tool_harvest_fix.py`

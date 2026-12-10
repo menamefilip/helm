@@ -36,6 +36,10 @@ class ProjectOpen(BaseModel):
     description: str = ""
 
 
+class ProjectSourceRootUpdate(BaseModel):
+    source_root: str | None = Field(..., max_length=1024)
+
+
 class ProjectContextUpdate(BaseModel):
     content: str
 

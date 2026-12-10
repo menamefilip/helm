@@ -59,7 +59,7 @@ class TestRoleToolRowsAreHarvested:
 
         tools = ["read_file", "skill_view", "todo", "terminal", "patch", "write_file"]
         _make_realistic_state_db(state_db, run["artifact_path"], tools)
-        monkeypatch.setattr("app.main._runtime_state_db_path", lambda: state_db)
+        monkeypatch.setattr("app.runtime_bridge._runtime_state_db_path", lambda: state_db)
 
         assert len(_tool_events(client, run["id"])) == len(tools)
 
@@ -69,7 +69,7 @@ class TestRoleToolRowsAreHarvested:
         chat_id = _any_project(client)["chats"][0]["id"]
         run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "names"}).json()
         _make_realistic_state_db(state_db, run["artifact_path"], ["read_file", "terminal"])
-        monkeypatch.setattr("app.main._runtime_state_db_path", lambda: state_db)
+        monkeypatch.setattr("app.runtime_bridge._runtime_state_db_path", lambda: state_db)
 
         names = sorted(__import__("json").loads(e["payload_json"])["tool"] for e in _tool_events(client, run["id"]))
         assert names == ["read_file", "terminal"]
@@ -81,7 +81,7 @@ class TestRoleToolRowsAreHarvested:
         chat_id = _any_project(client)["chats"][0]["id"]
         run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "both"}).json()
         _make_realistic_state_db(state_db, run["artifact_path"], ["read_file", "terminal"], assistant_calls=3)
-        monkeypatch.setattr("app.main._runtime_state_db_path", lambda: state_db)
+        monkeypatch.setattr("app.runtime_bridge._runtime_state_db_path", lambda: state_db)
 
         assert len(_tool_events(client, run["id"])) == 5
 
@@ -91,7 +91,7 @@ class TestRoleToolRowsAreHarvested:
         chat_id = _any_project(client)["chats"][0]["id"]
         run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "idem"}).json()
         _make_realistic_state_db(state_db, run["artifact_path"], ["read_file", "terminal", "patch"])
-        monkeypatch.setattr("app.main._runtime_state_db_path", lambda: state_db)
+        monkeypatch.setattr("app.runtime_bridge._runtime_state_db_path", lambda: state_db)
 
         first = len(_tool_events(client, run["id"]))
         for _ in range(3):
@@ -107,7 +107,7 @@ class TestRoleToolRowsAreHarvested:
         mine = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "mine"}).json()
         other = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "other"}).json()
         _make_realistic_state_db(state_db, mine["artifact_path"], ["read_file", "terminal"])
-        monkeypatch.setattr("app.main._runtime_state_db_path", lambda: state_db)
+        monkeypatch.setattr("app.runtime_bridge._runtime_state_db_path", lambda: state_db)
 
         assert len(_tool_events(client, mine["id"])) == 2
         assert len(_tool_events(client, other["id"])) == 0

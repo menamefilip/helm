@@ -74,6 +74,7 @@ def init_db(db_path: str | Path) -> None:
                 slug TEXT NOT NULL UNIQUE,
                 description TEXT NOT NULL DEFAULT '',
                 root_path TEXT NOT NULL DEFAULT '',
+                source_root TEXT NOT NULL DEFAULT '',
                 mode_default TEXT NOT NULL DEFAULT 'work',
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -372,6 +373,7 @@ def init_db(db_path: str | Path) -> None:
         # M20: git HEAD at run creation, so a run's diff can be scoped to what the
         # run actually changed. NULL means "no baseline captured" (legacy runs) and
         # must never be reported as a file list -- see _auto_run_summary.
+        _ensure_column(conn, "projects", "source_root", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "runs", "base_commit", "TEXT")
         _ensure_column(conn, "runs", "token_refresh_at", "TEXT")
         _ensure_column(conn, "runs", "token_refresh_seconds", "INTEGER NOT NULL DEFAULT 0")

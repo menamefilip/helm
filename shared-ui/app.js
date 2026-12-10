@@ -783,6 +783,19 @@
     if (isDiff) { refreshDiffOutput().catch(() => {}); }
     syncTerminalPolling();
   }
+  document.addEventListener('click', async event => {
+    const btn = event.target.closest('[data-run-undo]');
+    if (!btn) return;
+    const runId = btn.dataset.runUndo;
+    btn.disabled = true;
+    try {
+      const res = await fetch(`/api/runs/${encodeURIComponent(runId)}/undo`, { method: 'POST' });
+      if (!res.ok) throw new Error(await res.text());
+      await refreshDiffOutput();
+    } catch (error) {
+      btn.textContent = `Undo zlyhal: ${String(error.message || error).slice(0, 80)}`;
+    }
+  });
   function setConsoleActivityTab(tab) {
     consoleActivityTab = normalizeActivityTab(tab);
     selectedConsoleEventKey = '';
@@ -1010,10 +1023,23 @@
       const files = Array.isArray(data.files) ? data.files : [];
       if (!data.available) { feed.innerHTML = '<div class="diff-empty">Git diff nie je dostupný.</div>'; return; }
       if (!files.length) { feed.innerHTML = '<div class="diff-empty">Žiadne zmeny v repo.</div>'; return; }
-      feed.innerHTML = files.slice(0, 40).map(f =>
-        `<div class="diff-row"><span class="diff-path">${escapeHtml(f.path)}</span>` +
-        `<span class="diff-added">+${Number(f.added) || 0}</span>` +
-        `<span class="diff-removed">−${Number(f.removed) || 0}</span></div>`).join('');
+      feed.innerHTML = files.slice(0, 40).map(f => {
+        const patchText = String(f.patch || '');
+        const lines = patchText ? patchText.split('\n').map(line => {
+          const cls = line.startsWith('+++') || line.startsWith('---') ? 'diff-line--meta'
+            : line.startsWith('@@') ? 'diff-line--hunk'
+            : line.startsWith('+') ? 'diff-line--add'
+            : line.startsWith('-') ? 'diff-line--del' : 'diff-line--ctx';
+          return `<div class="diff-line ${cls}">${escapeHtml(line) || ' '}</div>`;
+        }).join('') : '';
+        const body = lines
+          ? `<details class="diff-body"><summary>zobraziť diff</summary><div class="diff-lines">${lines}</div></details>`
+          : '';
+        return `<div class="diff-file"><div class="diff-row"><span class="diff-path">${escapeHtml(f.path)}</span>` +
+          `<span class="diff-added">+${Number(f.added) || 0}</span>` +
+          `<span class="diff-removed">−${Number(f.removed) || 0}</span></div>${body}</div>`;
+      }).join('') +
+      (activeRun?.id ? `<div class="diff-undo-row"><button class="diff-undo-btn" type="button" data-run-undo="${Number(activeRun.id)}">↩ Undo run</button></div>` : '');
     } catch (error) {
       feed.innerHTML = `<div class="diff-empty">Diff zlyhal: ${escapeHtml(error.message || 'error')}</div>`;
     }

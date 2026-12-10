@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-10-27 12:00:04
+Generated: 2026-12-10 07:43:09
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -18,10 +18,10 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Detected Shape
 
-- Scanned files: 61
-- API routes detected: 82
-- Frontend fetch calls detected: 124
-- DB/table hints detected: 26
+- Scanned files: 66
+- API routes detected: 84
+- Frontend fetch calls detected: 126
+- DB/table hints detected: 27
 - Large files: 3
 
 ## Current Milestone / Routing Notes
@@ -30,7 +30,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 - **M27 — safe project-folder lifecycle and release-path hardening was deployed to Live at `b08441f` on 2026-10-21.** Live is a separate checkout; `b08441f` is the historical M27 release baseline, not a substitute for reading the current Live HEAD. The responsive-layout, chat-home, first-prompt, and runtime-toolset follow-up was promoted in code release `ed8c2f5`; later documentation-only commits may advance Live HEAD without changing that code release. Dev additionally contains the same fixes. Project deletion removes Helm-linked records but never deletes `root_path` or user files; existing-folder opening is restricted to resolved descendants of home. Only the guarded deploy promotes committed Dev HEAD to Live; it backs up SQLite and verifies health.
 
 - Previous uncommitted Live edits were preserved in a stash and were not applied to the deployed tree. The exact patch is stored under HelmDev profile scratch.
-- **Bug triage update (2026-10-26):** fixed responsive header/composer overflow and the no-chat experience. With a project selected, Helm shows a ChatGPT-like welcome, enables the composer without an active chat, and creates/selects a chat on the first prompt before using the existing run-loop. Fifteen static regression checks were added; the full isolated Dev suite now passes 318 tests with 332 warnings. Scratch browser smoke verified mode and `+ chat` locks during create, fallback after a simulated post-create state 503, persisted user/assistant messages, completed fake-runtime run, assistant visible in the thread, unselected welcome after reload, and 0 JS errors. Stale message requests/errors no longer overwrite local edits or a newly selected chat; `refreshLatestRun()` hydrates `activeRun` for terminal polling. Empty existing chats now describe continuing in the selected chat. A runtime test exposed that the `helmdev` CLI profile has no default tools; Helm now adds `file,terminal` per Hermes CLI invocation without changing profile-global settings, preserves explicit separated/equals toolset overrides, and leaves custom non-Hermes commands unchanged. The launcher can read `input.md` and run coding commands. Dev HTTP smoke returned 200 for health, home, JS, and logo. M28 is active: make Helm Live a full IDE for the Dev source; priorities and acceptance criteria are in [HELM_LIVE_IDE_ROADMAP.md](HELM_LIVE_IDE_ROADMAP.md). The Live `Helm Dev` project has a managed root under `workspace-live` and a CONTEXT.md pointer to `/home/filip/ObsidianVault/helm/dev`; source-tree/retrieval/Diff integration is still pending.
+- **Bug triage update (2026-10-26):** fixed responsive header/composer overflow and the no-chat experience. With a project selected, Helm shows a ChatGPT-like welcome, enables the composer without an active chat, and creates/selects a chat on the first prompt before using the existing run-loop. Fifteen static regression checks were added; the full isolated Dev suite now passes 318 tests with 332 warnings. Scratch browser smoke verified mode and `+ chat` locks during create, fallback after a simulated post-create state 503, persisted user/assistant messages, completed fake-runtime run, assistant visible in the thread, unselected welcome after reload, and 0 JS errors. Stale message requests/errors no longer overwrite local edits or a newly selected chat; `refreshLatestRun()` hydrates `activeRun` for terminal polling. Empty existing chats now describe continuing in the selected chat. A runtime test exposed that the `helmdev` CLI profile has no default tools; Helm now adds `file,terminal` per Hermes CLI invocation without changing profile-global settings, preserves explicit separated/equals toolset overrides, and leaves custom non-Hermes commands unchanged. The launcher can read `input.md` and run coding commands. Dev HTTP smoke returned 200 for health, home, JS, and logo. M28 is active: make Helm Live a full IDE for the Dev source; priorities and acceptance criteria are in [HELM_LIVE_IDE_ROADMAP.md](HELM_LIVE_IDE_ROADMAP.md). M28.1 Dev-only status: projects now have persistent `source_root`, separate from managed `root_path` and run artifacts; `PUT /api/projects/{id}/source-root` accepts only configured allow-listed directories, and `/api/workspace/tree` uses that root with traversal/symlink containment checks. No Live DB/project was configured. Runtime deliberately returns HTTP 409 for any project with `source_root` until a real OS-level sandbox is verified. Verification: `scripts/verify_dev.sh --http-smoke` passed; isolated suite 325 passed with 346 warnings and all four HTTP checks returned 200. Report is retained under HelmDev profile scratch. The active `helmdev` Hermes profile explicitly uses the local backend; Docker has no cached image, and `bwrap`/`firejail` plus usable rootless `unshare` are unavailable. Do not claim source edits are sandboxed. Next: establish and verify an isolated runtime boundary, then enable source-root runs and configure Live only with separate approval.
 - Current migrated topology: Live `/home/filip/ObsidianVault/helm/live`, DB `/home/filip/ObsidianVault/helm/data/workspace.db`, workspace `/home/filip/ObsidianVault/helm/workspace-live`; Dev `/home/filip/ObsidianVault/helm/dev`, DB `/home/filip/ObsidianVault/helm/dev/data/dev/workspace.db`, workspace `/home/filip/ObsidianVault/helm/workspace-dev`. Live edits/deploy require explicit approval and the guarded script.
 - `docs/HELM_LIVE_IDE_ROADMAP.md` is the **single canonical active roadmap** for priorities and next steps. `HELM_ROADMAP.md` plus `helm/ui/helm-roadmap.md/.html` are compatibility redirects only; the refresh/snapshot scripts still require those legacy paths, so keep the state marker but never maintain competing roadmap content there. The user-facing views are `helm/ui/helm-live-ide-roadmap.md/.html`. Terminology is defined once in [[HELM_GLOSSARY]]; keep local commit, GitHub push, and Live deploy distinct. The M10–M15 plan and polish backlog are historical references, not task-priority sources.
 - M22c — Symbol index (code lookup): prompt-targeted `load_symbol_index()` in `app/workspace.py` replaces grep round-trips; `docs/CODE_INDEX.md` is auto-regenerated by a `core.hooksPath` pre-commit hook. Honest measured saving is +0.3% (~368 tokens); the +7.6% claim was overstated by local-variable false positives (fixed via `JS_MAX_INDENT=2`).
@@ -48,14 +48,14 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Key Files
 
-- `app/main.py` — backend/api; 3667 lines; database-related, large-file: read by symbol/section/chunk, not whole, defines API routes, calls API endpoints
-- `app/db.py` — data/schema; 459 lines; database-related
+- `app/main.py` — backend/api; 2599 lines; database-related, large-file: read by symbol/section/chunk, not whole, defines API routes, calls API endpoints
+- `app/db.py` — data/schema; 461 lines; database-related
 - `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — frontend/ui; 24 lines; no special notes
 - `/home/filip/ObsidianVault/helm/ui/index.html` — frontend/ui; 281 lines; no special notes
-- `shared-ui/app.js` — frontend/ui; 2245 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/app.js` — frontend/ui; 2271 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `shared-ui/index.html` — frontend/ui; 281 lines; no special notes
-- `shared-ui/styles.css` — frontend/ui; 2266 lines; no special notes
-- `tests/test_api.py` — tests; 3043 lines; database-related, large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/styles.css` — frontend/ui; 2311 lines; no special notes
+- `tests/test_api.py` — tests; 3358 lines; database-related, large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `tests/test_code_index.py` — tests; 205 lines; no special notes
 - `tests/test_context_tiers.py` — tests; 279 lines; calls API endpoints
 - `tests/test_dev_prod_split.py` — tests; 225 lines; database-related
@@ -74,9 +74,9 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Large / Chunk-Only Files
 
-- `app/main.py` — 164090 bytes, 3667 lines
-- `shared-ui/app.js` — 105101 bytes, 2245 lines
-- `tests/test_api.py` — 139806 bytes, 3043 lines
+- `app/main.py` — 118945 bytes, 2599 lines
+- `shared-ui/app.js` — 106513 bytes, 2271 lines
+- `tests/test_api.py` — 154311 bytes, 3358 lines
 
 ## Current Verification Standard
 

@@ -1,0 +1,170 @@
+"""Source-root validation and Docker sandbox environment construction.
+
+Extracted mechanically from app/main.py (no behaviour change)."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+from collections.abc import Sequence
+from pathlib import Path
+
+from fastapi import HTTPException
+
+DEFAULT_SOURCE_ROOT_IMAGE = os.getenv("HELM_SOURCE_ROOT_SANDBOX_IMAGE", "helmdev-source-sandbox:m28-1")
+SOURCE_ROOT_CONTAINER_PATH = "/workspace"
+SOURCE_ROOT_ARTIFACT_CONTAINER_PATH = "/run-artifacts"
+
+
+def _validate_source_root(value: str, allowed_roots: Sequence[Path]) -> Path:
+    raw = Path(value).expanduser()
+    if not raw.is_absolute() or ".." in raw.parts:
+        raise HTTPException(status_code=400, detail="Source root must be an absolute, traversal-free path")
+    try:
+        resolved = raw.resolve(strict=True)
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="Source root does not resolve to an existing directory") from exc
+    if not resolved.is_dir():
+        raise HTTPException(status_code=400, detail="Source root must be a directory")
+    if resolved not in allowed_roots:
+        raise HTTPException(status_code=403, detail="Source root is not allow-listed")
+    return resolved
+
+
+def _source_root_runtime_command(profile_name: str) -> tuple[str, ...]:
+    hermes_bin = shutil.which("hermes") or str(Path.home() / ".hermes" / "hermes-agent" / "venv" / "bin" / "hermes")
+    return (hermes_bin, "--profile", profile_name, "-t", "file,terminal", "-z")
+
+
+def _source_root_terminal_config(profile_name: str) -> dict[str, str]:
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", profile_name):
+        return {}
+    config_path = Path.home() / ".hermes" / "profiles" / profile_name / "config.yaml"
+    values: dict[str, str] = {}
+    try:
+        with config_path.open("r", encoding="utf-8") as handle:
+            in_terminal = False
+            for line in handle:
+                if not in_terminal:
+                    if line.strip() == "terminal:" and not line[:1].isspace():
+                        in_terminal = True
+                    continue
+                if line and not line[0].isspace():
+                    break
+                match = re.match(r"^  ([A-Za-z0-9_]+):\s*(.*?)\s*$", line)
+                if match:
+                    values[match.group(1)] = match.group(2).strip().strip("\\\"'")
+    except OSError:
+        return {}
+    return values
+
+
+def _source_root_sandbox_is_ready(profile_name: str, image: str) -> bool:
+    values = _source_root_terminal_config(profile_name)
+    if (
+        values.get("backend") != "docker"
+        or values.get("docker_image") != image
+        or values.get("cwd") != "auto"
+        or values.get("docker_mount_cwd_to_workspace") != "false"
+        or values.get("container_persistent") != "false"
+        or values.get("docker_run_as_host_user") != "true"
+        or "docker_volumes" in values
+        or values.get("docker_network", "false") != "false"
+        or values.get("docker_persist_across_processes", "false") != "false"
+        or values.get("docker_forward_env", "[]") != "[]"
+        or values.get("docker_extra_args", "[]") != "[]"
+        or values.get("docker_env", "{}") != "{}"
+    ):
+        return False
+    hermes_bin = shutil.which("hermes") or Path.home() / ".hermes" / "hermes-agent" / "venv" / "bin" / "hermes"
+    docker_bin = shutil.which("docker") or "/usr/bin/docker"
+    if not Path(hermes_bin).is_file() or not Path(docker_bin).is_file():
+        return False
+    try:
+        result = subprocess.run(
+            [str(docker_bin), "image", "inspect", "--format", "{{.Id}}", image],
+            capture_output=True,
+            text=True,
+            timeout=8,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0 and bool(result.stdout.strip())
+
+
+def _validate_run_artifact_root(artifact_path: str | Path, workspace_root: str | Path) -> Path:
+    runs_root = (Path(workspace_root).expanduser().resolve(strict=True) / "runs").resolve(strict=True)
+    try:
+        candidate = Path(artifact_path).expanduser().resolve(strict=True)
+        candidate.relative_to(runs_root)
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise HTTPException(status_code=409, detail="Run artifacts are outside the managed runs root") from exc
+    if not candidate.is_dir():
+        raise HTTPException(status_code=409, detail="Run artifact root is not a directory")
+    return candidate
+
+
+def _source_root_sandbox_environment(
+    run: dict,
+    source_root: Path,
+    artifact_root: Path,
+) -> dict[str, str]:
+    volumes = [
+        f"{source_root}:{SOURCE_ROOT_CONTAINER_PATH}:rw",
+        f"{source_root}:{source_root}:rw",
+    ]
+    for relative, container_relative in ((".git", ".git"), ("data", "data")):
+        host_path = source_root / relative
+        if not host_path.exists():
+            continue
+        try:
+            resolved = host_path.resolve(strict=True)
+            resolved.relative_to(source_root)
+        except (OSError, RuntimeError, ValueError):
+            continue
+        if resolved.is_dir():
+            volumes.extend([
+                f"{resolved}:{SOURCE_ROOT_CONTAINER_PATH}/{container_relative}:ro",
+                f"{resolved}:{source_root / relative}:ro",
+            ])
+    volumes.extend([
+        f"{artifact_root}:{SOURCE_ROOT_ARTIFACT_CONTAINER_PATH}:rw",
+        f"{artifact_root}:{artifact_root}:rw",
+    ])
+    container_env = {
+        "GIT_OPTIONAL_LOCKS": "0",
+        "HELM_RUN_ID": str(run["id"]),
+        "HELM_RUN_MODE": str(run.get("mode") or "work"),
+        "HELM_ARTIFACT_PATH": str(artifact_root),
+        "HELM_INPUT_PATH": str(artifact_root / "input.md"),
+        "HELM_RUN_CONTRACT_PATH": str(artifact_root / "run-contract.md"),
+        "HELM_RUNTIME_EVENTS_JSONL": str(artifact_root / "runtime-events.jsonl"),
+        "HELM_SOURCE_ROOT": SOURCE_ROOT_CONTAINER_PATH,
+        "HELM_ARTIFACT_CONTAINER_PATH": SOURCE_ROOT_ARTIFACT_CONTAINER_PATH,
+    }
+    return {
+        "TERMINAL_ENV": "docker",
+        "TERMINAL_CWD": SOURCE_ROOT_CONTAINER_PATH,
+        "TERMINAL_DOCKER_IMAGE": DEFAULT_SOURCE_ROOT_IMAGE,
+        "TERMINAL_DOCKER_VOLUMES": json.dumps(volumes, separators=(",", ":")),
+        "TERMINAL_DOCKER_NETWORK": "false",
+        "TERMINAL_DOCKER_MOUNT_CWD_TO_WORKSPACE": "false",
+        "TERMINAL_DOCKER_PERSIST_ACROSS_PROCESSES": "false",
+        "TERMINAL_DOCKER_RUN_AS_HOST_USER": "true",
+        "TERMINAL_CONTAINER_PERSISTENT": "false",
+        "TERMINAL_CONTAINER_CPU": "1",
+        "TERMINAL_CONTAINER_MEMORY": "1024",
+        "TERMINAL_TIMEOUT": "180",
+        "TERMINAL_LIFETIME_SECONDS": "1800",
+        # Pin every other TERMINAL_DOCKER_* knob Hermes reads: os.environ.copy()
+        # would otherwise let a polluted parent env widen the sandbox
+        # (extra docker args, extra mounts, forwarded host env, shared containers).
+        "TERMINAL_DOCKER_FORWARD_ENV": "[]",
+        "TERMINAL_DOCKER_EXTRA_ARGS": "[]",
+        "TERMINAL_DOCKER_SHARED_CONTAINER_KEY": "",
+        "TERMINAL_DOCKER_SHM_SIZE": "64m",
+        "TERMINAL_DOCKER_ENV": json.dumps(container_env, separators=(",", ":")),
+    }

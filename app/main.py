@@ -7,6 +7,7 @@ import re
 import shlex
 import sqlite3
 import subprocess
+import shutil
 import threading
 import time
 import uuid
@@ -24,6 +25,95 @@ logger = logging.getLogger("helm")
 from .db import connect, init_db, row_to_dict
 from .db import create_or_update_run_summary, get_run_summary, list_run_summaries_by_project
 from .sse import sse_broadcaster
+from .source_sandbox import (
+    DEFAULT_SOURCE_ROOT_IMAGE,
+    SOURCE_ROOT_ARTIFACT_CONTAINER_PATH,
+    SOURCE_ROOT_CONTAINER_PATH,
+    _source_root_runtime_command,
+    _source_root_sandbox_environment,
+    _source_root_sandbox_is_ready,
+    _validate_run_artifact_root,
+    _validate_source_root,
+)
+from .git_tools import (
+    _git_head_commit,
+    _repo_diff_payload,
+    _run_scoped_changed_files,
+    _undo_run_patch,
+)
+from .payloads import (
+    _DAILY_PLAN_ITEM_SELECT,
+    _EVERYDAY_SELECT,
+    _GOAL_SELECT,
+    _app_setting,
+    _daily_plan_item_to_dict,
+    _daily_plan_payload,
+    _everyday_item_to_dict,
+    _everyday_payload,
+    _memory_item_to_dict,
+    _project_context_path,
+    _project_file_to_dict,
+    _project_goal_to_dict,
+    _project_workspace_payload,
+    _read_project_context,
+    _settings_payload,
+    _stage_defaults,
+    _team_workflow_step_to_dict,
+    _team_workflow_to_dict,
+    _telegram_inbox_to_dict,
+    _telegram_outbox_to_dict,
+    _telegram_sync_payload,
+    _metadata_dict,
+    _set_app_setting,
+    _bool_setting,
+)
+from .context_packet import (
+    _cap_context_sections,
+    _context_meter_payload,
+    _context_packet_payload,
+    _daily_context,
+    _goals_context,
+    _identity_context,
+    _memory_context,
+    _pinned_files_context,
+    _project_context,
+    _recent_messages_context,
+    _recent_runs_context,
+    _render_context_packet,
+    _safety_context,
+    _section,
+    _short,
+    _team_context,
+)
+from .runtime_bridge import (
+    RUNTIME_EVENT_TYPES,
+    TOOL_HARVEST_MAX_ROWS,
+    TOOL_SUMMARY_ARG_KEYS,
+    TOOL_SUMMARY_REDACT_KEYS,
+    _TOOL_HARVEST_LOCK,
+    _assess_run_completion,
+    _auto_run_summary,
+    _execute_runtime_process,
+    _extract_test_results,
+    _finalize_runtime_bridge,
+    _get_token_refresh_seconds,
+    _harvest_runtime_tool_events,
+    _ingest_runtime_events,
+    _is_token_exhaustion_error,
+    _matched_token_pattern,
+    _plain_assistant_message,
+    _python_syntax_check,
+    _record_run_event,
+    _run_runtime_bridge_worker,
+    _runtime_launcher_prompt,
+    _runtime_state_db_path,
+    _scrub_secrets,
+    _seconds_from_now_iso,
+    _start_runtime_bridge_background,
+    _summarise_runtime_stdout,
+    _tool_call_summary,
+    _write_runtime_output,
+)
 from .schemas import (
     ArtifactUpdate,
     ChatCreate,
@@ -42,6 +132,7 @@ from .schemas import (
     ProjectCreate,
     ProjectOpen,
     ProjectContextUpdate,
+    ProjectSourceRootUpdate,
     ProjectFileCreate,
     ProjectGoalCreate,
     ProjectGoalUpdate,
@@ -94,6 +185,8 @@ from .workspace import (
 
 DEFAULT_DB = Path(os.getenv("BOB_WORKSPACE_DB", str(Path.home() / "ObsidianVault" / "helm" / "dev" / "data" / "dev" / "workspace.db")))
 DEFAULT_WORKSPACE_ROOT = Path(os.getenv("HELM_WORKSPACE_ROOT", str(Path.home() / "ObsidianVault" / "helm" / "workspace-dev")))
+DEFAULT_ALLOWED_SOURCE_ROOTS = (Path.home() / "ObsidianVault" / "helm" / "dev",)
+DEFAULT_SOURCE_ROOT_PROFILE = os.getenv("HELM_SOURCE_ROOT_SANDBOX_PROFILE", "helmdev-sandbox")
 # UI source root. Overridable so Dev and Live can serve *different* UI files:
 # with this hardcoded to the shared UI mirror, both instances served the same app.js,
 # which silently defeated the dev/prod split for all UI work (an edit in the dev
@@ -158,6 +251,9 @@ def create_app(
     db_path: str | Path = DEFAULT_DB,
     workspace_root: str | Path = DEFAULT_WORKSPACE_ROOT,
     runtime_command: Sequence[str] | str | None = None,
+    allowed_source_roots: Sequence[str | Path] | None = None,
+    source_root_runtime_command: Sequence[str] | str | None = None,
+    source_root_sandbox_ready: bool | None = None,
 ) -> FastAPI:
     db_path = Path(db_path)
     workspace_root = bootstrap_workspace(workspace_root)
@@ -165,6 +261,17 @@ def create_app(
     app = FastAPI(title="Helm API", version="0.2.0")
     app.state.db_path = db_path
     app.state.workspace_root = workspace_root
+    roots = DEFAULT_ALLOWED_SOURCE_ROOTS if allowed_source_roots is None else allowed_source_roots
+    app.state.allowed_source_roots = tuple(Path(root).expanduser().resolve() for root in roots)
+    app.state.source_root_sandbox_profile = DEFAULT_SOURCE_ROOT_PROFILE
+    app.state.source_root_sandbox_image = DEFAULT_SOURCE_ROOT_IMAGE
+    app.state.source_root_sandbox_ready = source_root_sandbox_ready
+    if source_root_runtime_command is None:
+        app.state.source_root_runtime_command = _source_root_runtime_command(app.state.source_root_sandbox_profile)
+    elif isinstance(source_root_runtime_command, str):
+        app.state.source_root_runtime_command = tuple(shlex.split(source_root_runtime_command))
+    else:
+        app.state.source_root_runtime_command = tuple(str(part) for part in source_root_runtime_command)
     app.state.runtime_command = _runtime_command(runtime_command)
     with connect(app.state.db_path) as conn:
         _normalize_project_roots(conn, app.state.workspace_root)
@@ -686,6 +793,31 @@ def create_app(
             row = conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
             return row_to_dict(row)
 
+    @app.put("/api/projects/{project_id}/source-root")
+    def update_project_source_root(project_id: int, body: ProjectSourceRootUpdate):
+        with get_conn() as conn:
+            project = _require_project(conn, project_id)
+            if body.source_root is None or not body.source_root.strip():
+                source_root = ""
+            else:
+                source_root = str(_validate_source_root(body.source_root, app.state.allowed_source_roots))
+            active_run = conn.execute(
+                """
+                SELECT 1 FROM runs
+                JOIN chats ON chats.id = runs.chat_id
+                WHERE chats.project_id = ? AND runs.status IN ('running', 'waiting_for_tokens')
+                LIMIT 1
+                """,
+                (project_id,),
+            ).fetchone()
+            if active_run and source_root != str(project.get("source_root") or ""):
+                raise HTTPException(status_code=409, detail="Cannot change source root while a project run is active")
+            conn.execute(
+                "UPDATE projects SET source_root = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+                (source_root, project_id),
+            )
+            return row_to_dict(conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone())
+
     @app.post("/api/projects/{project_id}/chats", status_code=201)
     def create_chat(project_id: int, body: ChatCreate):
         with get_conn() as conn:
@@ -1157,11 +1289,17 @@ def create_app(
         if project_id is not None:
             with get_conn() as conn:
                 project = _require_project(conn, project_id)
-                if project.get("root_path"):
+                source_root = str(project.get("source_root") or "").strip()
+                if source_root:
+                    root = _validate_source_root(source_root, app.state.allowed_source_roots)
+                elif project.get("root_path"):
                     root = Path(project["root_path"]).expanduser().resolve()
         target = root
         if path.strip():
-            candidate = (root / path.strip()).resolve()
+            relative_path = Path(path.strip())
+            if relative_path.is_absolute() or ".." in relative_path.parts:
+                raise HTTPException(status_code=400, detail="Path escapes workspace root")
+            candidate = (root / relative_path).resolve()
             try:
                 candidate.relative_to(root)
             except ValueError:
@@ -1228,6 +1366,39 @@ def create_app(
             if row is None:
                 raise HTTPException(status_code=404, detail="Run not found")
         return _repo_diff_payload(run_id)
+
+    @app.post("/api/runs/{run_id}/undo")
+    def undo_run_changes(run_id: int):
+        """S4: reverse-apply the run's changes in its project's source root.
+
+        Fail-closed: requires a configured source_root, a recorded base
+        commit, and a git repo at that root. Uses `git apply -R` on the diff
+        base_commit..HEAD+working-tree, so only the run's own hunks revert.
+        """
+        with get_conn() as conn:
+            run = _require_run_with_artifacts(conn, run_id)
+            project_row = conn.execute(
+                """
+                SELECT projects.source_root
+                FROM projects JOIN chats ON chats.project_id = projects.id
+                WHERE chats.id = ?
+                """,
+                (run["chat_id"],),
+            ).fetchone()
+        source_root_raw = str(dict(project_row)["source_root"] or "").strip() if project_row else ""
+        if not source_root_raw:
+            raise HTTPException(
+                status_code=409,
+                detail="Undo requires a configured project source_root",
+            )
+        source_root = _validate_source_root(source_root_raw, app.state.allowed_source_roots)
+        base_commit = str(run.get("base_commit") or "").strip()
+        if not base_commit or not re.fullmatch(r"[0-9a-fA-F]{7,64}", base_commit):
+            raise HTTPException(status_code=409, detail="Run has no recorded base_commit; undo is unavailable")
+        result = _undo_run_patch(source_root, base_commit)
+        if result["exit_code"] != 0:
+            raise HTTPException(status_code=409, detail=f"Undo failed: {result['stderr'][:300]}")
+        return {"run_id": run_id, "undone": True, "source_root": str(source_root), "base_commit": base_commit}
 
     def _create_run_for_chat(conn, chat_id: int, prompt: str, explicit_permission: bool = False, context_tier: str | None = None) -> dict:
         chat = _require_chat(conn, chat_id)
@@ -1419,7 +1590,19 @@ def create_app(
             response: dict[str, object] = {"message": message, "run": run, "runtime": None}
             if not body.start_runtime:
                 return response
-            runtime = _start_runtime_bridge_background(conn, app.state.db_path, run, app.state.runtime_command, body.timeout_seconds)
+            runtime = _start_runtime_bridge_background(
+                conn,
+                app.state.db_path,
+                run,
+                app.state.runtime_command,
+                body.timeout_seconds,
+                workspace_root=app.state.workspace_root,
+                allowed_source_roots=app.state.allowed_source_roots,
+                source_root_sandbox_ready=app.state.source_root_sandbox_ready,
+                source_root_runtime_command=app.state.source_root_runtime_command,
+                source_root_profile=app.state.source_root_sandbox_profile,
+                source_root_image=app.state.source_root_sandbox_image,
+            )
             updated = row_to_dict(conn.execute("SELECT * FROM runs WHERE id = ?", (run["id"],)).fetchone())
             response.update({"run": updated, "runtime": runtime})
             return response
@@ -1811,7 +1994,19 @@ def create_app(
     def start_runtime(run_id: int, body: RuntimeStartRequest = RuntimeStartRequest()):
         with get_conn() as conn:
             run = _require_run_with_artifacts(conn, run_id)
-            result = _start_runtime_bridge_background(conn, app.state.db_path, run, app.state.runtime_command, body.timeout_seconds)
+            result = _start_runtime_bridge_background(
+                conn,
+                app.state.db_path,
+                run,
+                app.state.runtime_command,
+                body.timeout_seconds,
+                workspace_root=app.state.workspace_root,
+                allowed_source_roots=app.state.allowed_source_roots,
+                source_root_sandbox_ready=app.state.source_root_sandbox_ready,
+                source_root_runtime_command=app.state.source_root_runtime_command,
+                source_root_profile=app.state.source_root_sandbox_profile,
+                source_root_image=app.state.source_root_sandbox_image,
+            )
             row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
             updated = row_to_dict(row)
             return JSONResponse(status_code=202, content={"run": updated, "runtime": result, "stages": _stage_progress(updated)})
@@ -1854,7 +2049,19 @@ def create_app(
             status = str(run.get("status") or "").lower()
             if status != "waiting_for_tokens":
                 raise HTTPException(status_code=409, detail="Run is not waiting for token refresh")
-            result = _start_runtime_bridge_background(conn, app.state.db_path, run, app.state.runtime_command, body.timeout_seconds)
+            result = _start_runtime_bridge_background(
+                conn,
+                app.state.db_path,
+                run,
+                app.state.runtime_command,
+                body.timeout_seconds,
+                workspace_root=app.state.workspace_root,
+                allowed_source_roots=app.state.allowed_source_roots,
+                source_root_sandbox_ready=app.state.source_root_sandbox_ready,
+                source_root_runtime_command=app.state.source_root_runtime_command,
+                source_root_profile=app.state.source_root_sandbox_profile,
+                source_root_image=app.state.source_root_sandbox_image,
+            )
             row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
             updated = row_to_dict(row)
             return JSONResponse(status_code=202, content={"run": updated, "runtime": result, "stages": _stage_progress(updated)})
@@ -1881,31 +2088,10 @@ def _require_chat(conn, chat_id: int) -> dict:
     return row_to_dict(row)
 
 
-_EVERYDAY_SELECT = """
-SELECT everyday_items.*, projects.name AS project_name, projects.slug AS project_slug,
-       project_goals.title AS goal_title, project_goals.horizon AS goal_horizon
-FROM everyday_items
-LEFT JOIN projects ON projects.id = everyday_items.project_id
-LEFT JOIN project_goals ON project_goals.id = everyday_items.goal_id
-"""
-
-_GOAL_SELECT = """
-SELECT project_goals.*, goal_visions.title AS vision_title, parent.title AS parent_goal_title
-FROM project_goals
-LEFT JOIN goal_visions ON goal_visions.id = project_goals.vision_id
-LEFT JOIN project_goals AS parent ON parent.id = project_goals.parent_goal_id
-"""
-
-_DAILY_PLAN_ITEM_SELECT = """
-SELECT daily_plan_items.*, project_goals.title AS goal_title, everyday_items.title AS everyday_title
-FROM daily_plan_items
-LEFT JOIN project_goals ON project_goals.id = daily_plan_items.goal_id
-LEFT JOIN everyday_items ON everyday_items.id = daily_plan_items.everyday_item_id
-"""
 
 
-def _everyday_item_to_dict(row) -> dict:
-    return row_to_dict(row)
+
+
 
 
 def _validate_iso_date(value: str) -> str:
@@ -1960,11 +2146,6 @@ def _validate_project_goal_links(conn, project_id: int, vision_id: int | None, p
                     raise HTTPException(status_code=400, detail="Parent goal chain must belong to the same project")
 
 
-def _project_goal_to_dict(conn, goal_id: int) -> dict:
-    row = conn.execute(_GOAL_SELECT + " WHERE project_goals.id = ?", (goal_id,)).fetchone()
-    if row is None:
-        raise HTTPException(status_code=404, detail="Project goal not found")
-    return row_to_dict(row)
 
 
 def _get_or_create_daily_plan(conn, date: str) -> dict:
@@ -1984,50 +2165,10 @@ def _validate_daily_plan_links(conn, goal_id: int | None, everyday_item_id: int 
             raise HTTPException(status_code=404, detail="Everyday item not found")
 
 
-def _daily_plan_item_to_dict(row) -> dict:
-    return row_to_dict(row)
 
 
-def _daily_plan_payload(conn, plan: dict) -> dict:
-    items = [
-        _daily_plan_item_to_dict(row)
-        for row in conn.execute(
-            _DAILY_PLAN_ITEM_SELECT + " WHERE daily_plan_items.daily_plan_id = ? ORDER BY daily_plan_items.sort_order, daily_plan_items.id",
-            (plan["id"],),
-        )
-    ]
-    return {"plan": plan, "items": items}
 
 
-def _everyday_payload(conn) -> dict:
-    rows = [
-        _everyday_item_to_dict(row)
-        for row in conn.execute(
-            _EVERYDAY_SELECT + " WHERE everyday_items.status = 'open' ORDER BY everyday_items.priority, everyday_items.id"
-        )
-    ]
-    buckets = {bucket: [] for bucket in ["today", "inbox", "waiting", "later"]}
-    for row in rows:
-        buckets.setdefault(row["bucket"], []).append(row)
-    open_loops = [row for row in rows if row["bucket"] in {"today", "waiting"}]
-    next_item = None
-    for bucket in ["today", "inbox", "waiting", "later"]:
-        if buckets.get(bucket):
-            next_item = buckets[bucket][0]
-            break
-    next_action = (
-        {"title": next_item["title"], "source": next_item["bucket"], "item_id": next_item["id"]}
-        if next_item
-        else {"title": "Zachyť prvú vec do Inboxu", "source": "empty"}
-    )
-    return {
-        "today": buckets["today"],
-        "inbox": buckets["inbox"],
-        "waiting": buckets["waiting"],
-        "later": buckets["later"],
-        "open_loops": open_loops,
-        "next_action": next_action,
-    }
 
 
 
@@ -2036,25 +2177,10 @@ TELEGRAM_INBOX_STATUSES = {"new", "triaged", "captured", "routed", "archived"}
 TELEGRAM_OUTBOX_STATUSES = {"draft", "ready", "cancelled", "archived"}
 
 
-def _metadata_dict(value: str | None) -> dict:
-    try:
-        parsed = json.loads(value or "{}")
-    except json.JSONDecodeError:
-        return {}
-    return parsed if isinstance(parsed, dict) else {}
 
 
-def _telegram_inbox_to_dict(row) -> dict:
-    item = row_to_dict(row)
-    item["metadata"] = _metadata_dict(item.pop("metadata_json", "{}"))
-    return item
 
 
-def _telegram_outbox_to_dict(row) -> dict:
-    item = row_to_dict(row)
-    item["metadata"] = _metadata_dict(item.pop("metadata_json", "{}"))
-    item["external_send"] = "blocked_until_explicit_approval"
-    return item
 
 
 def _require_telegram_inbox(conn, inbox_id: int) -> dict:
@@ -2071,47 +2197,8 @@ def _require_telegram_outbox(conn, outbox_id: int) -> dict:
     return row_to_dict(row)
 
 
-def _telegram_sync_payload(conn) -> dict:
-    inbox = [
-        _telegram_inbox_to_dict(row)
-        for row in conn.execute("SELECT * FROM telegram_inbox WHERE status != 'archived' ORDER BY id DESC LIMIT 8")
-    ]
-    outbox = [
-        _telegram_outbox_to_dict(row)
-        for row in conn.execute("SELECT * FROM telegram_outbox WHERE status != 'archived' ORDER BY id DESC LIMIT 8")
-    ]
-    interval_raw = _app_setting(conn, "telegram_sync_interval_seconds", "300")
-    try:
-        interval_seconds = int(interval_raw)
-    except ValueError:
-        interval_seconds = 300
-    auto_sync = {
-        "enabled": _bool_setting(conn, "telegram_auto_sync_enabled", True),
-        "read_allowed": _bool_setting(conn, "telegram_read_allowed", True),
-        "auto_send_allowed": False,
-        "interval_seconds": interval_seconds,
-        "last_sync_at": _app_setting(conn, "telegram_last_sync_at", ""),
-        "last_sync_status": _app_setting(conn, "telegram_last_sync_status", "idle"),
-        "last_sync_error": _app_setting(conn, "telegram_last_sync_error", ""),
-        "source": _app_setting(conn, "telegram_last_source", "hermes_state_db"),
-    }
-    return {
-        "mode": "practical_autonomy_read_only",
-        "external_send": "blocked_until_explicit_approval",
-        "auto_sync": auto_sync,
-        "inbox": inbox,
-        "outbox": outbox,
-        "counts": {
-            "inbox_new": conn.execute("SELECT COUNT(*) AS c FROM telegram_inbox WHERE status = 'new'").fetchone()["c"],
-            "outbox_draft": conn.execute("SELECT COUNT(*) AS c FROM telegram_outbox WHERE status = 'draft'").fetchone()["c"],
-        },
-    }
 
 
-def _memory_item_to_dict(row) -> dict:
-    item = row_to_dict(row)
-    item["metadata"] = _metadata_dict(item.pop("metadata_json", "{}"))
-    return item
 
 
 def _require_memory_item(conn, memory_id: int) -> dict:
@@ -2128,17 +2215,8 @@ def _validate_memory_links(conn, project_id: int | None, chat_id: int | None) ->
         raise HTTPException(status_code=400, detail="Chat must belong to selected project")
 
 
-def _team_workflow_step_to_dict(row) -> dict:
-    return row_to_dict(row)
 
 
-def _team_workflow_to_dict(conn, row) -> dict:
-    item = row_to_dict(row)
-    item["steps"] = [
-        _team_workflow_step_to_dict(step)
-        for step in conn.execute("SELECT * FROM team_workflow_steps WHERE workflow_id = ? ORDER BY sort_order, id", (item["id"],))
-    ]
-    return item
 
 
 def _require_team_workflow(conn, workflow_id: int) -> dict:
@@ -2206,19 +2284,8 @@ def _require_project(conn, project_id: int) -> dict:
     return row_to_dict(row)
 
 
-def _project_context_path(project: dict) -> Path:
-    root = Path(project["root_path"]).expanduser().resolve()
-    path = (root / "CONTEXT.md").resolve()
-    if path != root and root not in path.parents:
-        raise HTTPException(status_code=400, detail="Invalid project context path")
-    return path
 
 
-def _read_project_context(project: dict) -> str:
-    path = _project_context_path(project)
-    if not path.exists():
-        return ""
-    return path.read_text(encoding="utf-8")
 
 
 def _validate_project_file_path(project: dict, path: str, kind: str) -> str:
@@ -2235,365 +2302,50 @@ def _validate_project_file_path(project: dict, path: str, kind: str) -> str:
     return candidate.relative_to(root).as_posix()
 
 
-def _project_file_to_dict(row) -> dict:
-    data = row_to_dict(row)
-    data["pinned"] = bool(data.get("pinned"))
-    return data
 
 
-def _stage_defaults(conn, project_id: int) -> list[dict]:
-    rows = {row["stage"]: row_to_dict(row) for row in conn.execute("SELECT * FROM project_stage_defaults WHERE project_id = ?", (project_id,))}
-    return [
-        rows.get(stage, {"project_id": project_id, "stage": stage, "instructions": "", "artifact_template": ""})
-        for stage in STAGE_SEQUENCE
-    ]
 
 
-def _project_workspace_payload(conn, project: dict) -> dict:
-    project_id = project["id"]
-    context_path = _project_context_path(project)
-    context = context_path.read_text(encoding="utf-8") if context_path.exists() else ""
-    run_history = [
-        row_to_dict(row)
-        for row in conn.execute(
-            """
-            SELECT runs.*, chats.title AS chat_title
-            FROM runs
-            JOIN chats ON chats.id = runs.chat_id
-            WHERE chats.project_id = ?
-            ORDER BY runs.id DESC
-            LIMIT 20
-            """,
-            (project_id,),
-        )
-    ]
-    return {
-        "project": project,
-        "context": {"path": str(context_path), "content": context},
-        "goals": [row_to_dict(row) for row in conn.execute(_GOAL_SELECT + " WHERE project_goals.project_id = ? ORDER BY project_goals.id", (project_id,))],
-        "tasks": [row_to_dict(row) for row in conn.execute("SELECT * FROM project_tasks WHERE project_id = ? ORDER BY id", (project_id,))],
-        "files": [_project_file_to_dict(row) for row in conn.execute("SELECT * FROM project_files WHERE project_id = ? ORDER BY id", (project_id,))],
-        "notes": [row_to_dict(row) for row in conn.execute("SELECT * FROM project_notes WHERE project_id = ? ORDER BY id", (project_id,))],
-        "stage_defaults": _stage_defaults(conn, project_id),
-        "run_summaries": list_run_summaries_by_project(conn, project_id, limit=10),
-        "run_history": run_history,
-    }
 
 
-def _app_setting(conn, key: str, default: str = "") -> str:
-    row = conn.execute("SELECT value FROM app_settings WHERE key = ?", (key,)).fetchone()
-    return default if row is None else row["value"]
 
 
-def _set_app_setting(conn, key: str, value: str) -> None:
-    conn.execute(
-        "INSERT INTO app_settings(key, value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP",
-        (key, value),
-    )
 
 
-def _bool_setting(conn, key: str, default: bool = False) -> bool:
-    value = _app_setting(conn, key, "1" if default else "0")
-    return value not in {"0", "false", "False", "off", ""}
 
 
-def _settings_payload(conn) -> dict:
-    theme_id = _app_setting(conn, "theme_id", "helm-default")
-    if theme_id not in {"helm-default", "helm-rpg"}:
-        theme_id = "helm-default"
-    return {
-        "safety_policy_enabled": _bool_setting(conn, "safety_policy_enabled", True),
-        "theme_id": theme_id,
-        "themes": [
-            {"id": "helm-default", "name": "Helm Default"},
-            {"id": "helm-rpg", "name": "Helm RPG"},
-        ],
-    }
 
 
-def _context_meter_payload(conn, chat_id: int, project: dict) -> dict:
-    context = _read_project_context(project)
-    messages = conn.execute("SELECT role, content FROM messages WHERE chat_id = ? ORDER BY id", (chat_id,)).fetchall()
-    message_chars = sum(len(row["role"] or "") + len(row["content"] or "") for row in messages)
-    used_chars = len(context) + message_chars
-    limit_chars = int(os.getenv("HELM_CONTEXT_LIMIT_CHARS", "60000"))
-    percent = 0 if used_chars == 0 else max(1, min(100, round((used_chars / limit_chars) * 100)))
-    return {
-        "used_chars": used_chars,
-        "limit_chars": limit_chars,
-        "percent": percent,
-        "message_count": len(messages),
-        "project_context_chars": len(context),
-    }
 
 
-def _context_packet_payload(
-    conn,
-    chat: dict,
-    project: dict,
-    *,
-    packet_date: str,
-    max_chars: int,
-    include_recent_messages: bool,
-    include_runs: bool,
-) -> dict:
-    max_chars = max(200, min(int(max_chars or 12000), 20000))
-    sections = [
-        _section("identity", "Identity", _identity_context(chat, project)),
-        _section("project", "Project", _project_context(project)),
-        _section("memory", "Persistent memory", _memory_context(conn, project["id"], chat["id"])),
-        _section("team", "TEAM workflow", _team_context(conn, project["id"], chat["id"])),
-        _section("goals", "Active goals", _goals_context(conn, project["id"])),
-        _section("daily", "Today", _daily_context(conn, project["id"], packet_date)),
-        _section(
-            "recent_messages",
-            "Recent messages",
-            _recent_messages_context(conn, chat["id"]) if include_recent_messages else "Skipped by request.",
-        ),
-        _section("runs", "Recent runs", _recent_runs_context(conn, chat["id"]) if include_runs else "Skipped by request."),
-        _section("safety", "Safety", _safety_context(conn, chat["id"])),
-        _section("files", "Pinned files", _pinned_files_context(conn, project["id"])),
-    ]
-    sections = _cap_context_sections(sections, max_chars)
-    markdown = _render_context_packet(sections)
-    if len(markdown) > max_chars:
-        marker = "\n\n[truncated to max_chars]"
-        markdown = markdown[: max_chars - len(marker)].rstrip() + marker
-    return {
-        "chat_id": chat["id"],
-        "project_id": project["id"],
-        "generated_at": dt_date.today().isoformat(),
-        "char_count": len(markdown),
-        "max_chars": max_chars,
-        "sections": sections,
-        "packet_markdown": markdown,
-    }
 
 
-def _section(key: str, title: str, content: str) -> dict:
-    return {"key": key, "title": title, "content": content.strip() or "None."}
 
 
-def _short(value: str | None, limit: int = 500) -> str:
-    text = (value or "").strip()
-    if len(text) <= limit:
-        return text
-    return text[: max(0, limit - 15)].rstrip() + " …[truncated]"
 
 
-def _identity_context(chat: dict, project: dict) -> str:
-    return "\n".join(
-        [
-            f"Chat: {chat['title']} (id={chat['id']}, mode={chat['mode']})",
-            f"Project: {project['name']} (id={project['id']}, mode={project['mode_default']})",
-        ]
-    )
 
 
-def _project_context(project: dict) -> str:
-    context = _short(_read_project_context(project), 1200)
-    lines = [
-        f"Name: {project['name']}",
-        f"Slug: {project['slug']}",
-        f"Root: {project['root_path']}",
-    ]
-    if project.get("description"):
-        lines.append(f"Description: {_short(project['description'], 240)}")
-    lines.append("CONTEXT.md excerpt: " + (context or "empty"))
-    return "\n".join(lines)
 
 
-def _memory_context(conn, project_id: int, chat_id: int) -> str:
-    rows = [
-        _memory_item_to_dict(row)
-        for row in conn.execute(
-            """
-            SELECT * FROM memory_items
-            WHERE status = 'active'
-            AND (
-                project_id = ? OR chat_id = ? OR scope IN ('global','user')
-            )
-            ORDER BY confidence DESC, id DESC
-            LIMIT 10
-            """,
-            (project_id, chat_id),
-        )
-    ]
-    if not rows:
-        return "No active memory."
-    lines = []
-    for item in rows:
-        target = item.get("scope") or "global"
-        lines.append(f"- [{item['kind']}/{target}/c{item['confidence']}] {_short(item['content'], 260)}")
-    return "\n".join(lines)
 
 
-def _team_context(conn, project_id: int, chat_id: int) -> str:
-    workflows = [
-        _team_workflow_to_dict(conn, row)
-        for row in conn.execute(
-            """
-            SELECT * FROM team_workflows
-            WHERE status = 'active' AND project_id = ? AND (chat_id = ? OR chat_id IS NULL)
-            ORDER BY id DESC
-            LIMIT 5
-            """,
-            (project_id, chat_id),
-        )
-    ]
-    if not workflows:
-        return "No active TEAM workflow."
-    lines = []
-    for workflow in workflows:
-        lines.append(f"- Workflow #{workflow['id']}: {workflow['title']} ({workflow['current_role']})")
-        for step in workflow.get("steps", [])[:8]:
-            lines.append(f"  - [{step['status']}] {step['role']}: {_short(step['title'], 180)}")
-    return "\n".join(lines)
 
 
-def _goals_context(conn, project_id: int) -> str:
-    rows = [
-        row_to_dict(row)
-        for row in conn.execute(
-            _GOAL_SELECT + " WHERE project_goals.project_id = ? AND project_goals.status = 'active' ORDER BY project_goals.id LIMIT 12",
-            (project_id,),
-        )
-    ]
-    if not rows:
-        return "No active goals."
-    lines: list[str] = []
-    seen_visions: set[str] = set()
-    for goal in rows:
-        if goal.get("vision_title") and goal["vision_title"] not in seen_visions:
-            seen_visions.add(goal["vision_title"])
-            lines.append(f"Vision: {goal['vision_title']}")
-        suffixes = []
-        if goal.get("parent_goal_title"):
-            suffixes.append(f"parent: {goal['parent_goal_title']}")
-        if goal.get("target_date"):
-            suffixes.append(f"target: {goal['target_date']}")
-        line = f"- [{goal['horizon']}] {goal['title']}"
-        if suffixes:
-            line += " (" + "; ".join(suffixes) + ")"
-        if goal.get("description"):
-            line += f" — {_short(goal['description'], 180)}"
-        lines.append(line)
-    return "\n".join(lines)
 
 
-def _daily_context(conn, project_id: int, packet_date: str) -> str:
-    plan = conn.execute("SELECT * FROM daily_plans WHERE date = ?", (packet_date,)).fetchone()
-    lines = [f"Date: {packet_date}"]
-    if plan is None:
-        lines.append("Focus: none")
-    else:
-        plan_dict = row_to_dict(plan)
-        lines.append("Focus: " + (plan_dict.get("focus") or "none"))
-        if plan_dict.get("notes"):
-            lines.append("Notes: " + _short(plan_dict["notes"], 240))
-        items = [
-            row_to_dict(row)
-            for row in conn.execute(
-                _DAILY_PLAN_ITEM_SELECT
-                + " WHERE daily_plan_items.daily_plan_id = ? AND daily_plan_items.status = 'open' ORDER BY daily_plan_items.sort_order, daily_plan_items.id LIMIT 8",
-                (plan_dict["id"],),
-            )
-        ]
-        for item in items:
-            details = []
-            if item.get("goal_title"):
-                details.append(f"goal: {item['goal_title']}")
-            if item.get("everyday_title"):
-                details.append(f"everyday: {item['everyday_title']}")
-            lines.append("- " + item["title"] + (" (" + "; ".join(details) + ")" if details else ""))
-    today_items = [
-        _everyday_item_to_dict(row)
-        for row in conn.execute(
-            _EVERYDAY_SELECT
-            + " WHERE everyday_items.status = 'open' AND everyday_items.bucket = 'today' AND (everyday_items.project_id = ? OR everyday_items.project_id IS NULL) ORDER BY everyday_items.priority, everyday_items.id LIMIT 8",
-            (project_id,),
-        )
-    ]
-    if today_items:
-        lines.append("Today bucket:")
-        for item in today_items:
-            goal = f" (goal: {item['goal_title']})" if item.get("goal_title") else ""
-            lines.append(f"- {item['title']}{goal}")
-    return "\n".join(lines)
 
 
-def _recent_messages_context(conn, chat_id: int, limit: int = 8) -> str:
-    rows = list(
-        conn.execute(
-            "SELECT role, content, created_at FROM messages WHERE chat_id = ? AND role IN ('user','assistant') ORDER BY id DESC LIMIT ?",
-            (chat_id, limit),
-        )
-    )
-    rows.reverse()
-    if not rows:
-        return "No recent user/assistant messages."
-    return "\n".join(f"- {row['role']}: {_short(row['content'], 500)}" for row in rows)
 
 
-def _recent_runs_context(conn, chat_id: int, limit: int = 5) -> str:
-    runs = [row_to_dict(row) for row in conn.execute("SELECT * FROM runs WHERE chat_id = ? ORDER BY id DESC LIMIT ?", (chat_id, limit))]
-    if not runs:
-        return "No recent runs."
-    lines = []
-    for run in runs:
-        event_rows = [
-            row["type"]
-            for row in conn.execute("SELECT type FROM run_events WHERE run_id = ? ORDER BY id DESC LIMIT 4", (run["id"],))
-        ]
-        line = f"- Run #{run['id']}: status={run['status']}, stage={run['current_stage']}/{run['stage_status']}"
-        if run.get("error"):
-            line += f", error={_short(run['error'], 160)}"
-        if run.get("artifact_path"):
-            line += f", artifact_path={run['artifact_path']}"
-        summary = get_run_summary(conn, run["id"])
-        if summary:
-            line += f", summary={_short(summary['summary'], 200)}"
-            if summary.get("next_actions"):
-                line += f", next={_short(summary['next_actions'], 100)}"
-        if event_rows:
-            line += ", latest_events=" + ",".join(event_rows)
-        lines.append(line)
-    return "\n".join(lines)
 
 
-def _safety_context(conn, chat_id: int) -> str:
-    safety = _settings_payload(conn)["safety_policy_enabled"]
-    return "\n".join([f"Safety policy: {'ON' if safety else 'OFF'}", "Policy note: Ask before external action."])
 
 
-def _pinned_files_context(conn, project_id: int) -> str:
-    rows = [_project_file_to_dict(row) for row in conn.execute("SELECT * FROM project_files WHERE project_id = ? AND pinned = 1 ORDER BY id LIMIT 12", (project_id,))]
-    if not rows:
-        return "No pinned files."
-    return "\n".join(f"- {row['path']} ({row['kind']}; label={row['label'] or 'none'})" for row in rows)
 
 
-def _render_context_packet(sections: list[dict]) -> str:
-    parts = ["# Helm Context Packet"]
-    for section in sections:
-        parts.append(f"\n## {section['title']}\n{section['content']}")
-    return "\n".join(parts).strip()
 
 
-def _cap_context_sections(sections: list[dict], max_chars: int) -> list[dict]:
-    capped = [dict(section) for section in sections]
-    marker = " …[truncated]"
-    for _ in range(40):
-        markdown = _render_context_packet(capped)
-        if len(markdown) <= max_chars:
-            return capped
-        longest = max(capped, key=lambda section: len(section["content"]))
-        if len(longest["content"]) <= len(marker) + 8:
-            break
-        overflow = len(markdown) - max_chars
-        next_limit = max(len(marker) + 8, len(longest["content"]) - overflow - 20)
-        longest["content"] = _short(longest["content"], next_limit)
-    return capped
 
 
 def _require_run_with_artifacts(conn, run_id: int) -> dict:
@@ -2664,557 +2416,44 @@ def _validated_stage(stage: str) -> str:
     return stage
 
 
-def _start_runtime_bridge_background(
-    conn,
-    db_path: str | Path,
-    run: dict,
-    command: Sequence[str],
-    timeout_seconds: int,
-) -> dict[str, object]:
-    run_id = run["id"]
-    status = str(run.get("status") or "").lower()
-    if status == "running":
-        raise HTTPException(status_code=409, detail="Runtime is already running for this run")
-    if status in {"review", "completed", "approved"}:
-        raise HTTPException(status_code=409, detail="Run runtime has already completed or the run is finalized")
-    artifact_path = Path(run["artifact_path"])
-    conn.execute(
-        "UPDATE runs SET status = ?, current_stage = ?, stage_status = ?, error = NULL WHERE id = ?",
-        ("running", "execute", "active", run_id),
-    )
-    _record_run_event(
-        conn,
-        run_id,
-        "runtime_started",
-        {"command": command[0], "command_argv": list(command), "timeout_seconds": timeout_seconds, "stage": "execute", "background": True},
-        str(artifact_path),
-    )
-    _record_run_event(conn, run_id, "stage_started", {"stage": "execute", "label": STAGE_LABELS["execute"]}, str(artifact_path))
-    conn.commit()
-
-    worker = threading.Thread(
-        target=_run_runtime_bridge_worker,
-        args=(Path(db_path), run_id, list(command), timeout_seconds),
-        daemon=True,
-        name=f"helm-runtime-{run_id}",
-    )
-    worker.start()
-    return {"started": True, "background": True, "run_id": run_id, "timeout_seconds": timeout_seconds}
 
 
-def _run_runtime_bridge_worker(db_path: Path, run_id: int, command: Sequence[str], timeout_seconds: int) -> None:
-    with connect(db_path) as conn:
-        row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
-        if row is None:
-            return
-        run = row_to_dict(row)
-        if str(run.get("status") or "").lower() != "running":
-            return
-        result = _execute_runtime_process(run, command, timeout_seconds)
-        _finalize_runtime_bridge(conn, run, result)
 
 
-def _runtime_launcher_prompt(input_path: Path) -> str:
-    return (
-        "You are Bob running inside Helm. Before answering, read the complete Helm runtime input "
-        f"from `HELM_INPUT_PATH` (`{input_path}`) and follow that file as the source of truth. "
-        "It contains the user prompt, project context, context navigation maps (including HELM_SYSTEM_MAP), "
-        "hybrid retrieved source chunks, file/API/UI indexes, token/chunking rules, workflow governance, runtime contracts, and policies. "
-        "Append safe progress events to HELM_RUNTIME_EVENTS_JSONL (thought_summary/tool_activity/verification/result) when useful; never raw chain-of-thought. "
-        "Do not rely only on this launcher prompt."
-    )
 
 
-def _execute_runtime_process(run: dict, command: Sequence[str], timeout_seconds: int) -> dict[str, object]:
-    run_id = run["id"]
-    artifact_path = Path(run["artifact_path"])
-    runtime_events_path = artifact_path / "runtime-events.jsonl"
-    prompt = run.get("prompt") or ""
-    input_path = artifact_path / "input.md"
-    runtime_prompt = _runtime_launcher_prompt(input_path)
-    env = os.environ.copy()
-    env.update(
-        {
-            "HELM_RUN_ID": str(run_id),
-            "HELM_RUN_MODE": run.get("mode") or "work",
-            "HELM_RUN_PROMPT": prompt,
-            "HELM_ARTIFACT_PATH": str(artifact_path),
-            "HELM_INPUT_PATH": str(input_path),
-            "HELM_RUN_CONTRACT_PATH": str(artifact_path / "run-contract.md"),
-            "HELM_RUNTIME_EVENTS_JSONL": str(runtime_events_path),
-        }
-    )
-    stdout_log = artifact_path / "runtime-stdout.log"
-    chunks: list[str] = []
-    stderr_chunks: list[str] = []
-    try:
-        proc = subprocess.Popen(
-            [*command, runtime_prompt],
-            cwd=str(artifact_path),
-            env=env,
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            bufsize=1,
-        )
-    except OSError as exc:
-        return {"exit_code": None, "stdout": "", "stderr": str(exc), "timed_out": False}
-
-    def _drain_stderr() -> None:
-        # Must run concurrently: stderr is a pipe with a ~64KB kernel buffer.
-        # Reading it only after the stdout loop deadlocks a child that is
-        # verbose on stderr (AI runtimes routinely are).
-        if proc.stderr is None:
-            return
-        try:
-            for line in proc.stderr:
-                stderr_chunks.append(line)
-        except (OSError, ValueError):
-            pass
-
-    stderr_thread = threading.Thread(target=_drain_stderr, daemon=True)
-    stderr_thread.start()
-
-    timeout_flag: list[bool] = [False]
-
-    def _on_deadline() -> None:
-        # The stdout iterator blocks until the next line arrives, so an
-        # in-loop deadline check cannot catch a child that stalls after
-        # printing. A watchdog kill closes the pipes and unblocks the loop.
-        if proc.poll() is None:
-            timeout_flag[0] = True
-            try:
-                proc.kill()
-            except OSError:
-                pass
-
-    watchdog = threading.Timer(max(1.0, float(timeout_seconds or 1)), _on_deadline)
-    watchdog.daemon = True
-    watchdog.start()
-    stderr_log = artifact_path / "runtime-stderr.log"
-    try:
-        # Tee stdout + stderr to disk line-by-line so /api/runs/{id}/live and
-        # /api/runs/{id}/terminal can stream them while the run is still executing.
-        with stdout_log.open("w", encoding="utf-8") as log_handle:
-            if proc.stdout is not None:
-                for line in proc.stdout:
-                    chunks.append(line)
-                    log_handle.write(line)
-                    log_handle.flush()
-        # Write the concurrently-drained stderr to its own log for the terminal.
-        if stderr_chunks:
-            with stderr_log.open("w", encoding="utf-8") as err_handle:
-                err_handle.write("".join(stderr_chunks))
-        proc.wait()
-    except OSError as exc:
-        stderr_chunks.append(str(exc))
-    finally:
-        watchdog.cancel()
-        if proc.poll() is None:
-            proc.kill()
-            try:
-                proc.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                pass
-        stderr_thread.join(timeout=5)
-        for stream in (proc.stdout, proc.stderr):
-            if stream is not None:
-                try:
-                    stream.close()
-                except OSError:
-                    pass
-
-    timed_out = timeout_flag[0]
-    return {
-        "exit_code": None if timed_out else proc.returncode,
-        "stdout": "".join(chunks),
-        "stderr": "".join(stderr_chunks),
-        "timed_out": timed_out,
-    }
 
 
-TEST_RESULT_PATTERNS = (
-    re.compile(r"\b(\d+)\s+passed(?:[^\n]*?\b(\d+)\s+failed)?[^\n]*", re.IGNORECASE),
-    re.compile(r"\bTests?:\s*(\d+)\s+passed[^\n]*", re.IGNORECASE),
-    re.compile(r"\bok\s+(\d+)\s+tests?\b[^\n]*", re.IGNORECASE),
-)
-
-_SUMMARY_NEXT_HINTS = re.compile(
-    r"^\s*(?:next steps?|next|todo|remaining|ďalšie kroky|next actions?)\s*[:\-]\s*(.+)$",
-    re.IGNORECASE | re.MULTILINE,
-)
 
 
-def _extract_test_results(text: str) -> str:
-    """Pull a pytest/jest-style result line out of runtime stdout. Deterministic, no LLM."""
-    if not text:
-        return ""
-    for pattern in TEST_RESULT_PATTERNS:
-        match = pattern.search(text)
-        if match:
-            return match.group(0).strip()[:300]
-    return ""
 
 
-def _summarise_runtime_stdout(text: str, limit: int = 600) -> str:
-    """Prefer the agent's own closing lines; they read as a human summary."""
-    lines = [line.rstrip() for line in (text or "").splitlines() if line.strip()]
-    if not lines:
-        return ""
-    tail = lines[-12:]
-    summary = "\n".join(tail).strip()
-    if len(summary) > limit:
-        summary = summary[: limit - 1].rstrip() + "…"
-    return summary
 
 
-def _git_head_commit() -> str:
-    """Current HEAD of the Helm dev repo, or '' when unavailable.
-
-    Recorded at run creation so a run's changes can later be diffed against the
-    state the run actually started from.
-    """
-    repo = Path(__file__).resolve().parents[1]
-    try:
-        proc = subprocess.run(
-            ["git", "-C", str(repo), "rev-parse", "HEAD"],
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False,
-        )
-        if proc.returncode == 0:
-            return proc.stdout.strip()
-    except Exception:  # pragma: no cover - baseline capture is best-effort
-        pass
-    return ""
 
 
-def _run_scoped_changed_files(base_commit: str | None) -> list[str] | None:
-    """Files changed since `base_commit`, or None when it cannot be determined.
 
-    Returning None (rather than an empty list) is deliberate: it distinguishes
-    "this run changed nothing" from "we have no idea what this run changed".
-    Callers must not present the latter as a file list -- that is how the M19
-    backfill ended up attributing the developer's dirty working tree to 10 runs.
-    """
-    if not base_commit:
-        return None
-    repo = Path(__file__).resolve().parents[1]
-    try:
-        proc = subprocess.run(
-            ["git", "-C", str(repo), "diff", "--name-only", base_commit],
-            capture_output=True,
-            text=True,
-            timeout=15,
-            check=False,
-        )
-        if proc.returncode != 0:
-            return None
-        return [line.strip() for line in proc.stdout.splitlines() if line.strip()]
-    except Exception:  # pragma: no cover - diff is best-effort context
-        return None
-
-
-def _auto_run_summary(conn, run: dict, result: dict[str, object]) -> None:
-    """Generate a run summary from artifacts already on disk.
-
-    Deliberately LLM-free: everything here is harvested from data the run
-    already produced (stdout, diff, tool activity). Never overwrites a summary
-    that already exists, so a human-authored summary always wins and repeated
-    finalisation stays idempotent.
-    """
-    run_id = run["id"]
-    try:
-        if get_run_summary(conn, run_id) is not None:
-            return
-        chat = conn.execute("SELECT project_id FROM chats WHERE id = ?", (run["chat_id"],)).fetchone()
-        if chat is None:
-            return
-
-        # Scrub BEFORE summarising: summaries are persisted and re-injected into
-        # later prompts, so an unredacted secret would propagate across runs.
-        stdout = _scrub_secrets(str(result.get("stdout") or ""))
-
-        tool_count = conn.execute(
-            "SELECT COUNT(*) FROM run_events WHERE run_id = ? AND type = 'tool_activity'",
-            (run_id,),
-        ).fetchone()[0]
-
-        # M20 guard: require evidence the runtime actually produced something.
-        # A run that never dispatched has no stdout and no tool activity; its
-        # artifacts are still untouched templates ("_TODO: vystup stage._").
-        # Summarising those persists a fabricated result which then gets
-        # re-injected into later prompts as project context.
-        if not stdout.strip() and not tool_count:
-            return
-
-        summary_text = _summarise_runtime_stdout(stdout) or _scrub_secrets(
-            (run.get("prompt") or "").strip()[:600]
-        )
-        tests = _extract_test_results(stdout)
-
-        changes = ""
-        # Scope to what THIS run changed, using the baseline captured at run
-        # creation. None means no baseline (legacy run) -> report no file list
-        # rather than falling back to a repo-wide `git diff HEAD`, which would
-        # attribute unrelated working-tree edits to this run.
-        changed_files = _run_scoped_changed_files(run.get("base_commit"))
-        if changed_files:
-            names = changed_files[:8]
-            changes = f"{len(changed_files)} file(s): " + ", ".join(names)
-            if len(changed_files) > 8:
-                changes += f", +{len(changed_files) - 8} more"
-
-        tool_count = conn.execute(
-            "SELECT COUNT(*) FROM run_events WHERE run_id = ? AND type = 'tool_activity'",
-            (run_id,),
-        ).fetchone()[0]
-        if tool_count:
-            changes = (changes + " | " if changes else "") + f"{tool_count} tool call(s)"
-
-        next_actions = ""
-        hint = _SUMMARY_NEXT_HINTS.search(stdout)
-        if hint:
-            next_actions = _scrub_secrets(hint.group(1).strip())[:300]
-
-        create_or_update_run_summary(
-            conn,
-            run_id=run_id,
-            project_id=chat["project_id"],
-            summary=summary_text,
-            changes=changes,
-            tests=tests,
-            next_actions=next_actions,
-        )
-        _record_run_event(
-            conn,
-            run_id,
-            "run_summary_generated",
-            {"auto": True, "has_tests": bool(tests), "has_changes": bool(changes)},
-            str(run.get("artifact_path") or ""),
-        )
-    except Exception as exc:  # pragma: no cover - summary must never fail a run
-        logger.warning("auto run summary failed for run %s: %s", run_id, exc)
-
-
-_TEST_FAILURE_RE = re.compile(r"\b(\d+)\s+failed\b", re.IGNORECASE)
-_ERROR_MARKERS = re.compile(
-    r"(?i)\b(traceback \(most recent call last\)|fatal error|unhandled exception)\b"
-)
 # Signals that a run touched the outside world. Filip's standing rule is that
 # external actions always need explicit approval, so these never auto-complete.
-_EXTERNAL_ACTION_RE = re.compile(
-    r"(?i)\b(?:POST|PUT|DELETE|PATCH)\s+https?://"
-    r"|\bgit\s+push\b"
-    r"|\bcurl\b[^\n]*\bhttps?://"
-    r"|\bsend_message\b|\bpublish\b|\bdeploy(?:ed|ing)?\s+to\s+prod"
-)
 
 
-def _assess_run_completion(result: dict[str, object]) -> dict[str, object]:
-    """Decide whether a finished run is safe to auto-complete.
-
-    Returns {"auto_complete": bool, "needs_attention": bool, "reason": str}.
-    Conservative by design: anything ambiguous stays in review for a human.
-    """
-    stdout = str(result.get("stdout") or "")
-    stderr = str(result.get("stderr") or "")
-    blob = f"{stdout}\n{stderr}"
-
-    failures = _TEST_FAILURE_RE.search(blob)
-    if failures and failures.group(1) != "0":
-        return {
-            "auto_complete": False,
-            "needs_attention": True,
-            "reason": f"{failures.group(1)} failing test(s) — needs your review",
-        }
-    if _ERROR_MARKERS.search(blob):
-        return {
-            "auto_complete": False,
-            "needs_attention": True,
-            "reason": "error/traceback in runtime output",
-        }
-    if _EXTERNAL_ACTION_RE.search(blob):
-        return {
-            "auto_complete": False,
-            "needs_attention": True,
-            "reason": "external action detected — approval required",
-        }
-    return {"auto_complete": True, "needs_attention": False, "reason": "clean run, no failures detected"}
 
 
-def _finalize_runtime_bridge(conn, run: dict, result: dict[str, object]) -> None:
-    run_id = run["id"]
-    artifact_path = Path(run["artifact_path"])
-    runtime_events_path = artifact_path / "runtime-events.jsonl"
-    _write_runtime_output(artifact_path, run, result)
-    _ingest_runtime_events(conn, run_id, runtime_events_path, str(artifact_path))
-    if result["exit_code"] == 0 and not result["timed_out"]:
-        conn.execute(
-            "UPDATE runs SET status = ?, current_stage = ?, stage_status = ?, error = NULL, waiting_for_tokens = 0 WHERE id = ?",
-            ("review", "review", "active", run_id),
-        )
-        assistant_message = _plain_assistant_message(result)
-        if assistant_message:
-            conn.execute(
-                "INSERT INTO messages(chat_id, role, content) VALUES (?, ?, ?)",
-                (run["chat_id"], "assistant", assistant_message),
-            )
-        _record_run_event(
-            conn,
-            run_id,
-            "runtime_completed",
-            {
-                "exit_code": 0,
-                "stdout_size": len(str(result["stdout"])),
-                "stderr_size": len(str(result["stderr"])),
-                "assistant_message_saved": bool(assistant_message),
-            },
-            str(artifact_path),
-        )
-        _record_run_event(conn, run_id, "stage_started", {"stage": "review", "label": STAGE_LABELS["review"]}, str(artifact_path))
-        _harvest_runtime_tool_events(conn, run_id, str(artifact_path))
-        _auto_run_summary(conn, run, result)
-        # M18: a clean run must finish on its own. Previously every run parked
-        # in `review` waiting for a manual approve that never came (live DB had
-        # 16/18 stuck there, 0 ever reaching final_output).
-        assessment = _assess_run_completion(result)
-        if assessment["auto_complete"]:
-            conn.execute(
-                "UPDATE runs SET status = ?, current_stage = ?, stage_status = ?, needs_attention = 0, attention_reason = '' WHERE id = ?",
-                ("completed", "final_output", "done", run_id),
-            )
-            _record_run_event(
-                conn,
-                run_id,
-                "run_auto_completed",
-                {"reason": assessment["reason"], "from_stage": "review"},
-                str(artifact_path),
-            )
-            _record_run_event(
-                conn,
-                run_id,
-                "stage_started",
-                {"stage": "final_output", "label": STAGE_LABELS["final_output"]},
-                str(artifact_path),
-            )
-            sse_broadcaster.broadcast_sync("run_completed", {
-                "run_id": run_id, "status": "completed", "reason": assessment["reason"],
-            })
-        else:
-            conn.execute(
-                "UPDATE runs SET needs_attention = 1, attention_reason = ? WHERE id = ?",
-                (str(assessment["reason"]), run_id),
-            )
-            _record_run_event(
-                conn,
-                run_id,
-                "run_needs_attention",
-                {"reason": assessment["reason"]},
-                str(artifact_path),
-            )
-            sse_broadcaster.broadcast_sync("run_needs_attention", {
-                "run_id": run_id, "reason": assessment["reason"],
-            })
-    elif _is_token_exhaustion_error(result):
-        refresh_seconds = _get_token_refresh_seconds(60)
-        refresh_at = _seconds_from_now_iso(refresh_seconds)
-        conn.execute(
-            "UPDATE runs SET status = ?, waiting_for_tokens = 1, token_refresh_seconds = ?, token_refresh_at = ?, error = NULL WHERE id = ?",
-            ("waiting_for_tokens", refresh_seconds, refresh_at, run_id),
-        )
-        _record_run_event(
-            conn,
-            run_id,
-            "runtime_waiting_for_tokens",
-            {
-                "exit_code": result.get("exit_code"),
-                "timed_out": result.get("timed_out"),
-                "refresh_seconds": refresh_seconds,
-                "refresh_at": refresh_at,
-                "pattern_matched": _matched_token_pattern(result),
-            },
-            str(artifact_path),
-        )
-        sse_broadcaster.broadcast_sync("run_waiting_for_tokens", {
-            "run_id": run_id, "refresh_seconds": refresh_seconds, "refresh_at": refresh_at,
-        })
-    else:
-        exit_code = result["exit_code"]
-        error = "Runtime bridge timed out" if result["timed_out"] else f"Runtime bridge failed with exit code {exit_code}"
-        conn.execute(
-            "UPDATE runs SET status = ?, current_stage = ?, stage_status = ?, error = ?, waiting_for_tokens = 0 WHERE id = ?",
-            ("failed", "execute", "failed", error, run_id),
-        )
-        _record_run_event(
-            conn,
-            run_id,
-            "runtime_failed",
-            {"exit_code": exit_code, "timed_out": result["timed_out"], "stderr_size": len(str(result["stderr"]))},
-            str(artifact_path),
-        )
-        sse_broadcaster.broadcast_sync("run_failed", {
-            "run_id": run_id, "error": error, "exit_code": exit_code, "timed_out": result["timed_out"],
-        })
 
 
-def _plain_assistant_message(result: dict[str, object]) -> str:
-    stdout = str(result.get("stdout") or "").strip()
-    if not stdout:
-        return ""
-    return stdout
 
 
-RUNTIME_EVENT_TYPES = {"thought_summary", "reasoning_summary", "plan_note", "tool_call", "tool_activity", "verification", "result"}
 
 
-def _ingest_runtime_events(conn, run_id: int, events_path: Path, artifact_path: str) -> None:
-    if not events_path.exists() or not events_path.is_file():
-        return
-    offset_path = Path(artifact_path) / ".runtime-events.offset"
-    try:
-        offset = int(offset_path.read_text(encoding="utf-8").strip() or "0") if offset_path.exists() else 0
-    except (OSError, ValueError):
-        offset = 0
-    try:
-        with events_path.open("r", encoding="utf-8") as handle:
-            handle.seek(offset)
-            lines = []
-            for _, line in zip(range(200), handle):
-                lines.append(line[:10_000])
-            new_offset = handle.tell()
-    except OSError:
-        return
-    for line in lines:
-        if not line.strip():
-            continue
-        try:
-            event = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        event_type = str(event.get("type") or "")
-        payload = event.get("payload") if isinstance(event.get("payload"), dict) else {}
-        if event_type not in RUNTIME_EVENT_TYPES:
-            continue
-        _record_run_event(conn, run_id, event_type, payload, artifact_path)
-    try:
-        offset_path.write_text(str(new_offset), encoding="utf-8")
-    except OSError:
-        pass
 
 
-TOOL_SUMMARY_ARG_KEYS = ("path", "command", "pattern", "file_path", "url", "query", "goal")
 # Values under these keys routinely carry secrets (API keys in shell commands,
 # tokens in URLs, PII in prompts). Summaries are persisted and served over the
 # events/live APIs, so redact rather than truncate.
-TOOL_SUMMARY_REDACT_KEYS = frozenset({"command", "url", "query", "goal"})
-TOOL_HARVEST_MAX_ROWS = 400
 LIVE_TOOLS_RECENT = 12
 LIVE_STDOUT_TAIL_BYTES = 8000
 WORKSPACE_TREE_MAX_ENTRIES = 400
 WORKSPACE_TREE_SKIP_DIRS = {".git", "__pycache__", "node_modules", ".pytest_cache", ".venv", "venv", "snapshots"}
-DIFF_MAX_PATCH_BYTES = 40_000
 
 
 def _workspace_entries(root: Path, target: Path, depth: int) -> list[dict[str, object]]:
@@ -3227,7 +2466,8 @@ def _workspace_entries(root: Path, target: Path, depth: int) -> list[dict[str, o
             return
         try:
             real = current.resolve()
-        except OSError:
+            real.relative_to(root)
+        except (OSError, RuntimeError, ValueError):
             return
         if real in visited:
             return  # symlink cycle guard
@@ -3242,10 +2482,12 @@ def _workspace_entries(root: Path, target: Path, depth: int) -> list[dict[str, o
             if child.name.startswith(".") or child.name in WORKSPACE_TREE_SKIP_DIRS:
                 continue
             try:
+                resolved_child = child.resolve()
+                resolved_child.relative_to(root)
                 relative = str(child.relative_to(root))
-            except ValueError:
+            except (OSError, RuntimeError, ValueError):
                 continue
-            is_dir = child.is_dir()
+            is_dir = resolved_child.is_dir()
             record: dict[str, object] = {
                 "name": child.name,
                 "path": relative,
@@ -3286,279 +2528,17 @@ def _read_stdout_tail(artifact_path: str) -> str:
     return ""
 
 
-def _repo_diff_payload(run_id: int) -> dict[str, object]:
-    """Return the CURRENT git working-tree diff for the Helm dev repo.
-
-    Scope note: this is repo-wide (`git diff HEAD`), not per-run. Runs do not
-    record a base commit, so `run_id` is contextual only and the payload
-    reports `scope: "repo_working_tree"` so the UI cannot imply run isolation.
-    Never raises: missing git or a non-repo path returns available=False.
-    """
-    repo = Path(__file__).resolve().parents[1]
-    payload: dict[str, object] = {
-        "run_id": run_id,
-        "repo": str(repo),
-        "scope": "repo_working_tree",
-        "available": False,
-        "files": [],
-        "patch": "",
-        "truncated": False,
-    }
-    try:
-        inside = subprocess.run(
-            ["git", "-C", str(repo), "rev-parse", "--is-inside-work-tree"],
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=False,
-        )
-        if inside.returncode != 0 or inside.stdout.strip() != "true":
-            return payload
-
-        stat = subprocess.run(
-            ["git", "-C", str(repo), "diff", "--numstat", "HEAD"],
-            capture_output=True,
-            text=True,
-            timeout=15,
-            check=False,
-        )
-        files: list[dict[str, object]] = []
-        for line in (stat.stdout or "").splitlines():
-            parts = line.split("\t")
-            if len(parts) != 3:
-                continue
-            added, removed, path = parts
-            files.append(
-                {
-                    "path": path,
-                    "added": int(added) if added.isdigit() else 0,
-                    "removed": int(removed) if removed.isdigit() else 0,
-                }
-            )
-
-        patch = subprocess.run(
-            ["git", "-C", str(repo), "diff", "HEAD"],
-            capture_output=True,
-            text=True,
-            timeout=20,
-            check=False,
-        )
-        body = patch.stdout or ""
-        truncated = len(body) > DIFF_MAX_PATCH_BYTES
-        payload.update(
-            {
-                "available": True,
-                "files": files,
-                "patch": body[:DIFF_MAX_PATCH_BYTES],
-                "truncated": truncated,
-            }
-        )
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return payload
-    return payload
 
 
 
-def _runtime_state_db_path() -> Path | None:
-    """Resolve the runtime agent's own session DB.
-
-    Helm harvests real tool activity from here instead of depending on the
-    runtime agent voluntarily appending events to runtime-events.jsonl.
-    """
-    explicit = os.getenv("HELM_RUNTIME_STATE_DB", "").strip()
-    if explicit:
-        candidate = Path(explicit)
-        return candidate if candidate.exists() else None
-    default = Path.home() / ".hermes" / "profiles" / "helmdev" / "state.db"
-    return default if default.exists() else None
 
 
-def _scrub_secrets(value: str) -> str:
-    """Mask secret-looking substrings while keeping the text useful to read."""
-    scrubbed = re.sub(
-        r"\b(sk|pk|gsk|ghp|xoxb|xoxp|hf)[-_][A-Za-z0-9_\-]{6,}",
-        "<redacted>",
-        value,
-    )
-    scrubbed = re.sub(
-        r"(?i)\b(authorization|bearer|api[-_]?key|token|secret|password|passwd)\b"
-        r"(\s*[:=]\s*|\s+)(\"|')?[^\s\"']{4,}",
-        r"\1\2<redacted>",
-        scrubbed,
-    )
-    scrubbed = re.sub(
-        r"(?i)([?&](?:token|key|api_key|access_token|secret)=)[^&\s]+",
-        r"\1<redacted>",
-        scrubbed,
-    )
-    return scrubbed
 
 
-def _tool_call_summary(name: str, arguments: object) -> str:
-    """Build a short, secret-scrubbed one-line summary for a tool call."""
-    args: dict = {}
-    if isinstance(arguments, dict):
-        args = arguments
-    elif isinstance(arguments, str) and arguments.strip():
-        try:
-            parsed = json.loads(arguments)
-            if isinstance(parsed, dict):
-                args = parsed
-        except json.JSONDecodeError:
-            return _scrub_secrets(arguments[:120])
-    for key in TOOL_SUMMARY_ARG_KEYS:
-        value = args.get(key)
-        if isinstance(value, str) and value.strip():
-            text = value.strip()[:120]
-            if key in TOOL_SUMMARY_REDACT_KEYS:
-                text = _scrub_secrets(text)
-            return f"{key}={text}"
-    return name
 
 
-_TOOL_HARVEST_LOCK = threading.Lock()
 
 
-def _harvest_runtime_tool_events(conn, run_id: int, artifact_path: str) -> None:
-    """Import tool calls recorded by the runtime agent for this run's artifact dir.
-
-    Sessions are matched by the artifact path appearing in their system prompt
-    (the runtime runs with cwd set to the artifact dir). Import is idempotent:
-    already-recorded (run_id, external message id) pairs are skipped. A process
-    lock serialises the read-then-insert so concurrent polling of
-    /api/runs/{id}/events and /api/runs/{id}/live cannot double-insert.
-    """
-    if not artifact_path:
-        return
-    state_db = _runtime_state_db_path()
-    if state_db is None:
-        return
-
-    with _TOOL_HARVEST_LOCK:
-        already: set[int] = set()
-        for row in conn.execute(
-            "SELECT payload_json FROM run_events WHERE run_id = ? AND type = 'tool_activity'",
-            (run_id,),
-        ):
-            try:
-                payload = json.loads(row[0] or "{}")
-            except (json.JSONDecodeError, TypeError):
-                continue
-            external_id = payload.get("external_message_id")
-            if isinstance(external_id, int):
-                already.add(external_id)
-
-        try:
-            source = sqlite3.connect(f"file:{state_db}?mode=ro", uri=True)
-            source.row_factory = sqlite3.Row
-        except sqlite3.Error:
-            return
-
-        try:
-            session_ids = [
-                row["id"]
-                for row in source.execute(
-                    "SELECT id, system_prompt FROM sessions WHERE system_prompt LIKE ?",
-                    (f"%{artifact_path}%",),
-                )
-            ]
-            if not session_ids:
-                return
-            placeholders = ",".join("?" for _ in session_ids)
-            # Two distinct shapes carry tool information and BOTH matter:
-            #   * assistant rows with a tool_calls JSON array (planned calls)
-            #   * role='tool' rows where tool_calls is NULL and the executed
-            #     tool name sits in tool_name (this is the common case)
-            # Filtering on tool_calls alone dropped ~96% of real tool activity.
-            rows = source.execute(
-                f"SELECT id, tool_calls, tool_name, role FROM messages WHERE session_id IN ({placeholders}) "
-                "AND ((tool_calls IS NOT NULL AND tool_calls != '') "
-                "     OR (tool_name IS NOT NULL AND tool_name != '')) "
-                "ORDER BY id LIMIT ?",
-                (*session_ids, TOOL_HARVEST_MAX_ROWS),
-            ).fetchall()
-        except sqlite3.Error:
-            return
-        finally:
-            source.close()
-
-        for row in rows:
-            external_id = row["id"]
-            if external_id in already:
-                continue
-
-            keys = row.keys()
-            raw_tool_calls = row["tool_calls"] if "tool_calls" in keys else None
-            executed_name = str((row["tool_name"] if "tool_name" in keys else "") or "").strip()
-
-            # role='tool' row: the tool already ran, name is in tool_name.
-            if executed_name and not raw_tool_calls:
-                _record_run_event(
-                    conn,
-                    run_id,
-                    "tool_activity",
-                    {
-                        "tool": executed_name,
-                        "summary": _tool_call_summary(executed_name, None),
-                        "source": "runtime_state_db",
-                        "external_message_id": external_id,
-                    },
-                    artifact_path,
-                )
-                already.add(external_id)
-                continue
-
-            try:
-                calls = json.loads(raw_tool_calls or "[]")
-            except (json.JSONDecodeError, TypeError):
-                continue
-            if not isinstance(calls, list):
-                continue
-            for call in calls:
-                if not isinstance(call, dict):
-                    continue
-                raw_function = call.get("function")
-                function: dict = raw_function if isinstance(raw_function, dict) else {}
-                name = str(function.get("name") or call.get("name") or "").strip()
-                if not name:
-                    continue
-                _record_run_event(
-                    conn,
-                    run_id,
-                    "tool_activity",
-                    {
-                        "tool": name,
-                        "summary": _tool_call_summary(name, function.get("arguments")),
-                        "source": "runtime_state_db",
-                        "external_message_id": external_id,
-                    },
-                    artifact_path,
-                )
-            already.add(external_id)
-        conn.commit()
-
-
-def _write_runtime_output(artifact_path: Path, run: dict, result: dict[str, object]) -> None:
-    stdout = str(result.get("stdout") or "").strip()
-    stderr = str(result.get("stderr") or "").strip()
-    sections = [
-        "# Runtime output",
-        "",
-        f"Run: #{run['id']}",
-        f"Mode: {run.get('mode') or 'work'}",
-        "",
-        "## Prompt",
-        "",
-        run.get("prompt") or "",
-        "",
-        "## stdout",
-        "",
-        stdout or "_No stdout._",
-    ]
-    if stderr:
-        sections.extend(["", "## stderr", "", stderr])
-    sections.extend(["", f"Exit code: {result.get('exit_code')}", f"Timed out: {result.get('timed_out')}", ""])
-    (artifact_path / "output.md").write_text("\n".join(sections), encoding="utf-8")
 
 
 def _stage_progress(run: dict) -> list[dict[str, str]]:
@@ -3579,55 +2559,14 @@ def _stage_progress(run: dict) -> list[dict[str, str]]:
     return stages
 
 
-TOKEN_EXHAUSTION_PATTERNS = (
-    "rate_limit",
-    "rate limit",
-    "429",
-    "quota exceeded",
-    "quota_exceeded",
-    "too many requests",
-    "token limit",
-    "context_length_exceeded",
-    "context length exceeded",
-    "maximum context length",
-    "insufficient_quota",
-    "insufficient quota",
-)
 
 
-def _seconds_from_now_iso(seconds: int) -> str:
-    from datetime import datetime, timedelta, timezone
-    return (datetime.now(timezone.utc) + timedelta(seconds=seconds)).isoformat()
 
 
-def _matched_token_pattern(result: dict[str, object]) -> str:
-    stderr = str(result.get("stderr") or "").lower()
-    stdout = str(result.get("stdout") or "").lower()
-    combined = stderr + "\n" + stdout
-    for pattern in TOKEN_EXHAUSTION_PATTERNS:
-        if pattern in combined:
-            return pattern
-    return "unknown"
 
 
-def _is_token_exhaustion_error(result: dict[str, object]) -> bool:
-    """Detect whether a runtime result looks like a token/quota exhaustion failure."""
-    if result.get("exit_code") == 0:
-        return False
-    stderr = str(result.get("stderr") or "").lower()
-    stdout = str(result.get("stdout") or "").lower()
-    combined = stderr + "\n" + stdout
-    return any(pattern in combined for pattern in TOKEN_EXHAUSTION_PATTERNS)
 
 
-def _get_token_refresh_seconds(default: int = 60) -> int:
-    """Seconds to wait before attempting a token-refresh retry."""
-    raw = os.getenv("HELM_TOKEN_REFRESH_SECONDS", str(default))
-    try:
-        value = int(raw)
-    except (TypeError, ValueError):
-        return default
-    return max(10, min(value, 3600))
 
 
 def _safe_artifact_path(artifact_path: str, artifact_name: str) -> Path:
@@ -3644,13 +2583,6 @@ def _safe_artifact_version_path(artifact_path: str, artifact_name: str, version_
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-def _record_run_event(conn, run_id: int, event_type: str, payload: dict, artifact_path: str | None = None) -> None:
-    conn.execute(
-        "INSERT INTO run_events(run_id, type, payload_json) VALUES (?, ?, ?)",
-        (run_id, event_type, json.dumps(payload, ensure_ascii=False)),
-    )
-    if artifact_path:
-        append_event(artifact_path, event_type, payload)
 
 
 def _unique_project_slug(conn, name: str) -> str:

@@ -195,6 +195,14 @@ DEFAULT_SOURCE_ROOT_PROFILE = os.getenv("HELM_SOURCE_ROOT_SANDBOX_PROFILE", "hel
 SHARED_UI_ROOT = Path(
     os.getenv("HELM_SHARED_UI_ROOT", str(Path.home() / "ObsidianVault" / "helm" / "ui"))
 )
+# CI / fresh clones: the mirror above does not exist, fall back to the
+# in-repo shared-ui/ copy so the app serves HTML instead of a JSON 404.
+# Only when HELM_SHARED_UI_ROOT is unset -- an explicit override always wins
+# (test_shared_ui_root_env_override_is_honoured pins a bare tmp_path).
+if "HELM_SHARED_UI_ROOT" not in os.environ and not (SHARED_UI_ROOT / "index.html").exists():
+    _repo_ui = Path(__file__).resolve().parents[1] / "shared-ui"
+    if (_repo_ui / "index.html").exists():
+        SHARED_UI_ROOT = _repo_ui
 # Which instance is this? Dev (8791) and Live (8790) serve a visually identical
 # UI, so without this it is easy to act on the wrong one -- exactly the confusion
 # that made the missing dev/prod split dangerous. These were already set in both

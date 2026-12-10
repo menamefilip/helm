@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-12-10 08:12:48
+Generated: 2026-12-10 08:29:46
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -48,7 +48,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Key Files
 
-- `app/main.py` — backend/api; 2599 lines; database-related, large-file: read by symbol/section/chunk, not whole, defines API routes, calls API endpoints
+- `app/main.py` — backend/api; 2607 lines; database-related, large-file: read by symbol/section/chunk, not whole, defines API routes, calls API endpoints
 - `.github/workflows/ci.yml` — config; 27 lines; no special notes
 - `app/db.py` — data/schema; 461 lines; database-related
 - `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — frontend/ui; 24 lines; no special notes
@@ -57,11 +57,11 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `shared-ui/index.html` — frontend/ui; 281 lines; no special notes
 - `shared-ui/styles.css` — frontend/ui; 2311 lines; no special notes
 - `scripts/test.sh` — tests; 5 lines; no special notes
-- `tests/test_api.py` — tests; 3358 lines; database-related, large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `tests/test_api.py` — tests; 3362 lines; database-related, large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `tests/test_code_index.py` — tests; 205 lines; no special notes
 - `tests/test_context_tiers.py` — tests; 279 lines; calls API endpoints
 - `tests/test_dev_prod_split.py` — tests; 225 lines; database-related
-- `tests/test_doc_refresh.py` — tests; 260 lines; no special notes
+- `tests/test_doc_refresh.py` — tests; 263 lines; no special notes
 - `tests/test_helm_snapshot.py` — tests; 22 lines; no special notes
 - `tests/test_run_lifecycle.py` — tests; 100 lines; calls API endpoints
 - `tests/test_shared_ui_static.py` — tests; 320 lines; calls API endpoints
@@ -76,9 +76,9 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Large / Chunk-Only Files
 
-- `app/main.py` — 118945 bytes, 2599 lines
+- `app/main.py` — 119471 bytes, 2607 lines
 - `shared-ui/app.js` — 106513 bytes, 2271 lines
-- `tests/test_api.py` — 154311 bytes, 3358 lines
+- `tests/test_api.py` — 154525 bytes, 3362 lines
 
 ## Current Verification Standard
 

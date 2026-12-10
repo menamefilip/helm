@@ -10,7 +10,7 @@ import pytest
 
 from scripts.helm_doc_refresh import normalized_content_hash
 
-REPO = Path.home() / "ObsidianVault" / "helm" / "dev"
+REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "scripts/helm_doc_refresh.py"
 
 
@@ -87,6 +87,9 @@ for name in {generated_docs!r}:
 
 def test_dry_run_does_not_modify_files(tmp_path):
     """Dry-run mode must not modify any tracked files."""
+    profile_script = Path.home() / ".hermes" / "scripts" / "codebase_index_profile.py"
+    if not profile_script.exists():
+        pytest.skip("codebase_index_profile.py not present (local-only tooling)")
     # Snapshot current hashes
     docs_dir = REPO / "docs"
     before = {}

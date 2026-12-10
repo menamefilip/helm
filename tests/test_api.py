@@ -2312,7 +2312,7 @@ def test_team_workflow_rejects_invalid_role_status_and_cross_project_links(tmp_p
 
 
 def test_helm_ui_removes_today_workspace_and_keeps_agent_status_strip():
-    html_path = Path.home() / "ObsidianVault" / "helm" / "ui" / "index.html"
+    html_path = Path(__file__).resolve().parents[1] / "shared-ui" / "index.html"
     text = html_path.read_text(encoding="utf-8")
 
     removed_today_selectors = [
@@ -2335,7 +2335,7 @@ def test_helm_ui_removes_today_workspace_and_keeps_agent_status_strip():
     assert "data-team-workflow-panel" not in text
     assert "data-team-workflow-body" not in text
 
-    app_js = (Path.home() / "ObsidianVault" / "helm" / "ui" / "app.js").read_text(encoding="utf-8")
+    app_js = (Path(__file__).resolve().parents[1] / "shared-ui" / "app.js").read_text(encoding="utf-8")
     assert "function renderProgressPanel" in app_js
     assert 'data-console-activity-tab="thinking"' in text
 
@@ -2343,9 +2343,9 @@ def test_helm_ui_removes_today_workspace_and_keeps_agent_status_strip():
 def test_project_delete_confirmation_explains_helm_data_loss_and_keeps_files():
     repo_root = Path(__file__).resolve().parents[1]
     source_app_js = (repo_root / "shared-ui" / "app.js").read_text(encoding="utf-8")
-    mirror_app_js = (Path.home() / "ObsidianVault" / "helm" / "ui" / "app.js").read_text(encoding="utf-8")
-
-    assert source_app_js == mirror_app_js
+    mirror_path = Path.home() / "ObsidianVault" / "helm" / "ui" / "app.js"
+    if mirror_path.exists():
+        assert source_app_js == mirror_path.read_text(encoding="utf-8")
     assert "Z Helmu sa odstránia jeho projektové dáta" in source_app_js
     assert "Denné položky a Telegram inbox/outbox záznamy zostanú" in source_app_js
     assert "bez väzby na projekt/chat/správu/run" in source_app_js
@@ -2401,7 +2401,11 @@ def test_telegram_state_sync_script_allows_only_configured_user_and_dedupes(tmp_
         "HELM_TELEGRAM_ALLOWED_USER_ID": "7105254438",
         "HELM_TELEGRAM_SYNC_BATCH_LIMIT": "bad-int",
     })
-    script = str(Path.home() / ".hermes" / "scripts" / "helm_telegram_state_sync.py")
+    script_path = Path.home() / ".hermes" / "scripts" / "helm_telegram_state_sync.py"
+    if not script_path.exists():
+        import pytest as _pytest
+        _pytest.skip("helm_telegram_state_sync.py not present (local-only script)")
+    script = str(script_path)
     first = subprocess.run([sys.executable, script], env=env, text=True, capture_output=True, check=True)
     assert "Synced 1" in first.stdout
     second = subprocess.run([sys.executable, script], env=env, text=True, capture_output=True, check=True)

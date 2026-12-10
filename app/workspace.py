@@ -13,6 +13,8 @@ DEFAULT_RUNTIME_CONTRACT_PATHS = [
     Path.home() / "ObsidianVault" / "Agents" / "Bob" / "SOUL.md",
     Path.home() / "ObsidianVault" / "Agent-Shared" / "session-health-and-handoff.md",
     Path.home() / "ObsidianVault" / "Agent-Shared" / "AGENTS.md",
+    # In-repo fallback so CI/fresh clones still render a contracts section.
+    Path(__file__).resolve().parents[1] / "system" / "contracts" / "session-health.md",
 ]
 
 POLICY_FILES = {

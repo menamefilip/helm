@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-12-10 07:43:09
+Generated: 2026-12-10 08:12:48
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -18,7 +18,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Detected Shape
 
-- Scanned files: 66
+- Scanned files: 72
 - API routes detected: 84
 - Frontend fetch calls detected: 126
 - DB/table hints detected: 27
@@ -49,12 +49,14 @@ Compact current-state context for agents working in this codebase. Read this bef
 ## Key Files
 
 - `app/main.py` — backend/api; 2599 lines; database-related, large-file: read by symbol/section/chunk, not whole, defines API routes, calls API endpoints
+- `.github/workflows/ci.yml` — config; 27 lines; no special notes
 - `app/db.py` — data/schema; 461 lines; database-related
 - `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — frontend/ui; 24 lines; no special notes
 - `/home/filip/ObsidianVault/helm/ui/index.html` — frontend/ui; 281 lines; no special notes
 - `shared-ui/app.js` — frontend/ui; 2271 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `shared-ui/index.html` — frontend/ui; 281 lines; no special notes
 - `shared-ui/styles.css` — frontend/ui; 2311 lines; no special notes
+- `scripts/test.sh` — tests; 5 lines; no special notes
 - `tests/test_api.py` — tests; 3358 lines; database-related, large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `tests/test_code_index.py` — tests; 205 lines; no special notes
 - `tests/test_context_tiers.py` — tests; 279 lines; calls API endpoints

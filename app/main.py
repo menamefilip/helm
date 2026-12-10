@@ -64,6 +64,11 @@ from .payloads import (
     _telegram_outbox_to_dict,
     _telegram_sync_payload,
     _metadata_dict,
+    _reject_null_fields,
+    _require_goal_vision,
+    _require_project_goal,
+    _validate_project_goal_links,
+    _validate_project_file_path,
     _set_app_setting,
     _bool_setting,
 )
@@ -84,6 +89,12 @@ from .context_packet import (
     _section,
     _short,
     _team_context,
+)
+from .routes.projects import (
+    _require_project,
+    _require_run_with_artifacts,
+    _unique_project_slug,
+    _validated_stage,
 )
 from .runtime_bridge import (
     RUNTIME_EVENT_TYPES,
@@ -288,6 +299,8 @@ def create_app(
 
     from .routes.settings import router as settings_router
     app.include_router(settings_router)
+    from .routes.projects import router as projects_router
+    app.include_router(projects_router)
 
     def get_conn():
         return connect(app.state.db_path)
@@ -761,93 +774,10 @@ def create_app(
             conn.execute(f"UPDATE telegram_outbox SET {assignments} WHERE id = ?", (*fields.values(), outbox_id))
             return _telegram_outbox_to_dict(conn.execute("SELECT * FROM telegram_outbox WHERE id = ?", (outbox_id,)).fetchone())
 
-    @app.post("/api/projects", status_code=201)
-    def create_project(body: ProjectCreate):
-        with get_conn() as conn:
-            slug = _unique_project_slug(conn, body.name)
-            root_path = str(create_project_workspace(app.state.workspace_root, slug, body.name, body.mode_default))
-            cur = conn.execute(
-                "INSERT INTO projects(name, slug, description, root_path, mode_default) VALUES (?, ?, ?, ?, ?)",
-                (body.name, slug, body.description, root_path, body.mode_default),
-            )
-            project_id = cur.lastrowid
-            conn.execute(
-                "INSERT INTO chats(project_id, title, mode) VALUES (?, ?, ?)",
-                (project_id, "Main", body.mode_default),
-            )
-            row = conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
-            return row_to_dict(row)
 
-    @app.put("/api/projects/{project_id}/source-root")
-    def update_project_source_root(project_id: int, body: ProjectSourceRootUpdate):
-        with get_conn() as conn:
-            project = _require_project(conn, project_id)
-            if body.source_root is None or not body.source_root.strip():
-                source_root = ""
-            else:
-                source_root = str(_validate_source_root(body.source_root, app.state.allowed_source_roots))
-            active_run = conn.execute(
-                """
-                SELECT 1 FROM runs
-                JOIN chats ON chats.id = runs.chat_id
-                WHERE chats.project_id = ? AND runs.status IN ('running', 'waiting_for_tokens')
-                LIMIT 1
-                """,
-                (project_id,),
-            ).fetchone()
-            if active_run and source_root != str(project.get("source_root") or ""):
-                raise HTTPException(status_code=409, detail="Cannot change source root while a project run is active")
-            conn.execute(
-                "UPDATE projects SET source_root = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-                (source_root, project_id),
-            )
-            return row_to_dict(conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone())
 
-    @app.post("/api/projects/{project_id}/chats", status_code=201)
-    def create_chat(project_id: int, body: ChatCreate):
-        with get_conn() as conn:
-            project = conn.execute("SELECT id, mode_default FROM projects WHERE id = ?", (project_id,)).fetchone()
-            if project is None:
-                raise HTTPException(status_code=404, detail="Project not found")
-            chat_mode = project["mode_default"]
-            session_id = str(uuid.uuid4())
-            cur = conn.execute(
-                "INSERT INTO chats(project_id, title, mode, hermes_session_id) VALUES (?, ?, ?, ?)",
-                (project_id, body.title, chat_mode, session_id),
-            )
-            row = conn.execute("SELECT id, title, mode, hermes_session_id, archived, created_at, updated_at FROM chats WHERE id = ?", (cur.lastrowid,)).fetchone()
-            return row_to_dict(row)
 
-    @app.delete("/api/projects/{project_id}/chats/{chat_id}")
-    def delete_chat(project_id: int, chat_id: int):
-        with get_conn() as conn:
-            _require_project(conn, project_id)
-            chat = conn.execute("SELECT id FROM chats WHERE id = ? AND project_id = ?", (chat_id, project_id)).fetchone()
-            if chat is None:
-                raise HTTPException(status_code=404, detail="Chat not found")
-            conn.execute("DELETE FROM messages WHERE chat_id = ?", (chat_id,))
-            conn.execute("DELETE FROM runs WHERE chat_id = ?", (chat_id,))
-            conn.execute("DELETE FROM chats WHERE id = ?", (chat_id,))
-            return {"deleted": True, "chat_id": chat_id}
 
-    @app.delete("/api/projects/{project_id}")
-    def delete_project(project_id: int):
-        with get_conn() as conn:
-            _require_project(conn, project_id)
-            chats = conn.execute("SELECT id FROM chats WHERE project_id = ?", (project_id,)).fetchall()
-            for chat in chats:
-                conn.execute("DELETE FROM messages WHERE chat_id = ?", (chat["id"],))
-                conn.execute("DELETE FROM runs WHERE chat_id = ?", (chat["id"],))
-            conn.execute("DELETE FROM chats WHERE project_id = ?", (project_id,))
-            conn.execute("DELETE FROM project_goals WHERE project_id = ?", (project_id,))
-            conn.execute("DELETE FROM project_tasks WHERE project_id = ?", (project_id,))
-            conn.execute("DELETE FROM project_notes WHERE project_id = ?", (project_id,))
-            conn.execute("DELETE FROM project_files WHERE project_id = ?", (project_id,))
-            conn.execute("DELETE FROM project_stage_defaults WHERE project_id = ?", (project_id,))
-            conn.execute("DELETE FROM projects WHERE id = ?", (project_id,))
-            # A project's root_path may be an imported user folder. Removing the
-            # Helm record must never recursively delete user-owned files.
-            return {"deleted": True, "project_id": project_id}
 
     @app.get("/api/browse")
     def browse_directory(path: str | None = None):
@@ -874,143 +804,15 @@ def create_app(
         except PermissionError:
             raise HTTPException(status_code=403, detail="Prístup zamietnutý")
 
-    @app.post("/api/projects/open", status_code=201)
-    def open_existing_folder(body: ProjectOpen):
-        """Register an existing directory inside the user's home as a project."""
-        home = Path.home().resolve()
-        folder_path = Path(body.path).expanduser().resolve()
-        try:
-            relative_path = folder_path.relative_to(home)
-        except ValueError:
-            raise HTTPException(status_code=403, detail="Cesta je mimo domáceho adresára")
-        if not relative_path.parts:
-            raise HTTPException(status_code=403, detail="Domovský adresár nemožno otvoriť ako projekt")
-        if not folder_path.exists() or not folder_path.is_dir():
-            raise HTTPException(status_code=404, detail="Adresár neexistuje")
-        name = body.name or folder_path.name
-        with get_conn() as conn:
-            slug = _unique_project_slug(conn, name)
-            root_path = str(folder_path)
-            cur = conn.execute(
-                "INSERT INTO projects(name, slug, description, root_path, mode_default) VALUES (?, ?, ?, ?, ?)",
-                (name, slug, body.description or f"Existujúci adresár: {root_path}", root_path, body.mode_default),
-            )
-            project_id = cur.lastrowid
-            conn.execute(
-                "INSERT INTO chats(project_id, title, mode) VALUES (?, ?, ?)",
-                (project_id, "Main", body.mode_default),
-            )
-            row = conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
-            return row_to_dict(row)
-
-    @app.get("/api/projects/{project_id}/workspace")
-    def get_project_workspace(project_id: int):
-        with get_conn() as conn:
-            project = _require_project(conn, project_id)
-            return _project_workspace_payload(conn, project)
-
-    @app.put("/api/projects/{project_id}/context")
-    def update_project_context(project_id: int, body: ProjectContextUpdate):
-        with get_conn() as conn:
-            project = _require_project(conn, project_id)
-            path = _project_context_path(project)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(body.content, encoding="utf-8")
-            return {"path": str(path), "content": body.content, "size": path.stat().st_size}
-
-    @app.post("/api/projects/{project_id}/goals", status_code=201)
-    def create_project_goal(project_id: int, body: ProjectGoalCreate):
-        with get_conn() as conn:
-            _require_project(conn, project_id)
-            _validate_project_goal_links(conn, project_id, body.vision_id, body.parent_goal_id)
-            cur = conn.execute(
-                """
-                INSERT INTO project_goals(project_id, vision_id, parent_goal_id, title, description, horizon, status, target_date)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (project_id, body.vision_id, body.parent_goal_id, body.title.strip(), body.description, body.horizon, body.status, body.target_date),
-            )
-            return _project_goal_to_dict(conn, cur.lastrowid)
-
-    @app.patch("/api/projects/{project_id}/goals/{goal_id}")
-    def update_project_goal(project_id: int, goal_id: int, body: ProjectGoalUpdate):
-        fields = {key: value for key, value in body.model_dump(exclude_unset=True).items()}
-        _reject_null_fields(fields, {"title", "description", "status", "horizon"})
-        if not fields:
-            raise HTTPException(status_code=400, detail="No goal updates provided")
-        with get_conn() as conn:
-            _require_project(conn, project_id)
-            existing = _require_project_goal(conn, goal_id)
-            if existing["project_id"] != project_id:
-                raise HTTPException(status_code=404, detail="Project goal not found")
-            _validate_project_goal_links(conn, project_id, fields.get("vision_id"), fields.get("parent_goal_id"), goal_id=goal_id)
-            assignments = ", ".join(f"{key} = ?" for key in fields) + ", updated_at = CURRENT_TIMESTAMP"
-            conn.execute(f"UPDATE project_goals SET {assignments} WHERE id = ? AND project_id = ?", (*fields.values(), goal_id, project_id))
-            return _project_goal_to_dict(conn, goal_id)
-
-    @app.post("/api/projects/{project_id}/tasks", status_code=201)
-    def create_project_task(project_id: int, body: ProjectTaskCreate):
-        with get_conn() as conn:
-            _require_project(conn, project_id)
-            cur = conn.execute(
-                "INSERT INTO project_tasks(project_id, title, notes, status, priority, due_date) VALUES (?, ?, ?, ?, ?, ?)",
-                (project_id, body.title, body.notes, body.status, body.priority, body.due_date),
-            )
-            return row_to_dict(conn.execute("SELECT * FROM project_tasks WHERE id = ?", (cur.lastrowid,)).fetchone())
-
-    @app.patch("/api/projects/{project_id}/tasks/{task_id}")
-    def update_project_task(project_id: int, task_id: int, body: ProjectTaskUpdate):
-        fields = {key: value for key, value in body.model_dump(exclude_unset=True).items() if value is not None}
-        if not fields:
-            raise HTTPException(status_code=400, detail="No task updates provided")
-        with get_conn() as conn:
-            _require_project(conn, project_id)
-            existing = conn.execute("SELECT id FROM project_tasks WHERE id = ? AND project_id = ?", (task_id, project_id)).fetchone()
-            if existing is None:
-                raise HTTPException(status_code=404, detail="Project task not found")
-            assignments = ", ".join(f"{key} = ?" for key in fields) + ", updated_at = CURRENT_TIMESTAMP"
-            conn.execute(f"UPDATE project_tasks SET {assignments} WHERE id = ? AND project_id = ?", (*fields.values(), task_id, project_id))
-            return row_to_dict(conn.execute("SELECT * FROM project_tasks WHERE id = ?", (task_id,)).fetchone())
 
 
-    @app.get("/api/projects/{project_id}/team-workflows")
-    def list_team_workflows(project_id: int, status: str = "active"):
-        if status not in {"active", "paused", "done", "archived", "all"}:
-            raise HTTPException(status_code=400, detail="Invalid team workflow status")
-        with get_conn() as conn:
-            _require_project(conn, project_id)
-            query = "SELECT * FROM team_workflows WHERE project_id = ?"
-            params: tuple = (project_id,)
-            if status != "all":
-                query += " AND status = ?"
-                params = (project_id, status)
-            query += " ORDER BY id DESC LIMIT 20"
-            return {"workflows": [_team_workflow_to_dict(conn, row) for row in conn.execute(query, params)]}
 
-    @app.post("/api/projects/{project_id}/team-workflows", status_code=201)
-    def create_team_workflow(project_id: int, body: TeamWorkflowCreate):
-        with get_conn() as conn:
-            _require_project(conn, project_id)
-            if body.chat_id is not None:
-                chat = _require_chat(conn, body.chat_id)
-                if chat["project_id"] != project_id:
-                    raise HTTPException(status_code=400, detail="Chat must belong to selected project")
-            if body.run_id is not None:
-                run = _require_run_with_artifacts(conn, body.run_id)
-                run_chat = _require_chat(conn, run["chat_id"])
-                if run_chat["project_id"] != project_id:
-                    raise HTTPException(status_code=400, detail="Run must belong to selected project")
-            cur = conn.execute(
-                """
-                INSERT INTO team_workflows(project_id, chat_id, run_id, title, status, current_role)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                (project_id, body.chat_id, body.run_id, body.title.strip(), body.status, body.current_role),
-            )
-            if body.run_id is not None:
-                run = _require_run_with_artifacts(conn, body.run_id)
-                _record_run_event(conn, body.run_id, "team_workflow_created", {"workflow_id": cur.lastrowid, "title": body.title.strip()}, run.get("artifact_path") or None)
-            return _team_workflow_to_dict(conn, conn.execute("SELECT * FROM team_workflows WHERE id = ?", (cur.lastrowid,)).fetchone())
+
+
+
+
+
+
 
     @app.post("/api/runs/{run_id}/team-workflow-template", status_code=201)
     def create_run_team_workflow_template(run_id: int, body: TeamWorkflowTemplateCreate):
@@ -1228,79 +1030,9 @@ def create_app(
                 "agent_goal": step["agent_goal"],
             }
 
-    @app.post("/api/projects/{project_id}/notes", status_code=201)
-    def create_project_note(project_id: int, body: ProjectNoteCreate):
-        with get_conn() as conn:
-            _require_project(conn, project_id)
-            cur = conn.execute(
-                "INSERT INTO project_notes(project_id, title, content) VALUES (?, ?, ?)",
-                (project_id, body.title, body.content),
-            )
-            return row_to_dict(conn.execute("SELECT * FROM project_notes WHERE id = ?", (cur.lastrowid,)).fetchone())
 
-    @app.post("/api/projects/{project_id}/files", status_code=201)
-    def create_project_file(project_id: int, body: ProjectFileCreate):
-        with get_conn() as conn:
-            project = _require_project(conn, project_id)
-            safe_path = _validate_project_file_path(project, body.path, body.kind)
-            cur = conn.execute(
-                "INSERT OR REPLACE INTO project_files(project_id, path, label, kind, pinned, updated_at) VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
-                (project_id, safe_path, body.label, body.kind, 1 if body.pinned else 0),
-            )
-            row_id = cur.lastrowid
-            return _project_file_to_dict(conn.execute("SELECT * FROM project_files WHERE id = ?", (row_id,)).fetchone())
 
-    @app.put("/api/projects/{project_id}/stage-defaults/{stage}")
-    def upsert_project_stage_default(project_id: int, stage: str, body: ProjectStageDefaultUpsert):
-        stage = _validated_stage(stage)
-        with get_conn() as conn:
-            _require_project(conn, project_id)
-            conn.execute(
-                """
-                INSERT INTO project_stage_defaults(project_id, stage, instructions, artifact_template)
-                VALUES (?, ?, ?, ?)
-                ON CONFLICT(project_id, stage) DO UPDATE SET
-                    instructions = excluded.instructions,
-                    artifact_template = excluded.artifact_template,
-                    updated_at = CURRENT_TIMESTAMP
-                """,
-                (project_id, stage, body.instructions, body.artifact_template),
-            )
-            return row_to_dict(conn.execute("SELECT * FROM project_stage_defaults WHERE project_id = ? AND stage = ?", (project_id, stage)).fetchone())
 
-    @app.get("/api/workspace/tree")
-    def get_workspace_tree(path: str = "", depth: int = 2, project_id: int | None = None):
-        root = Path(app.state.workspace_root).resolve()
-        if project_id is not None:
-            with get_conn() as conn:
-                project = _require_project(conn, project_id)
-                source_root = str(project.get("source_root") or "").strip()
-                if source_root:
-                    root = _validate_source_root(source_root, app.state.allowed_source_roots)
-                elif project.get("root_path"):
-                    root = Path(project["root_path"]).expanduser().resolve()
-        target = root
-        if path.strip():
-            relative_path = Path(path.strip())
-            if relative_path.is_absolute() or ".." in relative_path.parts:
-                raise HTTPException(status_code=400, detail="Path escapes workspace root")
-            candidate = (root / relative_path).resolve()
-            try:
-                candidate.relative_to(root)
-            except ValueError:
-                raise HTTPException(status_code=400, detail="Path escapes workspace root")
-            target = candidate
-        if not target.exists() or not target.is_dir():
-            raise HTTPException(status_code=404, detail="Directory not found")
-        depth = max(1, min(int(depth or 1), 4))
-        return {
-            "root": str(root),
-            "path": str(target),
-            "relative_path": "" if target == root else str(target.relative_to(root)),
-            "depth": depth,
-            "entries": _workspace_entries(root, target, depth),
-            "items": workspace_tree(app.state.workspace_root),
-        }
 
     @app.get("/api/runs/{run_id}/live")
     def get_run_live_progress(run_id: int):
@@ -1832,12 +1564,6 @@ def create_app(
                 raise HTTPException(status_code=404, detail="No summary for this run")
             return RunSummaryResponse(**summary)
 
-    @app.get("/api/projects/{project_id}/run-summaries")
-    def list_run_summaries(project_id: int):
-        with get_conn() as conn:
-            _require_project(conn, project_id)
-            summaries = list_run_summaries_by_project(conn, project_id)
-            return [RunSummaryResponse(**s) for s in summaries]
 
     @app.post("/api/context/classify")
     def classify_context(body: ContextClassifyRequest):
@@ -2110,46 +1836,12 @@ def _validate_iso_date(value: str) -> str:
     return value
 
 
-def _reject_null_fields(fields: dict, names: set[str]) -> None:
-    null_fields = sorted(name for name in names if name in fields and fields[name] is None)
-    if null_fields:
-        raise HTTPException(status_code=400, detail=f"Fields cannot be null: {', '.join(null_fields)}")
 
 
-def _require_goal_vision(conn, vision_id: int) -> dict:
-    row = conn.execute("SELECT * FROM goal_visions WHERE id = ?", (vision_id,)).fetchone()
-    if row is None:
-        raise HTTPException(status_code=404, detail="Goal vision not found")
-    return row_to_dict(row)
 
 
-def _require_project_goal(conn, goal_id: int) -> dict:
-    row = conn.execute("SELECT * FROM project_goals WHERE id = ?", (goal_id,)).fetchone()
-    if row is None:
-        raise HTTPException(status_code=404, detail="Project goal not found")
-    return row_to_dict(row)
 
 
-def _validate_project_goal_links(conn, project_id: int, vision_id: int | None, parent_goal_id: int | None, goal_id: int | None = None) -> None:
-    if vision_id is not None:
-        _require_goal_vision(conn, vision_id)
-    if parent_goal_id is not None:
-        if goal_id is not None and parent_goal_id == goal_id:
-            raise HTTPException(status_code=400, detail="Goal cannot be its own parent")
-        parent = _require_project_goal(conn, parent_goal_id)
-        if parent["project_id"] != project_id:
-            raise HTTPException(status_code=400, detail="Parent goal must belong to the same project")
-        if goal_id is not None:
-            seen = {goal_id}
-            current_parent = parent
-            while current_parent.get("parent_goal_id") is not None:
-                next_parent_id = current_parent["parent_goal_id"]
-                if next_parent_id in seen:
-                    raise HTTPException(status_code=400, detail="Goal parent cycle is not allowed")
-                seen.add(next_parent_id)
-                current_parent = _require_project_goal(conn, next_parent_id)
-                if current_parent["project_id"] != project_id:
-                    raise HTTPException(status_code=400, detail="Parent goal chain must belong to the same project")
 
 
 
@@ -2283,29 +1975,6 @@ def _normalize_project_roots(conn, workspace_root: Path) -> None:
         conn.execute("UPDATE projects SET root_path = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (str(new_root), project["id"]))
 
 
-def _require_project(conn, project_id: int) -> dict:
-    row = conn.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
-    if row is None:
-        raise HTTPException(status_code=404, detail="Project not found")
-    return row_to_dict(row)
-
-
-
-
-
-
-def _validate_project_file_path(project: dict, path: str, kind: str) -> str:
-    if kind == "url":
-        if path.startswith(("http://", "https://")):
-            return path
-        raise HTTPException(status_code=400, detail="Invalid project URL")
-    if not path or Path(path).is_absolute() or ".." in Path(path).parts:
-        raise HTTPException(status_code=400, detail="Invalid project file path")
-    root = Path(project["root_path"]).expanduser().resolve()
-    candidate = (root / path).resolve()
-    if candidate != root and root not in candidate.parents:
-        raise HTTPException(status_code=400, detail="Invalid project file path")
-    return candidate.relative_to(root).as_posix()
 
 
 
@@ -2354,14 +2023,12 @@ def _validate_project_file_path(project: dict, path: str, kind: str) -> str:
 
 
 
-def _require_run_with_artifacts(conn, run_id: int) -> dict:
-    row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
-    if row is None:
-        raise HTTPException(status_code=404, detail="Run not found")
-    run = row_to_dict(row)
-    if not run.get("artifact_path"):
-        raise HTTPException(status_code=404, detail="Run artifacts not found")
-    return run
+
+
+
+
+
+
 
 
 def _token_refresh_monitor(db_path: Path, runtime_command: tuple[str, ...], interval_seconds: int = 30) -> None:
@@ -2416,10 +2083,6 @@ def _process_token_refresh_waiters(db_path: Path, runtime_command: tuple[str, ..
                     pass
 
 
-def _validated_stage(stage: str) -> str:
-    if stage not in STAGE_SEQUENCE:
-        raise HTTPException(status_code=400, detail="Invalid stage")
-    return stage
 
 
 
@@ -2591,14 +2254,6 @@ def _safe_artifact_version_path(artifact_path: str, artifact_name: str, version_
 
 
 
-def _unique_project_slug(conn, name: str) -> str:
-    base = slugify(name) or "project"
-    slug = base
-    suffix = 2
-    while conn.execute("SELECT id FROM projects WHERE slug = ?", (slug,)).fetchone() is not None:
-        slug = f"{base}-{suffix}"
-        suffix += 1
-    return slug
 
 
 app = create_app()

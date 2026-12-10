@@ -239,3 +239,59 @@ def _read_project_context(project: dict) -> str:
     if not path.exists():
         return ""
     return path.read_text(encoding="utf-8")
+
+
+def _reject_null_fields(fields: dict, names: set[str]) -> None:
+    null_fields = sorted(name for name in names if name in fields and fields[name] is None)
+    if null_fields:
+        raise HTTPException(status_code=400, detail=f"Fields cannot be null: {', '.join(null_fields)}")
+
+
+def _validate_project_goal_links(conn, project_id: int, vision_id: int | None, parent_goal_id: int | None, goal_id: int | None = None) -> None:
+    if vision_id is not None:
+        _require_goal_vision(conn, vision_id)
+    if parent_goal_id is not None:
+        if goal_id is not None and parent_goal_id == goal_id:
+            raise HTTPException(status_code=400, detail="Goal cannot be its own parent")
+        parent = _require_project_goal(conn, parent_goal_id)
+        if parent["project_id"] != project_id:
+            raise HTTPException(status_code=400, detail="Parent goal must belong to the same project")
+        if goal_id is not None:
+            seen = {goal_id}
+            current_parent = parent
+            while current_parent.get("parent_goal_id") is not None:
+                next_parent_id = current_parent["parent_goal_id"]
+                if next_parent_id in seen:
+                    raise HTTPException(status_code=400, detail="Goal parent cycle is not allowed")
+                seen.add(next_parent_id)
+                current_parent = _require_project_goal(conn, next_parent_id)
+                if current_parent["project_id"] != project_id:
+                    raise HTTPException(status_code=400, detail="Parent goal chain must belong to the same project")
+
+
+def _require_project_goal(conn, goal_id: int) -> dict:
+    row = conn.execute("SELECT * FROM project_goals WHERE id = ?", (goal_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Project goal not found")
+    return row_to_dict(row)
+
+
+def _require_goal_vision(conn, vision_id: int) -> dict:
+    row = conn.execute("SELECT * FROM goal_visions WHERE id = ?", (vision_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Goal vision not found")
+    return row_to_dict(row)
+
+
+def _validate_project_file_path(project: dict, path: str, kind: str) -> str:
+    if kind == "url":
+        if path.startswith(("http://", "https://")):
+            return path
+        raise HTTPException(status_code=400, detail="Invalid project URL")
+    if not path or Path(path).is_absolute() or ".." in Path(path).parts:
+        raise HTTPException(status_code=400, detail="Invalid project file path")
+    root = Path(project["root_path"]).expanduser().resolve()
+    candidate = (root / path).resolve()
+    if candidate != root and root not in candidate.parents:
+        raise HTTPException(status_code=400, detail="Invalid project file path")
+    return candidate.relative_to(root).as_posix()

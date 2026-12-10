@@ -1,6 +1,6 @@
 # FILE_INDEX
 
-Generated: 2026-12-10 10:59:12
+Generated: 2026-12-10 11:14:21
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -13,8 +13,9 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 
 ## backend/api
 
-- `app/main.py` — 2605 lines; 119457 bytes; symbols: def _runtime_command, def create_app, def _require_chat, def _validate_iso_date, def _reject_null_fields, def _require_goal_vision, def _require_project_goal, def _validate_project_goal_links, def _get_or_create_daily_plan, def _validate_daily_plan_links, def _require_telegram_inbox, def _require_telegram_outbox; routes: GET /, GET /styles.css, GET /app.js, GET /api/events/stream, GET /api/state, GET /api/chats/{chat_id}/context-meter, GET /api/chats/{chat_id}/context-packet, GET /api/goals/visions, POST /api/goals/visions, PATCH /api/goals/visions/{vision_id}, GET /api/daily-plan/{date}, PUT /api/daily-plan/{date}; notes: database-related, large-file: read by symbol/section/chunk, not whole, defines API routes, calls API endpoints
+- `app/main.py` — 2260 lines; 98365 bytes; symbols: def _runtime_command, def create_app, def _require_chat, def _validate_iso_date, def _get_or_create_daily_plan, def _validate_daily_plan_links, def _require_telegram_inbox, def _require_telegram_outbox, def _require_memory_item, def _validate_memory_links, def _require_team_workflow, def _require_team_workflow_step; routes: GET /, GET /styles.css, GET /app.js, GET /api/events/stream, GET /api/state, GET /api/chats/{chat_id}/context-meter, GET /api/chats/{chat_id}/context-packet, GET /api/goals/visions, POST /api/goals/visions, PATCH /api/goals/visions/{vision_id}, GET /api/daily-plan/{date}, PUT /api/daily-plan/{date}; notes: database-related, large-file: read by symbol/section/chunk, not whole, defines API routes, calls API endpoints
 - `app/routes/__init__.py` — 0 lines; 0 bytes
+- `app/routes/projects.py` — 452 lines; 21882 bytes; symbols: def _require_chat, def _conn, def _require_project, def _unique_project_slug, def _require_run_with_artifacts, def _validated_stage, def _workspace_entries, def create_project, def update_project_source_root, def create_chat, def delete_chat, def delete_project; routes: POST /api/projects, PUT /api/projects/{project_id}/source-root, POST /api/projects/{project_id}/chats, DELETE /api/projects/{project_id}/chats/{chat_id}, DELETE /api/projects/{project_id}, POST /api/projects/open, GET /api/projects/{project_id}/workspace, PUT /api/projects/{project_id}/context, POST /api/projects/{project_id}/goals, PATCH /api/projects/{project_id}/goals/{goal_id}, POST /api/projects/{project_id}/tasks, PATCH /api/projects/{project_id}/tasks/{task_id}; notes: defines API routes, calls API endpoints
 - `app/routes/settings.py` — 48 lines; 1641 bytes; symbols: def health, def get_settings, def update_settings; routes: GET /health, GET /api/settings, PATCH /api/settings; notes: defines API routes, calls API endpoints
 
 ## config
@@ -31,7 +32,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `HELM_ROADMAP.md` — 12 lines; 595 bytes
 - `README.md` — 69 lines; 3000 bytes; notes: database-related
 - `docs/ARCHITECTURE.md` — 37 lines; 1679 bytes; notes: database-related
-- `docs/CODE_INDEX.md` — 409 lines; 20239 bytes
+- `docs/CODE_INDEX.md` — 381 lines; 18787 bytes
 - `docs/DEV_LIVE_SPLIT.md` — 67 lines; 3612 bytes; notes: database-related
 - `docs/DEV_VERIFICATION_WORKFLOW.md` — 54 lines; 3166 bytes
 - `docs/HELM_GLOSSARY.md` — 37 lines; 3449 bytes; notes: database-related
@@ -70,7 +71,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `app/__init__.py` — 0 lines; 0 bytes
 - `app/context_packet.py` — 292 lines; 11866 bytes; symbols: def _context_meter_payload, def _context_packet_payload, def _section, def _short, def _identity_context, def _project_context, def _memory_context, def _team_context, def _goals_context, def _daily_context, def _recent_messages_context, def _recent_runs_context
 - `app/git_tools.py` — 182 lines; 6666 bytes; symbols: def _git_head_commit, def _run_scoped_changed_files, def _repo_diff_payload, def _undo_run_patch
-- `app/payloads.py` — 242 lines; 9578 bytes; symbols: def _metadata_dict, def _everyday_item_to_dict, def _project_goal_to_dict, def _daily_plan_item_to_dict, def _daily_plan_payload, def _everyday_payload, def _telegram_inbox_to_dict, def _telegram_outbox_to_dict, def _telegram_sync_payload, def _memory_item_to_dict, def _team_workflow_step_to_dict, def _team_workflow_to_dict
+- `app/payloads.py` — 298 lines; 12397 bytes; symbols: def _metadata_dict, def _everyday_item_to_dict, def _project_goal_to_dict, def _daily_plan_item_to_dict, def _daily_plan_payload, def _everyday_payload, def _telegram_inbox_to_dict, def _telegram_outbox_to_dict, def _telegram_sync_payload, def _memory_item_to_dict, def _team_workflow_step_to_dict, def _team_workflow_to_dict
 - `app/runtime_bridge.py` — 931 lines; 35464 bytes; symbols: def _record_run_event, def _seconds_from_now_iso, def _matched_token_pattern, def _is_token_exhaustion_error, def _run_source_root, def _get_token_refresh_seconds, def _runtime_state_db_path, def _tool_call_summary, def _scrub_secrets, def _start_runtime_bridge_background, def _run_runtime_bridge_worker, def _runtime_launcher_prompt; notes: database-related
 - `app/schemas.py` — 435 lines; 15375 bytes; symbols: def _not_blank, class MessageCreate, class ChatCreate, class ProjectCreate, class ProjectOpen, class ProjectSourceRootUpdate, class ProjectContextUpdate, class GoalVisionCreate, class GoalVisionUpdate, class SettingsUpdate, class ProjectGoalCreate, class ProjectGoalUpdate
 - `app/source_sandbox.py` — 171 lines; 7287 bytes; symbols: def _validate_source_root, def _source_root_runtime_command, def _source_root_terminal_config, def _source_root_sandbox_is_ready, def _validate_run_artifact_root, def _source_root_sandbox_environment

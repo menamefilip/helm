@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-12-10 10:55:37
+Generated: 2026-12-10 10:59:12
 Project: HELM
 
 ## Backend Routes Detected
@@ -8,11 +8,8 @@ Project: HELM
 - `GET /` — defined in `app/main.py`
 - `GET /styles.css` — defined in `app/main.py`
 - `GET /app.js` — defined in `app/main.py`
-- `GET /health` — defined in `app/main.py`
 - `GET /api/events/stream` — defined in `app/main.py`
 - `GET /api/state` — defined in `app/main.py`
-- `GET /api/settings` — defined in `app/main.py`
-- `PATCH /api/settings` — defined in `app/main.py`
 - `GET /api/chats/{chat_id}/context-meter` — defined in `app/main.py`
 - `GET /api/chats/{chat_id}/context-packet` — defined in `app/main.py`
 - `GET /api/goals/visions` — defined in `app/main.py`
@@ -89,6 +86,9 @@ Project: HELM
 - `POST /api/runs/{run_id}/runtime/start` — defined in `app/main.py`
 - `GET /api/runs/{run_id}/token-refresh` — defined in `app/main.py`
 - `POST /api/runs/{run_id}/token-refresh/retry` — defined in `app/main.py`
+- `GET /health` — defined in `app/routes/settings.py`
+- `GET /api/settings` — defined in `app/routes/settings.py`
+- `PATCH /api/settings` — defined in `app/routes/settings.py`
 
 ## Frontend/API Calls Detected
 
@@ -148,7 +148,6 @@ Project: HELM
 - `/api/runs/{run_id}/token-refresh` — called from `app/main.py`
 - `/api/runs/{run_id}/token-refresh/retry` — called from `app/main.py`
 - `/api/runs/{run_id}/undo` — called from `app/main.py`
-- `/api/settings` — called from `app/main.py`
 - `/api/state` — called from `app/main.py`
 - `/api/team-workflows/{workflow_id}/steps` — called from `app/main.py`
 - `/api/team-workflows/{workflow_id}/steps/{step_id}` — called from `app/main.py`
@@ -161,6 +160,7 @@ Project: HELM
 - `/api/telegram/sync` — called from `app/main.py`
 - `/api/telegram/sync/settings` — called from `app/main.py`
 - `/api/workspace/tree` — called from `app/main.py`
+- `/api/settings` — called from `app/routes/settings.py`
 - `/api/context/classify` — called from `shared-ui/app.js`
 - `/api/events/stream` — called from `shared-ui/app.js`
 - `/api/projects` — called from `shared-ui/app.js`

@@ -286,6 +286,9 @@ def create_app(
     if SHARED_UI_ASSETS.exists():
         app.mount("/assets", StaticFiles(directory=SHARED_UI_ASSETS), name="assets")
 
+    from .routes.settings import router as settings_router
+    app.include_router(settings_router)
+
     def get_conn():
         return connect(app.state.db_path)
 
@@ -307,14 +310,6 @@ def create_app(
             return FileResponse(SHARED_UI_SCRIPT, media_type="application/javascript")
         raise HTTPException(status_code=404, detail="Shared UI script not found")
 
-    @app.get("/health")
-    def health():
-        return {
-            "status": "ok",
-            "service": "helm-api",
-            "env": HELM_ENV,
-            "label": HELM_ENV_LABEL,
-        }
 
     @app.get("/api/events/stream")
     async def events_stream():
@@ -385,25 +380,7 @@ def create_app(
             "projects": projects,
         }
 
-    @app.get("/api/settings")
-    def get_settings():
-        with get_conn() as conn:
-            return _settings_payload(conn)
 
-    @app.patch("/api/settings")
-    def update_settings(body: SettingsUpdate):
-        fields = body.model_dump(exclude_unset=True)
-        if not fields:
-            raise HTTPException(status_code=400, detail="No settings updates provided")
-        with get_conn() as conn:
-            if body.safety_policy_enabled is not None:
-                conn.execute(
-                    "INSERT INTO app_settings(key, value, updated_at) VALUES ('safety_policy_enabled', ?, CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP",
-                    ('1' if body.safety_policy_enabled else '0',),
-                )
-            if body.theme_id is not None:
-                _set_app_setting(conn, "theme_id", body.theme_id)
-            return _settings_payload(conn)
 
     @app.get("/api/chats/{chat_id}/context-meter")
     def chat_context_meter(chat_id: int):

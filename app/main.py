@@ -96,6 +96,13 @@ from .routes.projects import (
     _unique_project_slug,
     _validated_stage,
 )
+from .routes.runs import (
+    _build_run_telegram_report,
+    _read_stdout_tail,
+    _safe_artifact_path,
+    _safe_artifact_version_path,
+    _stage_progress,
+)
 from .runtime_bridge import (
     RUNTIME_EVENT_TYPES,
     TOOL_HARVEST_MAX_ROWS,
@@ -301,6 +308,8 @@ def create_app(
     app.include_router(settings_router)
     from .routes.projects import router as projects_router
     app.include_router(projects_router)
+    from .routes.runs import router as runs_router
+    app.include_router(runs_router)
 
     def get_conn():
         return connect(app.state.db_path)
@@ -814,46 +823,6 @@ def create_app(
 
 
 
-    @app.post("/api/runs/{run_id}/team-workflow-template", status_code=201)
-    def create_run_team_workflow_template(run_id: int, body: TeamWorkflowTemplateCreate):
-        template_steps = [
-            ("planner", "Plan scope and split work", "active", "Plan the TEAM run scope and define handoff-ready subtasks. Distinguish assumptions from verified context.", "Plan scope and split work", "running", 10),
-            ("executor", "Implement or execute assigned work", "pending", "Executor/implementer self-report belongs here; it is not verified evidence until reviewer/verifier checks it.", "Implement or execute assigned work", "queued", 20),
-            ("reviewer", "Review self-report and risks", "pending", "Self-report review: identify gaps, unsafe assumptions, and missing tests before verifier signs off.", "Review executor self-report and risks", "queued", 30),
-            ("verifier", "Verify evidence before completion", "pending", "Parent verification requires verified evidence: tests, file reads, browser/API smoke, or concrete artifact handles.", "Verify evidence before completion", "queued", 40),
-        ]
-        with get_conn() as conn:
-            run = _require_run_with_artifacts(conn, run_id)
-            chat = _require_chat(conn, run["chat_id"])
-            project_id = body.project_id if body.project_id is not None else chat["project_id"]
-            if project_id != chat["project_id"]:
-                raise HTTPException(status_code=400, detail="Run must belong to selected project")
-            _require_project(conn, project_id)
-            cur = conn.execute(
-                """
-                INSERT INTO team_workflows(project_id, chat_id, run_id, title, status, current_role)
-                VALUES (?, ?, ?, ?, 'active', 'planner')
-                """,
-                (project_id, run["chat_id"], run_id, body.title.strip()),
-            )
-            workflow_id = cur.lastrowid
-            for role, title, status, notes, agent_goal, agent_status, sort_order in template_steps:
-                conn.execute(
-                    """
-                    INSERT INTO team_workflow_steps(workflow_id, role, title, status, notes, sort_order, agent_goal, agent_status)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (workflow_id, role, title, status, notes, sort_order, agent_goal, agent_status),
-                )
-            roles = [role for role, *_ in template_steps]
-            _record_run_event(
-                conn,
-                run_id,
-                "team_workflow_template_initialized",
-                {"workflow_id": workflow_id, "roles": roles},
-                run.get("artifact_path") or None,
-            )
-            return _team_workflow_to_dict(conn, conn.execute("SELECT * FROM team_workflows WHERE id = ?", (workflow_id,)).fetchone())
 
     @app.post("/api/team-workflows/{workflow_id}/steps", status_code=201)
     def create_team_workflow_step(workflow_id: int, body: TeamWorkflowStepCreate):
@@ -1034,101 +1003,8 @@ def create_app(
 
 
 
-    @app.get("/api/runs/{run_id}/live")
-    def get_run_live_progress(run_id: int):
-        with get_conn() as conn:
-            row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
-            if row is None:
-                raise HTTPException(status_code=404, detail="Run not found")
-            run = row_to_dict(row)
-            artifact_path = str(run.get("artifact_path") or "")
-            if artifact_path:
-                _ingest_runtime_events(conn, run_id, Path(artifact_path) / "runtime-events.jsonl", artifact_path)
-                _harvest_runtime_tool_events(conn, run_id, artifact_path)
-            tool_rows = [
-                row_to_dict(event)
-                for event in conn.execute(
-                    "SELECT * FROM run_events WHERE run_id = ? AND type = 'tool_activity' ORDER BY id",
-                    (run_id,),
-                )
-            ]
-            tools_recent = []
-            for event in tool_rows[-LIVE_TOOLS_RECENT:]:
-                try:
-                    payload = json.loads(event.get("payload_json") or "{}")
-                except json.JSONDecodeError:
-                    payload = {}
-                tools_recent.append(
-                    {
-                        "tool": payload.get("tool") or "tool",
-                        "summary": payload.get("summary") or "",
-                        "source": payload.get("source") or "",
-                    }
-                )
-            return {
-                "run_id": run_id,
-                "status": run.get("status"),
-                "current_stage": run.get("current_stage"),
-                "stage_status": run.get("stage_status"),
-                "waiting_for_tokens": bool(run.get("waiting_for_tokens")),
-                "stdout_tail": _read_stdout_tail(artifact_path),
-                "tool_count": len(tool_rows),
-                "tools_recent": tools_recent,
-            }
 
-    @app.get("/api/runs/{run_id}/diff")
-    def get_run_diff(run_id: int):
-        with get_conn() as conn:
-            row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
-            if row is None:
-                raise HTTPException(status_code=404, detail="Run not found")
-            chat_id = row["chat_id"]
-            project_row = conn.execute(
-                """
-                SELECT projects.source_root
-                FROM projects JOIN chats ON chats.project_id = projects.id
-                WHERE chats.id = ?
-                """,
-                (chat_id,),
-            ).fetchone()
-        source_root_raw = str(dict(project_row)["source_root"] or "").strip() if project_row else ""
-        if source_root_raw:
-            source_root = _validate_source_root(source_root_raw, app.state.allowed_source_roots)
-            return _repo_diff_payload(run_id, repo=source_root, scope="project_source_root")
-        return _repo_diff_payload(run_id)
 
-    @app.post("/api/runs/{run_id}/undo")
-    def undo_run_changes(run_id: int):
-        """S4: reverse-apply the run's changes in its project's source root.
-
-        Fail-closed: requires a configured source_root, a recorded base
-        commit, and a git repo at that root. Uses `git apply -R` on the diff
-        base_commit..HEAD+working-tree, so only the run's own hunks revert.
-        """
-        with get_conn() as conn:
-            run = _require_run_with_artifacts(conn, run_id)
-            project_row = conn.execute(
-                """
-                SELECT projects.source_root
-                FROM projects JOIN chats ON chats.project_id = projects.id
-                WHERE chats.id = ?
-                """,
-                (run["chat_id"],),
-            ).fetchone()
-        source_root_raw = str(dict(project_row)["source_root"] or "").strip() if project_row else ""
-        if not source_root_raw:
-            raise HTTPException(
-                status_code=409,
-                detail="Undo requires a configured project source_root",
-            )
-        source_root = _validate_source_root(source_root_raw, app.state.allowed_source_roots)
-        base_commit = str(run.get("base_commit") or "").strip()
-        if not base_commit or not re.fullmatch(r"[0-9a-fA-F]{7,64}", base_commit):
-            raise HTTPException(status_code=409, detail="Run has no recorded base_commit; undo is unavailable")
-        result = _undo_run_patch(source_root, base_commit)
-        if result["exit_code"] != 0:
-            raise HTTPException(status_code=409, detail=f"Undo failed: {result['stderr'][:300]}")
-        return {"run_id": run_id, "undone": True, "source_root": str(source_root), "base_commit": base_commit}
 
     def _create_run_for_chat(conn, chat_id: int, prompt: str, explicit_permission: bool = False, context_tier: str | None = None) -> dict:
         chat = _require_chat(conn, chat_id)
@@ -1352,217 +1228,15 @@ def create_app(
             row = conn.execute("SELECT * FROM runs WHERE chat_id = ? ORDER BY id DESC LIMIT 1", (chat_id,)).fetchone()
             return {"run": row_to_dict(row) if row else None}
 
-    @app.get("/api/runs/{run_id}/events")
-    def list_run_events(run_id: int):
-        with get_conn() as conn:
-            row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
-            if row is None:
-                raise HTTPException(status_code=404, detail="Run not found")
-            run = row_to_dict(row)
-            if run.get("artifact_path"):
-                artifact_path = Path(run["artifact_path"])
-                _ingest_runtime_events(conn, run_id, artifact_path / "runtime-events.jsonl", str(artifact_path))
-                _harvest_runtime_tool_events(conn, run_id, str(artifact_path))
-            events = [
-                row_to_dict(event)
-                for event in conn.execute("SELECT * FROM run_events WHERE run_id = ? ORDER BY id", (run_id,))
-            ]
-        return {"events": events}
 
 
 
-    @app.post("/api/runs/{run_id}/telegram-report", status_code=201)
-    def create_run_telegram_report(run_id: int, body: TelegramRunReportCreate):
-        with get_conn() as conn:
-            run = _require_run_with_artifacts(conn, run_id)
-            content = _build_run_telegram_report(conn, run, body.include_artifact_path)
-            msg_cur = conn.execute(
-                "INSERT INTO messages(chat_id, role, content, metadata_json) VALUES (?, 'report', ?, ?)",
-                (run["chat_id"], content, json.dumps({"source": "telegram_report_draft", "run_id": run_id}, ensure_ascii=False)),
-            )
-            cur = conn.execute(
-                """
-                INSERT INTO telegram_outbox(kind, status, target_label, external_chat_id, external_thread_id, content, run_id, chat_id, message_id, metadata_json)
-                VALUES ('run_report', 'draft', ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    body.target_label,
-                    body.external_chat_id,
-                    body.external_thread_id,
-                    content,
-                    run_id,
-                    run["chat_id"],
-                    msg_cur.lastrowid,
-                    json.dumps({"local_only": True, "external_send_blocked": True, "requires_explicit_approval": True}, ensure_ascii=False),
-                ),
-            )
-            _record_run_event(
-                conn,
-                run_id,
-                "telegram_report_drafted",
-                {"outbox_id": cur.lastrowid, "message_id": msg_cur.lastrowid, "target_label": body.target_label, "local_only": True},
-                run.get("artifact_path") or None,
-            )
-            return {
-                "outbox_item": _telegram_outbox_to_dict(conn.execute("SELECT * FROM telegram_outbox WHERE id = ?", (cur.lastrowid,)).fetchone()),
-                "message": row_to_dict(conn.execute("SELECT * FROM messages WHERE id = ?", (msg_cur.lastrowid,)).fetchone()),
-                "external_send": "blocked_until_explicit_approval",
-            }
 
-    @app.get("/api/runs/{run_id}/stages")
-    def get_run_stages(run_id: int):
-        with get_conn() as conn:
-            run = _require_run_with_artifacts(conn, run_id)
-        return {
-            "run": run,
-            "stages": _stage_progress(run),
-            "needs_attention": bool(run.get("needs_attention")),
-            "attention_reason": str(run.get("attention_reason") or ""),
-        }
 
-    @app.get("/api/runs/needs-attention")
-    def runs_needing_attention(limit: int = 20):
-        """Runs that finished but genuinely need Filip: failing tests, errors,
-        or external actions. Distinguishes 'waiting for you' from 'done'."""
-        with get_conn() as conn:
-            rows = conn.execute(
-                """SELECT id, chat_id, status, current_stage, prompt, attention_reason, started_at
-                   FROM runs
-                   WHERE needs_attention = 1 AND status NOT IN ('approved', 'completed')
-                   ORDER BY id DESC LIMIT ?""",
-                (max(1, min(limit, 100)),),
-            ).fetchall()
-        runs = [row_to_dict(row) for row in rows]
-        return {"count": len(runs), "runs": runs}
 
-    @app.get("/api/runs/{run_id}/terminal")
-    def get_run_terminal(run_id: int, lines: int = 200):
-        """Tail the runtime stdout + stderr logs.
 
-        Deliberately bounded: the panel shows the newest N lines only, because
-        dumping a full log is what makes a console unusable. Secrets are scrubbed
-        since this is rendered straight into the UI.
-        """
-        with get_conn() as conn:
-            row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
-            if row is None:
-                raise HTTPException(status_code=404, detail="Run not found")
-            run = row_to_dict(row)
 
-        limit = max(1, min(int(lines or 200), 1000))
-        artifact_path = str(run.get("artifact_path") or "")
-        log_path = Path(artifact_path) / "runtime-stdout.log" if artifact_path else None
-        err_path = Path(artifact_path) / "runtime-stderr.log" if artifact_path else None
 
-        if log_path is None or not log_path.exists() or not log_path.is_file():
-            return {
-                "output": "",
-                "line_count": 0,
-                "truncated": False,
-                "total_lines": 0,
-                "status": run.get("status"),
-                "stderr_tail": "",
-                "stderr_lines": 0,
-            }
-        try:
-            with log_path.open("r", encoding="utf-8", errors="replace") as handle:
-                all_lines = handle.readlines()
-        except OSError as exc:
-            logger.warning("terminal tail failed for run %s: %s", run_id, exc)
-            return {"output": "", "line_count": 0, "truncated": False, "total_lines": 0, "status": run.get("status"), "stderr_tail": "", "stderr_lines": 0}
-
-        tail = all_lines[-limit:]
-        rendered = "".join(line[:2000] for line in tail)
-
-        # Read stderr tail if available
-        stderr_tail = ""
-        stderr_lines = 0
-        if err_path and err_path.exists() and err_path.is_file():
-            try:
-                with err_path.open("r", encoding="utf-8", errors="replace") as handle:
-                    err_all = handle.readlines()
-                err_tail = err_all[-50:]  # stderr is usually shorter
-                stderr_tail = "".join(line[:2000] for line in err_tail)
-                stderr_lines = len(err_tail)
-            except OSError:
-                stderr_tail = ""
-
-        return {
-            "output": _scrub_secrets(rendered),
-            "line_count": len(tail),
-            "truncated": len(all_lines) > len(tail),
-            "total_lines": len(all_lines),
-            "status": run.get("status"),
-            "stderr_tail": _scrub_secrets(stderr_tail),
-            "stderr_lines": stderr_lines,
-        }
-
-    @app.post("/api/runs/{run_id}/advance-stage")
-    def advance_stage(run_id: int, body: StageAdvanceRequest = StageAdvanceRequest()):
-        with get_conn() as conn:
-            run = _require_run_with_artifacts(conn, run_id)
-            current_stage = _validated_stage(run.get("current_stage") or "input")
-            current_index = STAGE_SEQUENCE.index(current_stage)
-            if current_index == len(STAGE_SEQUENCE) - 1:
-                conn.execute(
-                    "UPDATE runs SET status = ?, stage_status = ?, finished_at = COALESCE(finished_at, CURRENT_TIMESTAMP) WHERE id = ?",
-                    ("completed", "completed", run_id),
-                )
-                _record_run_event(conn, run_id, "run_finalized", {"stage": current_stage, "note": body.note}, run["artifact_path"])
-            else:
-                next_stage = STAGE_SEQUENCE[current_index + 1]
-                next_status = "review" if next_stage == "review" else "running"
-                conn.execute(
-                    "UPDATE runs SET status = ?, current_stage = ?, stage_status = ? WHERE id = ?",
-                    (next_status, next_stage, "active", run_id),
-                )
-                _record_run_event(
-                    conn,
-                    run_id,
-                    "stage_advanced",
-                    {"from": current_stage, "to": next_stage, "note": body.note},
-                    run["artifact_path"],
-                )
-                _record_run_event(
-                    conn,
-                    run_id,
-                    "stage_started",
-                    {"stage": next_stage, "label": STAGE_LABELS[next_stage]},
-                    run["artifact_path"],
-                )
-            row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
-            updated = row_to_dict(row)
-            return {"run": updated, "stages": _stage_progress(updated)}
-
-    @app.post("/api/runs/{run_id}/summary", status_code=201)
-    def create_run_summary(run_id: int, body: RunSummaryCreate):
-        with get_conn() as conn:
-            run = _require_run_with_artifacts(conn, run_id)
-            chat = conn.execute("SELECT project_id FROM chats WHERE id = ?", (run["chat_id"],)).fetchone()
-            if chat is None:
-                raise HTTPException(status_code=404, detail="Chat not found")
-            created, was_update = create_or_update_run_summary(
-                conn,
-                run_id=run_id,
-                project_id=chat["project_id"],
-                summary=body.summary or "",
-                changes=body.changes or "",
-                tests=body.tests or "",
-                next_actions=(body.next_actions or ""),
-            )
-            if was_update:
-                from fastapi import Response
-                return Response(status_code=200, content=RunSummaryResponse(**created).model_dump_json(), media_type="application/json")
-            return RunSummaryResponse(**created)
-
-    @app.get("/api/runs/{run_id}/summary")
-    def read_run_summary(run_id: int):
-        with get_conn() as conn:
-            _require_run_with_artifacts(conn, run_id)
-            summary = get_run_summary(conn, run_id)
-            if summary is None:
-                raise HTTPException(status_code=404, detail="No summary for this run")
-            return RunSummaryResponse(**summary)
 
 
     @app.post("/api/context/classify")
@@ -1618,185 +1292,14 @@ def create_app(
             "samples": samples,
         }
 
-    @app.get("/api/runs/{run_id}/artifacts")
-    def get_run_artifacts(run_id: int):
-        with get_conn() as conn:
-            run = _require_run_with_artifacts(conn, run_id)
-        return {"artifacts": list_artifacts(run["artifact_path"])}
 
-    @app.get("/api/runs/{run_id}/artifact-versions/{artifact_name:path}")
-    def get_artifact_versions(run_id: int, artifact_name: str, version: str | None = None):
-        with get_conn() as conn:
-            run = _require_run_with_artifacts(conn, run_id)
-        if artifact_name not in WRITABLE_ARTIFACTS:
-            raise HTTPException(status_code=403, detail="Artifact is not versioned")
-        if version:
-            path = _safe_artifact_version_path(run["artifact_path"], artifact_name, version)
-            if not path.exists() or not path.is_file():
-                raise HTTPException(status_code=404, detail="Artifact version not found")
-            return {"artifact": artifact_name, "version": version, "content": path.read_text(encoding="utf-8")}
-        try:
-            return {"artifact": artifact_name, "versions": list_artifact_versions(run["artifact_path"], artifact_name)}
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    @app.get("/api/runs/{run_id}/artifacts/{artifact_name:path}")
-    def read_run_artifact(run_id: int, artifact_name: str):
-        with get_conn() as conn:
-            run = _require_run_with_artifacts(conn, run_id)
-        path = _safe_artifact_path(run["artifact_path"], artifact_name)
-        if not path.exists() or not path.is_file():
-            raise HTTPException(status_code=404, detail="Artifact not found")
-        return {"name": path.name, "content": path.read_text(encoding="utf-8")}
 
-    @app.put("/api/runs/{run_id}/artifacts/{artifact_name:path}")
-    def update_run_artifact(run_id: int, artifact_name: str, body: ArtifactUpdate):
-        with get_conn() as conn:
-            run = _require_run_with_artifacts(conn, run_id)
-            if artifact_name not in WRITABLE_ARTIFACTS:
-                raise HTTPException(status_code=403, detail="Artifact is read-only")
-            path = _safe_artifact_path(run["artifact_path"], artifact_name)
-            if not path.exists() or not path.is_file():
-                raise HTTPException(status_code=404, detail="Artifact not found")
-            try:
-                version = save_artifact_version(run["artifact_path"], artifact_name)
-            except ValueError as exc:
-                raise HTTPException(status_code=400, detail=str(exc)) from exc
-            path.write_text(body.content, encoding="utf-8")
-            _record_run_event(
-                conn,
-                run_id,
-                "artifact_updated",
-                {"name": path.name, "size": path.stat().st_size, "version_saved": version["id"]},
-                run["artifact_path"],
-            )
-        return {"name": path.name, "size": path.stat().st_size, "version_saved": version}
 
-    @app.post("/api/runs/{run_id}/approve")
-    def approve_run(run_id: int, body: StageAdvanceRequest = StageAdvanceRequest()):
-        with get_conn() as conn:
-            run = _require_run_with_artifacts(conn, run_id)
-            updates = {"status": "approved"}
-            if run.get("current_stage") == "review":
-                updates["current_stage"] = "final_output"
-                updates["stage_status"] = "active"
-                conn.execute(
-                    "UPDATE runs SET status = ?, current_stage = ?, stage_status = ? WHERE id = ?",
-                    (updates["status"], updates["current_stage"], updates["stage_status"], run_id),
-                )
-                _record_run_event(
-                    conn,
-                    run_id,
-                    "stage_advanced",
-                    {"from": "review", "to": "final_output", "note": body.note or "approved"},
-                    run["artifact_path"],
-                )
-                _record_run_event(
-                    conn,
-                    run_id,
-                    "stage_started",
-                    {"stage": "final_output", "label": STAGE_LABELS["final_output"]},
-                    run["artifact_path"],
-                )
-            else:
-                conn.execute("UPDATE runs SET status = ? WHERE id = ?", ("approved", run_id))
-            _record_run_event(conn, run_id, "approved", {"note": body.note}, run["artifact_path"])
-            row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
-            return row_to_dict(row)
 
-    @app.post("/api/runs/{run_id}/rerun-stage")
-    def rerun_stage(run_id: int, body: RerunStageRequest):
-        with get_conn() as conn:
-            run = _require_run_with_artifacts(conn, run_id)
-            conn.execute(
-                "UPDATE runs SET status = ?, current_stage = ?, stage_status = ?, error = NULL, finished_at = NULL WHERE id = ?",
-                ("queued", body.stage, "active", run_id),
-            )
-            _record_run_event(
-                conn,
-                run_id,
-                "rerun_stage_requested",
-                {"stage": body.stage, "reason": body.reason},
-                run["artifact_path"],
-            )
-            row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
-            return row_to_dict(row)
 
-    @app.post("/api/runs/{run_id}/runtime/start")
-    def start_runtime(run_id: int, body: RuntimeStartRequest = RuntimeStartRequest()):
-        with get_conn() as conn:
-            run = _require_run_with_artifacts(conn, run_id)
-            result = _start_runtime_bridge_background(
-                conn,
-                app.state.db_path,
-                run,
-                app.state.runtime_command,
-                body.timeout_seconds,
-                workspace_root=app.state.workspace_root,
-                allowed_source_roots=app.state.allowed_source_roots,
-                source_root_sandbox_ready=app.state.source_root_sandbox_ready,
-                source_root_runtime_command=app.state.source_root_runtime_command,
-                source_root_profile=app.state.source_root_sandbox_profile,
-                source_root_image=app.state.source_root_sandbox_image,
-            )
-            row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
-            updated = row_to_dict(row)
-            return JSONResponse(status_code=202, content={"run": updated, "runtime": result, "stages": _stage_progress(updated)})
 
-    @app.get("/api/runs/{run_id}/token-refresh")
-    def get_token_refresh_status(run_id: int):
-        with get_conn() as conn:
-            _require_run_with_artifacts(conn, run_id)
-            row = conn.execute(
-                "SELECT waiting_for_tokens, token_refresh_at, token_refresh_seconds FROM runs WHERE id = ?",
-                (run_id,),
-            ).fetchone()
-            if row is None:
-                raise HTTPException(status_code=404, detail="Run not found")
-            waiting = bool(row["waiting_for_tokens"])
-            refresh_at = row["token_refresh_at"]
-            refresh_seconds = row["token_refresh_seconds"] or 0
-            seconds_remaining = 0
-            if waiting and refresh_at:
-                from datetime import datetime, timezone
-                try:
-                    refresh_dt = datetime.fromisoformat(refresh_at)
-                    delta = (refresh_dt - datetime.now(timezone.utc)).total_seconds()
-                    seconds_remaining = max(0, int(delta))
-                except (TypeError, ValueError):
-                    seconds_remaining = 0
-            return RunTokenRefreshResponse(
-                run_id=run_id,
-                waiting_for_tokens=waiting,
-                token_refresh_at=refresh_at,
-                token_refresh_seconds=refresh_seconds,
-                seconds_remaining=seconds_remaining,
-                auto_resume_enabled=bool(os.getenv("HELM_TOKEN_AUTO_RESUME", "0") not in {"0", "false", "False", "", "off"}),
-            )
 
-    @app.post("/api/runs/{run_id}/token-refresh/retry")
-    def retry_after_token_refresh(run_id: int, body: RuntimeStartRequest = RuntimeStartRequest()):
-        with get_conn() as conn:
-            run = _require_run_with_artifacts(conn, run_id)
-            status = str(run.get("status") or "").lower()
-            if status != "waiting_for_tokens":
-                raise HTTPException(status_code=409, detail="Run is not waiting for token refresh")
-            result = _start_runtime_bridge_background(
-                conn,
-                app.state.db_path,
-                run,
-                app.state.runtime_command,
-                body.timeout_seconds,
-                workspace_root=app.state.workspace_root,
-                allowed_source_roots=app.state.allowed_source_roots,
-                source_root_sandbox_ready=app.state.source_root_sandbox_ready,
-                source_root_runtime_command=app.state.source_root_runtime_command,
-                source_root_profile=app.state.source_root_sandbox_profile,
-                source_root_image=app.state.source_root_sandbox_image,
-            )
-            row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
-            updated = row_to_dict(row)
-            return JSONResponse(status_code=202, content={"run": updated, "runtime": result, "stages": _stage_progress(updated)})
 
     @app.on_event("startup")
     def _start_token_refresh_monitor() -> None:
@@ -1931,31 +1434,6 @@ def _require_team_workflow_step(conn, workflow_id: int, step_id: int) -> dict:
     return row_to_dict(row)
 
 
-def _build_run_telegram_report(conn, run: dict, include_artifact_path: bool = True) -> str:
-    events = [
-        row_to_dict(row)
-        for row in conn.execute("SELECT * FROM run_events WHERE run_id = ? ORDER BY id DESC LIMIT 5", (run["id"],))
-    ]
-    prompt = (run.get("prompt") or "").strip()
-    if len(prompt) > 140:
-        prompt = prompt[:137] + "..."
-    lines = [
-        "🧭 Helm run report",
-        f"Run: #{run['id']}",
-        f"Status: {run.get('status') or '-'} · Stage: {run.get('current_stage') or '-'} / {run.get('stage_status') or '-'}",
-    ]
-    if prompt:
-        lines.append(f"Prompt: {prompt}")
-    if run.get("error"):
-        lines.append(f"Error: {run['error']}")
-    if include_artifact_path and run.get("artifact_path"):
-        lines.append(f"Artifacts: {run['artifact_path']}")
-    if events:
-        lines.append("Latest events:")
-        for event in reversed(events):
-            lines.append(f"- {event['type']}")
-    lines.extend(["", "Local draft only — external Telegram send requires explicit approval."])
-    return "\n".join(lines)
 
 def _normalize_project_roots(conn, workspace_root: Path) -> None:
     workspace_root = Path(workspace_root).expanduser().resolve()
@@ -2119,8 +1597,6 @@ def _process_token_refresh_waiters(db_path: Path, runtime_command: tuple[str, ..
 # Values under these keys routinely carry secrets (API keys in shell commands,
 # tokens in URLs, PII in prompts). Summaries are persisted and served over the
 # events/live APIs, so redact rather than truncate.
-LIVE_TOOLS_RECENT = 12
-LIVE_STDOUT_TAIL_BYTES = 8000
 WORKSPACE_TREE_MAX_ENTRIES = 400
 WORKSPACE_TREE_SKIP_DIRS = {".git", "__pycache__", "node_modules", ".pytest_cache", ".venv", "venv", "snapshots"}
 
@@ -2176,25 +1652,6 @@ def _workspace_entries(root: Path, target: Path, depth: int) -> list[dict[str, o
     return entries
 
 
-def _read_stdout_tail(artifact_path: str) -> str:
-    """Return the tail of live runtime stdout, or the finished output.md fallback."""
-    if not artifact_path:
-        return ""
-    base = Path(artifact_path)
-    for name in ("runtime-stdout.log", "output.md"):
-        candidate = base / name
-        if not candidate.exists() or not candidate.is_file():
-            continue
-        try:
-            size = candidate.stat().st_size
-            with candidate.open("r", encoding="utf-8", errors="replace") as handle:
-                if size > LIVE_STDOUT_TAIL_BYTES:
-                    handle.seek(size - LIVE_STDOUT_TAIL_BYTES)
-                    handle.readline()
-                return handle.read()
-        except OSError:
-            continue
-    return ""
 
 
 
@@ -2210,22 +1667,6 @@ def _read_stdout_tail(artifact_path: str) -> str:
 
 
 
-def _stage_progress(run: dict) -> list[dict[str, str]]:
-    current_stage = run.get("current_stage") or "input"
-    if current_stage not in STAGE_SEQUENCE:
-        current_stage = "input"
-    current_index = STAGE_SEQUENCE.index(current_stage)
-    run_completed = str(run.get("status") or "").lower() == "completed" or run.get("stage_status") == "completed"
-    stages = []
-    for index, stage in enumerate(STAGE_SEQUENCE):
-        if run_completed or index < current_index:
-            status = "completed"
-        elif index == current_index:
-            status = run.get("stage_status") or "active"
-        else:
-            status = "pending"
-        stages.append({"name": stage, "label": STAGE_LABELS[stage], "status": status})
-    return stages
 
 
 
@@ -2238,18 +1679,8 @@ def _stage_progress(run: dict) -> list[dict[str, str]]:
 
 
 
-def _safe_artifact_path(artifact_path: str, artifact_name: str) -> Path:
-    try:
-        return resolve_artifact(artifact_path, artifact_name)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-def _safe_artifact_version_path(artifact_path: str, artifact_name: str, version_name: str) -> Path:
-    try:
-        return resolve_artifact_version(artifact_path, artifact_name, version_name)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 

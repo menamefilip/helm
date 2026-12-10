@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-12-10 11:14:21
+Generated: 2026-12-10 14:50:10
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -18,11 +18,11 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Detected Shape
 
-- Scanned files: 75
+- Scanned files: 76
 - API routes detected: 84
 - Frontend fetch calls detected: 126
 - DB/table hints detected: 27
-- Large files: 3
+- Large files: 2
 
 ## Current Milestone / Routing Notes
 
@@ -48,9 +48,10 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Key Files
 
-- `app/main.py` — backend/api; 2260 lines; database-related, large-file: read by symbol/section/chunk, not whole, defines API routes, calls API endpoints
+- `app/main.py` — backend/api; 1691 lines; database-related, defines API routes, calls API endpoints
 - `app/routes/__init__.py` — backend/api; 0 lines; no special notes
 - `app/routes/projects.py` — backend/api; 452 lines; defines API routes, calls API endpoints
+- `app/routes/runs.py` — backend/api; 673 lines; defines API routes, calls API endpoints
 - `app/routes/settings.py` — backend/api; 48 lines; defines API routes, calls API endpoints
 - `.github/workflows/ci.yml` — config; 27 lines; no special notes
 - `app/db.py` — data/schema; 461 lines; database-related
@@ -79,7 +80,6 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Large / Chunk-Only Files
 
-- `app/main.py` — 98365 bytes, 2260 lines
 - `shared-ui/app.js` — 106513 bytes, 2271 lines
 - `tests/test_api.py` — 158337 bytes, 3449 lines
 

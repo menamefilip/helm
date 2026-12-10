@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-12-10 11:14:21
+Generated: 2026-12-10 14:50:10
 Project: HELM
 
 ## Backend Routes Detected
@@ -35,38 +35,17 @@ Project: HELM
 - `POST /api/telegram/outbox` — defined in `app/main.py`
 - `PATCH /api/telegram/outbox/{outbox_id}` — defined in `app/main.py`
 - `GET /api/browse` — defined in `app/main.py`
-- `POST /api/runs/{run_id}/team-workflow-template` — defined in `app/main.py`
 - `POST /api/team-workflows/{workflow_id}/steps` — defined in `app/main.py`
 - `PATCH /api/team-workflows/{workflow_id}/steps/{step_id}` — defined in `app/main.py`
 - `POST /api/team-workflows/{workflow_id}/steps/{step_id}/spawn` — defined in `app/main.py`
 - `GET /api/team-workflows/{workflow_id}/steps/{step_id}/spawn` — defined in `app/main.py`
-- `GET /api/runs/{run_id}/live` — defined in `app/main.py`
-- `GET /api/runs/{run_id}/diff` — defined in `app/main.py`
-- `POST /api/runs/{run_id}/undo` — defined in `app/main.py`
 - `GET /api/chats/{chat_id}/messages` — defined in `app/main.py`
 - `POST /api/chats/{chat_id}/messages` — defined in `app/main.py`
 - `POST /api/chats/{chat_id}/runs` — defined in `app/main.py`
 - `POST /api/chats/{chat_id}/run-loop` — defined in `app/main.py`
 - `GET /api/chats/{chat_id}/runs/latest` — defined in `app/main.py`
-- `GET /api/runs/{run_id}/events` — defined in `app/main.py`
-- `POST /api/runs/{run_id}/telegram-report` — defined in `app/main.py`
-- `GET /api/runs/{run_id}/stages` — defined in `app/main.py`
-- `GET /api/runs/needs-attention` — defined in `app/main.py`
-- `GET /api/runs/{run_id}/terminal` — defined in `app/main.py`
-- `POST /api/runs/{run_id}/advance-stage` — defined in `app/main.py`
-- `POST /api/runs/{run_id}/summary` — defined in `app/main.py`
-- `GET /api/runs/{run_id}/summary` — defined in `app/main.py`
 - `POST /api/context/classify` — defined in `app/main.py`
 - `GET /api/context/tier-stats` — defined in `app/main.py`
-- `GET /api/runs/{run_id}/artifacts` — defined in `app/main.py`
-- `GET /api/runs/{run_id}/artifact-versions/{artifact_name:path}` — defined in `app/main.py`
-- `GET /api/runs/{run_id}/artifacts/{artifact_name:path}` — defined in `app/main.py`
-- `PUT /api/runs/{run_id}/artifacts/{artifact_name:path}` — defined in `app/main.py`
-- `POST /api/runs/{run_id}/approve` — defined in `app/main.py`
-- `POST /api/runs/{run_id}/rerun-stage` — defined in `app/main.py`
-- `POST /api/runs/{run_id}/runtime/start` — defined in `app/main.py`
-- `GET /api/runs/{run_id}/token-refresh` — defined in `app/main.py`
-- `POST /api/runs/{run_id}/token-refresh/retry` — defined in `app/main.py`
 - `POST /api/projects` — defined in `app/routes/projects.py`
 - `PUT /api/projects/{project_id}/source-root` — defined in `app/routes/projects.py`
 - `POST /api/projects/{project_id}/chats` — defined in `app/routes/projects.py`
@@ -86,6 +65,27 @@ Project: HELM
 - `PUT /api/projects/{project_id}/stage-defaults/{stage}` — defined in `app/routes/projects.py`
 - `GET /api/workspace/tree` — defined in `app/routes/projects.py`
 - `GET /api/projects/{project_id}/run-summaries` — defined in `app/routes/projects.py`
+- `POST /api/runs/{run_id}/team-workflow-template` — defined in `app/routes/runs.py`
+- `GET /api/runs/{run_id}/live` — defined in `app/routes/runs.py`
+- `GET /api/runs/{run_id}/diff` — defined in `app/routes/runs.py`
+- `POST /api/runs/{run_id}/undo` — defined in `app/routes/runs.py`
+- `GET /api/runs/{run_id}/events` — defined in `app/routes/runs.py`
+- `POST /api/runs/{run_id}/telegram-report` — defined in `app/routes/runs.py`
+- `GET /api/runs/{run_id}/stages` — defined in `app/routes/runs.py`
+- `GET /api/runs/needs-attention` — defined in `app/routes/runs.py`
+- `GET /api/runs/{run_id}/terminal` — defined in `app/routes/runs.py`
+- `POST /api/runs/{run_id}/advance-stage` — defined in `app/routes/runs.py`
+- `POST /api/runs/{run_id}/summary` — defined in `app/routes/runs.py`
+- `GET /api/runs/{run_id}/summary` — defined in `app/routes/runs.py`
+- `GET /api/runs/{run_id}/artifacts` — defined in `app/routes/runs.py`
+- `GET /api/runs/{run_id}/artifact-versions/{artifact_name:path}` — defined in `app/routes/runs.py`
+- `GET /api/runs/{run_id}/artifacts/{artifact_name:path}` — defined in `app/routes/runs.py`
+- `PUT /api/runs/{run_id}/artifacts/{artifact_name:path}` — defined in `app/routes/runs.py`
+- `POST /api/runs/{run_id}/approve` — defined in `app/routes/runs.py`
+- `POST /api/runs/{run_id}/rerun-stage` — defined in `app/routes/runs.py`
+- `POST /api/runs/{run_id}/runtime/start` — defined in `app/routes/runs.py`
+- `GET /api/runs/{run_id}/token-refresh` — defined in `app/routes/runs.py`
+- `POST /api/runs/{run_id}/token-refresh/retry` — defined in `app/routes/runs.py`
 - `GET /health` — defined in `app/routes/settings.py`
 - `GET /api/settings` — defined in `app/routes/settings.py`
 - `PATCH /api/settings` — defined in `app/routes/settings.py`
@@ -112,25 +112,6 @@ Project: HELM
 - `/api/goals/visions/{vision_id}` — called from `app/main.py`
 - `/api/memory` — called from `app/main.py`
 - `/api/memory/{memory_id}` — called from `app/main.py`
-- `/api/runs/needs-attention` — called from `app/main.py`
-- `/api/runs/{run_id}/advance-stage` — called from `app/main.py`
-- `/api/runs/{run_id}/approve` — called from `app/main.py`
-- `/api/runs/{run_id}/artifact-versions/{artifact_name:path}` — called from `app/main.py`
-- `/api/runs/{run_id}/artifacts` — called from `app/main.py`
-- `/api/runs/{run_id}/artifacts/{artifact_name:path}` — called from `app/main.py`
-- `/api/runs/{run_id}/diff` — called from `app/main.py`
-- `/api/runs/{run_id}/events` — called from `app/main.py`
-- `/api/runs/{run_id}/live` — called from `app/main.py`
-- `/api/runs/{run_id}/rerun-stage` — called from `app/main.py`
-- `/api/runs/{run_id}/runtime/start` — called from `app/main.py`
-- `/api/runs/{run_id}/stages` — called from `app/main.py`
-- `/api/runs/{run_id}/summary` — called from `app/main.py`
-- `/api/runs/{run_id}/team-workflow-template` — called from `app/main.py`
-- `/api/runs/{run_id}/telegram-report` — called from `app/main.py`
-- `/api/runs/{run_id}/terminal` — called from `app/main.py`
-- `/api/runs/{run_id}/token-refresh` — called from `app/main.py`
-- `/api/runs/{run_id}/token-refresh/retry` — called from `app/main.py`
-- `/api/runs/{run_id}/undo` — called from `app/main.py`
 - `/api/state` — called from `app/main.py`
 - `/api/team-workflows/{workflow_id}/steps` — called from `app/main.py`
 - `/api/team-workflows/{workflow_id}/steps/{step_id}` — called from `app/main.py`
@@ -160,6 +141,25 @@ Project: HELM
 - `/api/projects/{project_id}/team-workflows` — called from `app/routes/projects.py`
 - `/api/projects/{project_id}/workspace` — called from `app/routes/projects.py`
 - `/api/workspace/tree` — called from `app/routes/projects.py`
+- `/api/runs/needs-attention` — called from `app/routes/runs.py`
+- `/api/runs/{run_id}/advance-stage` — called from `app/routes/runs.py`
+- `/api/runs/{run_id}/approve` — called from `app/routes/runs.py`
+- `/api/runs/{run_id}/artifact-versions/{artifact_name:path}` — called from `app/routes/runs.py`
+- `/api/runs/{run_id}/artifacts` — called from `app/routes/runs.py`
+- `/api/runs/{run_id}/artifacts/{artifact_name:path}` — called from `app/routes/runs.py`
+- `/api/runs/{run_id}/diff` — called from `app/routes/runs.py`
+- `/api/runs/{run_id}/events` — called from `app/routes/runs.py`
+- `/api/runs/{run_id}/live` — called from `app/routes/runs.py`
+- `/api/runs/{run_id}/rerun-stage` — called from `app/routes/runs.py`
+- `/api/runs/{run_id}/runtime/start` — called from `app/routes/runs.py`
+- `/api/runs/{run_id}/stages` — called from `app/routes/runs.py`
+- `/api/runs/{run_id}/summary` — called from `app/routes/runs.py`
+- `/api/runs/{run_id}/team-workflow-template` — called from `app/routes/runs.py`
+- `/api/runs/{run_id}/telegram-report` — called from `app/routes/runs.py`
+- `/api/runs/{run_id}/terminal` — called from `app/routes/runs.py`
+- `/api/runs/{run_id}/token-refresh` — called from `app/routes/runs.py`
+- `/api/runs/{run_id}/token-refresh/retry` — called from `app/routes/runs.py`
+- `/api/runs/{run_id}/undo` — called from `app/routes/runs.py`
 - `/api/settings` — called from `app/routes/settings.py`
 - `/api/context/classify` — called from `shared-ui/app.js`
 - `/api/events/stream` — called from `shared-ui/app.js`

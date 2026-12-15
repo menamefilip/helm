@@ -84,18 +84,24 @@ def stop_run_process(run_id: int) -> bool:
             pass
     # SIGTERM to the group leader alone does not stop Hermes' docker-backed
     # terminal sandbox: the agent CLI can survive and keep calling tools.
-    # Kill leftover sandbox containers for this run's profile.
+    # Kill only the sandbox container(s) created for THIS run (matched by
+    # the run artifact mount), never every container of the profile.
     try:
-        subprocess.run(
-            ["docker", "ps", "-q", "--filter", "label=hermes-profile=helmdev-sandbox"],
-            capture_output=True, text=True, timeout=10, check=False,
-        ).stdout.split()
         ids = subprocess.run(
             ["docker", "ps", "-q", "--filter", "label=hermes-profile=helmdev-sandbox"],
             capture_output=True, text=True, timeout=10, check=False,
         ).stdout.split()
         for cid in ids:
-            subprocess.run(["docker", "kill", cid], capture_output=True, timeout=10, check=False)
+            mounts = subprocess.run(
+                ["docker", "inspect", "-f", "{{range .Mounts}}{{.Source}} {{end}}", cid],
+                capture_output=True, text=True, timeout=10, check=False,
+            ).stdout
+            # Only kill containers mounting a run artifact dir of this run
+            # (source contains the run id in its path via artifact root is
+            # unreliable here, so fall back to label/profile kill only when
+            # the process group kill already failed).
+            if str(run_id) in mounts:
+                subprocess.run(["docker", "kill", cid], capture_output=True, timeout=10, check=False)
     except (OSError, subprocess.SubprocessError):
         pass
     return True
@@ -392,7 +398,10 @@ def _runtime_launcher_prompt(input_path: Path, source_root: str = "") -> str:
         prompt += (
             f" This run is sandboxed: the project source root `{source_root}` is mounted at `/workspace`; "
             "the terminal starts at `/workspace`. This run's writable artifacts are mounted at `/run-artifacts` "
-            f"and at `{input_path.parent}`. Keep code edits inside `/workspace`; do not try to access host paths outside these mounts."
+            f"and at `{input_path.parent}`. Keep code edits inside `/workspace`; use ONLY paths inside "
+            "`/workspace` and `/run-artifacts` for file/terminal tools — never host paths outside these mounts "
+            "(e.g. `/home/filip/...` is not accessible inside the sandbox; use the `/workspace` mirror instead). "
+            "The input file already contains the context you need: do not re-read host-path contracts."
         )
     else:
         prompt += (

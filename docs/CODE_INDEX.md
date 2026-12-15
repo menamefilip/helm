@@ -88,7 +88,7 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `_workspace_entries` — def, line 1604, span 49
 - `walk` — def, line 1609, span 41
 
-## `app/runtime_bridge.py` — 1,091 lines
+## `app/runtime_bridge.py` — 1,095 lines
 
 - `_register_active_process` — def, line 42, span 3
 - `_unregister_active_process` — def, line 47, span 3
@@ -105,20 +105,20 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `_scrub_secrets` — def, line 275, span 19
 - `_start_runtime_bridge_background` — def, line 296, span 66
 - `_run_runtime_bridge_worker` — def, line 364, span 25
-- `_runtime_launcher_prompt` — def, line 391, span 24
-- `_execute_runtime_process` — def, line 417, span 178
-- `_drain_stderr` — def, line 509, span 11
-- `_on_deadline` — def, line 526, span 10
-- `_extract_test_results` — def, line 597, span 9
-- `_summarise_runtime_stdout` — def, line 608, span 10
-- `_auto_run_summary` — def, line 620, span 80
-- `_assess_run_completion` — def, line 702, span 30
-- `_finalize_runtime_bridge` — def, line 734, span 139
-- `_plain_assistant_message` — def, line 875, span 5
-- `_ingest_runtime_events` — def, line 882, span 33
-- `_harvest_runtime_tool_events` — def, line 917, span 129
-- `_python_syntax_check` — def, line 1048, span 21
-- `_write_runtime_output` — def, line 1071, span 21
+- `_runtime_launcher_prompt` — def, line 391, span 28
+- `_execute_runtime_process` — def, line 421, span 178
+- `_drain_stderr` — def, line 513, span 11
+- `_on_deadline` — def, line 530, span 10
+- `_extract_test_results` — def, line 601, span 9
+- `_summarise_runtime_stdout` — def, line 612, span 10
+- `_auto_run_summary` — def, line 624, span 80
+- `_assess_run_completion` — def, line 706, span 30
+- `_finalize_runtime_bridge` — def, line 738, span 139
+- `_plain_assistant_message` — def, line 879, span 5
+- `_ingest_runtime_events` — def, line 886, span 33
+- `_harvest_runtime_tool_events` — def, line 921, span 129
+- `_python_syntax_check` — def, line 1052, span 21
+- `_write_runtime_output` — def, line 1075, span 21
 
 ## `app/schemas.py` — 434 lines
 
@@ -230,7 +230,7 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `append_event` — def, line 1008, span 8
 - `slugify` — def, line 1018, span 5
 
-## `shared-ui/app.js` — 2,314 lines
+## `shared-ui/app.js` — 2,315 lines
 
 - `localIsoDate` — function, line 74, span 15
 - `normalizeMode` — function, line 89, span 4
@@ -305,54 +305,54 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `isActionishEvent` — function, line 1183, span 4
 - `toolIcon` — function, line 1187, span 8
 - `toolName` — function, line 1195, span 22
-- `toolTarget` — function, line 1217, span 20
-- `eventTag` — function, line 1237, span 23
-- `normalizedRunStatus` — function, line 1260, span 8
-- `truncateMiddle` — function, line 1268, span 7
-- `shortenPath` — function, line 1275, span 5
-- `eventTagClass` — function, line 1280, span 8
-- `eventTime` — function, line 1288, span 15
-- `renderTierBadge` — function, line 1303, span 10
-- `scheduleTierPreview` — function, line 1313, span 5
-- `previewTier` — function, line 1318, span 19
-- `initTierBadge` — function, line 1337, span 12
-- `consumeTierOverride` — function, line 1349, span 4
-- `createMessageAndRun` — function, line 1353, span 51
-- `apiFetch` — function, line 1404, span 6
-- `applyTheme` — function, line 1410, span 11
-- `renderAppearanceSettings` — function, line 1421, span 18
-- `setWorkspaceView` — function, line 1439, span 27
-- `renderStageSteps` — function, line 1466, span 15
-- `startLiveProgressPolling` — function, line 1481, span 6
-- `stopLiveProgressPolling` — function, line 1487, span 10
-- `folderTreeRow` — function, line 1497, span 13
-- `renderFolderTree` — function, line 1510, span 68
-- `setSettingsOpen` — function, line 1578, span 7
-- `refreshSettings` — function, line 1585, span 9
-- `updateTheme` — function, line 1594, span 11
-- `currentApiMode` — function, line 1605, span 4
-- `formatBytes` — function, line 1609, span 5
-- `escapeHtml` — function, line 1614, span 4
-- `hydrateState` — function, line 1618, span 37
-- `selectCreatedChatLocally` — function, line 1655, span 8
-- `createChatForPrompt` — function, line 1663, span 31
-- `createNewChat` — function, line 1694, span 11
-- `openProjectModal` — function, line 1705, span 14
-- `closeProjectModal` — function, line 1719, span 7
-- `createNewProject` — function, line 1726, span 12
-- `showDirectoryBrowser` — function, line 1738, span 9
-- `browseTo` — function, line 1747, span 34
-- `browserGoUp` — function, line 1781, span 10
-- `openSelectedFolder` — function, line 1791, span 19
-- `deleteProject` — function, line 1810, span 9
-- `deleteChat` — function, line 1819, span 9
-- `hydrateWorkspaceTree` — function, line 1828, span 15
-- `setProjectWorkspaceCollapsed` — function, line 1843, span 10
-- `setPanelHidden` — function, line 1853, span 10
-- `setAgentConsoleCollapsed` — function, line 1863, span 22
-- `initLayoutControls` — function, line 1885, span 122
-- `applyEnvBadge` — function, line 2007, span 214
-- `setupNotifications` — function, line 2221, span 11
-- `showBrowserNotification` — function, line 2232, span 7
-- `connectSSE` — function, line 2239, span 76
+- `toolTarget` — function, line 1217, span 21
+- `eventTag` — function, line 1238, span 23
+- `normalizedRunStatus` — function, line 1261, span 8
+- `truncateMiddle` — function, line 1269, span 7
+- `shortenPath` — function, line 1276, span 5
+- `eventTagClass` — function, line 1281, span 8
+- `eventTime` — function, line 1289, span 15
+- `renderTierBadge` — function, line 1304, span 10
+- `scheduleTierPreview` — function, line 1314, span 5
+- `previewTier` — function, line 1319, span 19
+- `initTierBadge` — function, line 1338, span 12
+- `consumeTierOverride` — function, line 1350, span 4
+- `createMessageAndRun` — function, line 1354, span 51
+- `apiFetch` — function, line 1405, span 6
+- `applyTheme` — function, line 1411, span 11
+- `renderAppearanceSettings` — function, line 1422, span 18
+- `setWorkspaceView` — function, line 1440, span 27
+- `renderStageSteps` — function, line 1467, span 15
+- `startLiveProgressPolling` — function, line 1482, span 6
+- `stopLiveProgressPolling` — function, line 1488, span 10
+- `folderTreeRow` — function, line 1498, span 13
+- `renderFolderTree` — function, line 1511, span 68
+- `setSettingsOpen` — function, line 1579, span 7
+- `refreshSettings` — function, line 1586, span 9
+- `updateTheme` — function, line 1595, span 11
+- `currentApiMode` — function, line 1606, span 4
+- `formatBytes` — function, line 1610, span 5
+- `escapeHtml` — function, line 1615, span 4
+- `hydrateState` — function, line 1619, span 37
+- `selectCreatedChatLocally` — function, line 1656, span 8
+- `createChatForPrompt` — function, line 1664, span 31
+- `createNewChat` — function, line 1695, span 11
+- `openProjectModal` — function, line 1706, span 14
+- `closeProjectModal` — function, line 1720, span 7
+- `createNewProject` — function, line 1727, span 12
+- `showDirectoryBrowser` — function, line 1739, span 9
+- `browseTo` — function, line 1748, span 34
+- `browserGoUp` — function, line 1782, span 10
+- `openSelectedFolder` — function, line 1792, span 19
+- `deleteProject` — function, line 1811, span 9
+- `deleteChat` — function, line 1820, span 9
+- `hydrateWorkspaceTree` — function, line 1829, span 15
+- `setProjectWorkspaceCollapsed` — function, line 1844, span 10
+- `setPanelHidden` — function, line 1854, span 10
+- `setAgentConsoleCollapsed` — function, line 1864, span 22
+- `initLayoutControls` — function, line 1886, span 122
+- `applyEnvBadge` — function, line 2008, span 214
+- `setupNotifications` — function, line 2222, span 11
+- `showBrowserNotification` — function, line 2233, span 7
+- `connectSSE` — function, line 2240, span 76
 

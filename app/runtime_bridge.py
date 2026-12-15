@@ -404,7 +404,11 @@ def _runtime_launcher_prompt(input_path: Path, source_root: str = "") -> str:
             f"and at `{input_path.parent}`. Keep code edits inside `/workspace`; use ONLY paths inside "
             "`/workspace` and `/run-artifacts` for file/terminal tools — never host paths outside these mounts "
             "(e.g. `/home/filip/...` is not accessible inside the sandbox; use the `/workspace` mirror instead). "
-            "The input file already contains the context you need: do not re-read host-path contracts."
+            "The input file already contains the context you need: do not re-read host-path contracts. "
+            "Read the input file EXACTLY ONCE (it is large; repeated reads waste tokens and time). "
+            "Then answer the user prompt directly — for a greeting or a trivial question, reply in one or two sentences and stop. "
+            "Do not run terminal probes (date/whoami/pwd/df) unless the prompt actually asks for system info. "
+            "Do not re-read files you already read in this run."
         )
     else:
         prompt += (

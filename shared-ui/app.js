@@ -920,7 +920,7 @@
     const visibleEvents = consoleActivityTab === 'tools' ? toolEvents
       : consoleActivityTab === 'actions' ? actionEvents
       : consoleActivityTab === 'thinking' ? thinkingEvents : [];
-    const groups = groupToolEvents(visibleEvents).slice(consoleMode === 'expert' ? -10 : -8);
+    const groups = groupToolEvents(visibleEvents).slice(consoleMode === 'expert' ? -40 : -8);
     const toolsCount = document.querySelector('[data-tools-tab-count]');
     const actionsCount = document.querySelector('[data-actions-tab-count]');
     const thinkingCount = document.querySelector('[data-thinking-tab-count]');
@@ -1136,7 +1136,7 @@
   function payloadDetail(event) {
     const payload = event?.payload || {};
     if (isThinkingEvent(event)) return payload.message || payload.summary || payload.note || 'thinking update';
-    if (event?.type === 'tool_call' || event?.type === 'tool_activity') return [payload.name, payload.target || payload.path || payload.command].filter(Boolean).join(': ');
+    if (event?.type === 'tool_call' || event?.type === 'tool_activity') return [payload.tool || payload.name, payload.summary || payload.target || payload.path || payload.command].filter(Boolean).join(': ');
     if (event?.type === 'verification') return payload.message || payload.name || 'verified';
     if (event?.type === 'result') return payload.message || 'done';
     if (event?.type === 'artifact_updated') return [payload.name || 'artifact', formatBytes(payload.size)].filter(Boolean).join(' · ');
@@ -1217,6 +1217,7 @@
   function toolTarget(event) {
     const payload = event?.payload || {};
     if (payload.target) return String(payload.target);
+    if (payload.summary) return truncateMiddle(String(payload.summary), 58);
     if (payload.path) return shortenPath(payload.path);
     if (payload.command) return truncateMiddle(payload.command, 46);
     if (event?.type === 'artifact_updated') return payload.name || 'artifact';

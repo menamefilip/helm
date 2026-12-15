@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-12-15 20:23:24
+Generated: 2026-12-15 20:32:23
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -57,7 +57,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `app/db.py` — data/schema; 461 lines; database-related
 - `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — frontend/ui; 24 lines; no special notes
 - `/home/filip/ObsidianVault/helm/ui/index.html` — frontend/ui; 281 lines; no special notes
-- `shared-ui/app.js` — frontend/ui; 2315 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/app.js` — frontend/ui; 2316 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `shared-ui/index.html` — frontend/ui; 281 lines; no special notes
 - `shared-ui/styles.css` — frontend/ui; 2312 lines; no special notes
 - `scripts/test.sh` — tests; 5 lines; no special notes
@@ -81,7 +81,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Large / Chunk-Only Files
 
-- `shared-ui/app.js` — 108552 bytes, 2315 lines
+- `shared-ui/app.js` — 108664 bytes, 2316 lines
 - `tests/test_api.py` — 158439 bytes, 3451 lines
 
 ## Current Verification Standard

@@ -721,7 +721,7 @@ def test_hybrid_retrieval_allows_helm_live_root_fallback(tmp_path, monkeypatch):
     monkeypatch.delenv("HELM_WORKSPACE_ROOT", raising=False)
 
     chunks = load_retrieved_context_chunks(
-        str(Path.home() / "ObsidianVault" / "helm" / "workspace-live"),
+        str(Path.home() / "helm-runtime" / "workspace-live"),
         "fix Agent Console runtime event polling regression",
     )
 

@@ -201,8 +201,8 @@ from .workspace import (
     workspace_tree,
 )
 
-DEFAULT_DB = Path(os.getenv("BOB_WORKSPACE_DB", str(Path.home() / "ObsidianVault" / "helm" / "dev" / "data" / "dev" / "workspace.db")))
-DEFAULT_WORKSPACE_ROOT = Path(os.getenv("HELM_WORKSPACE_ROOT", str(Path.home() / "ObsidianVault" / "helm" / "workspace-dev")))
+DEFAULT_DB = Path(os.getenv("BOB_WORKSPACE_DB", str(Path.home() / "helm-runtime" / "dev" / "data" / "workspace.db")))
+DEFAULT_WORKSPACE_ROOT = Path(os.getenv("HELM_WORKSPACE_ROOT", str(Path.home() / "helm-runtime" / "workspace-dev")))
 DEFAULT_ALLOWED_SOURCE_ROOTS = (Path.home() / "ObsidianVault" / "helm" / "dev",)
 DEFAULT_SOURCE_ROOT_PROFILE = os.getenv("HELM_SOURCE_ROOT_SANDBOX_PROFILE", "helmdev-sandbox")
 # UI source root. Overridable so Dev and Live can serve *different* UI files:

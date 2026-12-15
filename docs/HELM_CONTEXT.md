@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-12-15 19:16:57
+Generated: 2026-12-15 19:37:28
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -82,7 +82,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 ## Large / Chunk-Only Files
 
 - `shared-ui/app.js` — 107748 bytes, 2296 lines
-- `tests/test_api.py` — 158449 bytes, 3451 lines
+- `tests/test_api.py` — 158439 bytes, 3451 lines
 
 ## Current Verification Standard
 

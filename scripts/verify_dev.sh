@@ -5,7 +5,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
-LIVE_DIR="${HELM_VERIFY_LIVE_DIR:-${HOME}/ObsidianVault/helm/live}"
+LIVE_DIR="${HELM_VERIFY_LIVE_DIR:-${HOME}/helm-runtime/live-checkout}"
 SCRATCH_ROOT="${HELM_VERIFY_SCRATCH_ROOT:-${HOME}/.hermes/cache/scratch}"
 DEV_URL="http://127.0.0.1:8791"
 TASK_LEDGER="${HELM_VERIFY_LEDGER:-}"

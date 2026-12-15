@@ -520,7 +520,7 @@ def render_context_navigation(map_docs: list[dict[str, object]]) -> str:
 def _retrieval_roots(root: str | Path) -> list[Path]:
     primary = Path(root).expanduser()
     fallback = project_docs_fallback_root()
-    live_roots = {Path.home() / "ObsidianVault" / "helm" / "workspace-live", Path.home() / "ObsidianVault" / "helm" / "live"}
+    live_roots = {Path.home() / "helm-runtime" / "workspace-live", Path.home() / "helm-runtime" / "live-checkout"}
     if configured_root := os.getenv("HELM_WORKSPACE_ROOT"):
         live_roots.add(Path(configured_root).expanduser())
     if primary != fallback and primary not in live_roots:

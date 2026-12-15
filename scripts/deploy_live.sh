@@ -12,9 +12,9 @@
 set -euo pipefail
 
 DEV_REPO="${HOME}/ObsidianVault/helm/dev"
-LIVE_SRC="${HOME}/ObsidianVault/helm/live"
-LIVE_DB="${HOME}/ObsidianVault/helm/data/workspace.db"
-BACKUP_DIR="${HOME}/ObsidianVault/helm/backups"
+LIVE_SRC="${HOME}/helm-runtime/live-checkout"
+LIVE_DB="${HOME}/helm-runtime/live/data/workspace.db"
+BACKUP_DIR="${HOME}/helm-runtime/backups"
 
 DRY_RUN=0
 [[ "${1:-}" == "--dry-run" ]] && DRY_RUN=1

@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-12-10 14:50:10
+Generated: 2026-12-15 18:43:46
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -18,7 +18,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Detected Shape
 
-- Scanned files: 76
+- Scanned files: 77
 - API routes detected: 84
 - Frontend fetch calls detected: 126
 - DB/table hints detected: 27
@@ -56,12 +56,13 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `.github/workflows/ci.yml` — config; 27 lines; no special notes
 - `app/db.py` — data/schema; 461 lines; database-related
 - `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — frontend/ui; 24 lines; no special notes
-- `/home/filip/ObsidianVault/helm/ui/index.html` — frontend/ui; 281 lines; no special notes
-- `shared-ui/app.js` — frontend/ui; 2271 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
-- `shared-ui/index.html` — frontend/ui; 281 lines; no special notes
+- `/home/filip/ObsidianVault/helm/ui/index.html` — frontend/ui; 280 lines; no special notes
+- `shared-ui/app.js` — frontend/ui; 2296 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/index.html` — frontend/ui; 280 lines; no special notes
 - `shared-ui/styles.css` — frontend/ui; 2311 lines; no special notes
 - `scripts/test.sh` — tests; 5 lines; no special notes
-- `tests/test_api.py` — tests; 3449 lines; database-related, large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `test-diff.txt` — tests; 3 lines; no special notes
+- `tests/test_api.py` — tests; 3451 lines; database-related, large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `tests/test_code_index.py` — tests; 205 lines; no special notes
 - `tests/test_context_tiers.py` — tests; 279 lines; calls API endpoints
 - `tests/test_dev_prod_split.py` — tests; 225 lines; database-related
@@ -80,8 +81,8 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Large / Chunk-Only Files
 
-- `shared-ui/app.js` — 106513 bytes, 2271 lines
-- `tests/test_api.py` — 158337 bytes, 3449 lines
+- `shared-ui/app.js` — 107686 bytes, 2296 lines
+- `tests/test_api.py` — 158449 bytes, 3451 lines
 
 ## Current Verification Standard
 

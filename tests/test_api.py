@@ -2275,8 +2275,10 @@ def test_agent_console_m26_uses_activity_tabs_and_single_progress_panel(tmp_path
     js = client.get("/app.js").text
     css = client.get("/styles.css").text
 
-    assert 'data-console-mode="basic"' in html
+    # Basic console mode removed; console is permanently Expert.
+    assert 'data-console-mode="basic"' not in html
     assert 'data-console-mode="expert"' in html
+    assert 'data-edit-source-root' in html
     assert 'data-console-activity-tab="thinking"' in html
     assert 'data-console-activity-tab="diff"' in html
     assert 'data-progress-panel' in html

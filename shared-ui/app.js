@@ -48,7 +48,7 @@
   let consoleActivityTab = localStorage.getItem('helm-console-activity-tab') || 'tools';
   let lastConsoleEvents = [];
   let lastConsoleRun = null;
-  let consoleMode = localStorage.getItem('helm-console-mode') || 'basic';
+  let consoleMode = 'expert';
   let runtimePollTimer = null;
   let runtimePollStartedAt = 0;
   let runtimePollRunId = null;
@@ -902,8 +902,9 @@
   }
 
   function setConsoleMode(mode) {
-    consoleMode = mode === 'expert' ? 'expert' : 'basic';
-    localStorage.setItem('helm-console-mode', consoleMode);
+    // Basic mode removed: console is permanently Expert. Mode customization
+    // (which tabs/sections show) will be a Settings toggle later.
+    consoleMode = 'expert';
     applyConsoleMode();
   }
 
@@ -2114,6 +2115,30 @@
         const folderPath = document.querySelector('[data-folder-path]');
         const fullPath = folderPath?.dataset?.fullPath || folderPath?.textContent || '';
         if (fullPath) window.open(`vscode://file/${fullPath}`, '_blank');
+      });
+    }
+    const editSourceRoot = document.querySelector('[data-edit-source-root]');
+    if (editSourceRoot) {
+      editSourceRoot.addEventListener('click', async () => {
+        if (!activeProject) { renderNoActiveRun('Najprv vyber projekt.'); return; }
+        const current = activeProject.source_root || '';
+        const next = window.prompt(
+          'Source root projektu (adresár repa, na ktorom runy pracujú).\nPonechaj prázdne pre predvolený workspace.',
+          current,
+        );
+        if (next === null) return;
+        try {
+          await apiFetch(`/api/projects/${activeProject.id}/source-root`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ source_root: next.trim() }),
+          });
+          await loadState().catch(() => {});
+          await renderFolderTree(null, activeProject?.id).catch(() => {});
+          renderNoActiveRun(next.trim() ? `Source root nastavený: ${next.trim()}` : 'Source root vymazaný.');
+        } catch (error) {
+          renderNoActiveRun(`Source root sa nepodarilo uložiť: ${error.message || error}`);
+        }
       });
     }
     const folderPath = document.querySelector('[data-folder-path]');

@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-12-15 20:00:33
+Generated: 2026-12-15 20:09:24
 Project: HELM
 
 ## Backend Routes Detected

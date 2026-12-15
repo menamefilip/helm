@@ -49,8 +49,20 @@ def _unregister_active_process(run_id: int) -> None:
         _active_processes.pop(int(run_id), None)
 
 
+def _kill_process_group(proc: subprocess.Popen, sig: int) -> bool:
+    try:
+        os.killpg(os.getpgid(proc.pid), sig)
+        return True
+    except (ProcessLookupError, PermissionError, OSError):
+        try:
+            proc.send_signal(sig)
+            return True
+        except OSError:
+            return False
+
+
 def stop_run_process(run_id: int) -> bool:
-    """Terminate the runtime subprocess for a run, if one is active."""
+    """Terminate the runtime subprocess (and its process group) for a run."""
     import signal as _signal
 
     with _active_processes_lock:
@@ -59,23 +71,33 @@ def stop_run_process(run_id: int) -> bool:
         return False
     with _active_processes_lock:
         _cancel_requested.add(int(run_id))
-    # Ask the child to terminate, then wait a little before SIGKILL so the
-    # worker thread can reap it and mark the run cancelled via finalize.
-    try:
-        proc.send_signal(_signal.SIGTERM)
-    except OSError:
+    stopped = _kill_process_group(proc, _signal.SIGTERM)
+    if not stopped:
         return False
     try:
         proc.wait(timeout=5)
     except subprocess.TimeoutExpired:
-        try:
-            proc.send_signal(_signal.SIGKILL)
-        except OSError:
-            pass
+        _kill_process_group(proc, _signal.SIGKILL)
         try:
             proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
             pass
+    # SIGTERM to the group leader alone does not stop Hermes' docker-backed
+    # terminal sandbox: the agent CLI can survive and keep calling tools.
+    # Kill leftover sandbox containers for this run's profile.
+    try:
+        subprocess.run(
+            ["docker", "ps", "-q", "--filter", "label=hermes-profile=helmdev-sandbox"],
+            capture_output=True, text=True, timeout=10, check=False,
+        ).stdout.split()
+        ids = subprocess.run(
+            ["docker", "ps", "-q", "--filter", "label=hermes-profile=helmdev-sandbox"],
+            capture_output=True, text=True, timeout=10, check=False,
+        ).stdout.split()
+        for cid in ids:
+            subprocess.run(["docker", "kill", cid], capture_output=True, timeout=10, check=False)
+    except (OSError, subprocess.SubprocessError):
+        pass
     return True
 
 

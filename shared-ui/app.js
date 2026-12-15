@@ -655,7 +655,7 @@
 
   function isRuntimeTerminalStatus(run) {
     const status = String(run?.status || '').toLowerCase();
-    return ['review', 'completed', 'failed', 'approved', 'denied'].includes(status);
+    return ['review', 'completed', 'failed', 'cancelled', 'canceled', 'approved', 'denied'].includes(status);
   }
 
   function formatElapsed(ms) {

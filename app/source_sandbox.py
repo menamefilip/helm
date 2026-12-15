@@ -38,6 +38,44 @@ def _source_root_runtime_command(profile_name: str) -> tuple[str, ...]:
     return (hermes_bin, "--profile", profile_name, "-t", "file,terminal", "-z")
 
 
+def _source_root_profile_config_path(profile_name: str) -> Path:
+    return Path.home() / ".hermes" / "profiles" / profile_name / "config.yaml"
+
+
+def _set_profile_terminal_config_values(profile_name: str, values: dict[str, str]) -> str:
+    """Write terminal.* keys into the sandbox profile config; return previous file text.
+
+    Hermes CLI bridges config.yaml terminal.* over process env (including
+    docker_volumes/docker_env), so per-run volumes/env passed via env are
+    silently replaced at CLI startup. The only reliable channel is the
+    profile config itself. Caller restores the returned text after the run.
+    """
+    config_path = _source_root_profile_config_path(profile_name)
+    original = config_path.read_text(encoding="utf-8")
+    lines = original.splitlines(keepends=True)
+    # locate terminal: block (top-level key, no indent)
+    start = next((i for i, line in enumerate(lines) if line.rstrip() == "terminal:"), None)
+    if start is None:
+        raise HTTPException(status_code=500, detail="Sandbox profile config has no terminal section")
+    end = next((i for i in range(start + 1, len(lines)) if lines[i] and not lines[i][0].isspace()), len(lines))
+    block = lines[start + 1:end]
+    for key, value in values.items():
+        pattern = re.compile(rf"^  {re.escape(key)}:.*$")
+        replacement = f"  {key}: {value}\n"
+        for i, line in enumerate(block):
+            if pattern.match(line.rstrip("\n")):
+                block[i] = replacement
+                break
+        else:
+            block.append(replacement)
+    config_path.write_text("".join(lines[:start + 1] + block + lines[end:]), encoding="utf-8")
+    return original
+
+
+def _restore_profile_config(profile_name: str, original_text: str) -> None:
+    _source_root_profile_config_path(profile_name).write_text(original_text, encoding="utf-8")
+
+
 def _source_root_terminal_config(profile_name: str) -> dict[str, str]:
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", profile_name):
         return {}

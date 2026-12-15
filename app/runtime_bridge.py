@@ -21,6 +21,9 @@ from .db import connect, create_or_update_run_summary, get_run_summary, row_to_d
 from .git_tools import _run_scoped_changed_files
 from .sse import sse_broadcaster
 from .source_sandbox import (
+    DEFAULT_SOURCE_ROOT_IMAGE,
+    _restore_profile_config,
+    _set_profile_terminal_config_values,
     _source_root_sandbox_environment,
     _source_root_sandbox_is_ready,
     _validate_run_artifact_root,
@@ -369,8 +372,40 @@ def _execute_runtime_process(
             "HELM_RUNTIME_EVENTS_JSONL": str(runtime_events_path),
         }
     )
+    sandbox_profile = ""
+    sandbox_config_original: str | None = None
     if source_root_path is not None:
-        env.update(_source_root_sandbox_environment(run, source_root_path, artifact_path))
+        sandbox_env = _source_root_sandbox_environment(run, source_root_path, artifact_path)
+        env.update(sandbox_env)
+        # Hermes CLI bridges profile config.yaml terminal.* over env at startup,
+        # replacing TERMINAL_DOCKER_VOLUMES/TERMINAL_DOCKER_ENV. Write the
+        # per-run values into the sandbox profile config for the duration of
+        # the run and restore afterwards (see _set_profile_terminal_config_values).
+        try:
+            profile_name = str(command[command.index("--profile") + 1]) if "--profile" in command else ""
+        except (ValueError, IndexError):
+            profile_name = ""
+        if profile_name:
+            try:
+                sandbox_config_original = _set_profile_terminal_config_values(
+                    profile_name,
+                    {
+                        "backend": "docker",
+                        "docker_image": sandbox_env.get("TERMINAL_DOCKER_IMAGE", DEFAULT_SOURCE_ROOT_IMAGE),
+                        "docker_network": "false",
+                        "docker_mount_cwd_to_workspace": "false",
+                        "docker_persist_across_processes": "false",
+                        "docker_run_as_host_user": "true",
+                        "docker_forward_env": "[]",
+                        "docker_extra_args": "[]",
+                        "docker_shared_container_key": '""',
+                        "docker_volumes": sandbox_env.get("TERMINAL_DOCKER_VOLUMES", "[]"),
+                        "docker_env": sandbox_env.get("TERMINAL_DOCKER_ENV", "{}"),
+                    },
+                )
+                sandbox_profile = profile_name
+            except (OSError, HTTPException):
+                sandbox_config_original = None
     stdout_log = artifact_path / "runtime-stdout.log"
     chunks: list[str] = []
     stderr_chunks: list[str] = []
@@ -437,6 +472,11 @@ def _execute_runtime_process(
         stderr_chunks.append(str(exc))
     finally:
         watchdog.cancel()
+        if sandbox_config_original is not None:
+            try:
+                _restore_profile_config(sandbox_profile, sandbox_config_original)
+            except OSError:
+                pass
         if proc.poll() is None:
             proc.kill()
             try:

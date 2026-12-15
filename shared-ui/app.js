@@ -1565,7 +1565,7 @@
         row.addEventListener('click', () => {
           const root = pathLabel?.dataset?.fullPath || '';
           const filePath = root ? `${root}/${row.dataset.folderEntry}` : row.dataset.folderEntry;
-          window.open(`vscode://file/${filePath}`, '_blank');
+          window.open(`vscode://vscode-remote/ssh-remote+home-server${filePath}`, '_blank');
         });
       });
     } catch (error) {
@@ -2114,7 +2114,7 @@
       openVscode.addEventListener('click', () => {
         const folderPath = document.querySelector('[data-folder-path]');
         const fullPath = folderPath?.dataset?.fullPath || folderPath?.textContent || '';
-        if (fullPath) window.open(`vscode://file/${fullPath}`, '_blank');
+        if (fullPath) window.open(`vscode://vscode-remote/ssh-remote+home-server${fullPath}`, '_blank');
       });
     }
     const editSourceRoot = document.querySelector('[data-edit-source-root]');

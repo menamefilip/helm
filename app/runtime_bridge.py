@@ -244,6 +244,9 @@ def _runtime_state_db_path() -> Path | None:
         candidate = Path(explicit)
         return candidate if candidate.exists() else None
     default = Path.home() / ".hermes" / "profiles" / "helmdev" / "state.db"
+    sandbox = Path.home() / ".hermes" / "profiles" / "helmdev-sandbox" / "state.db"
+    if sandbox.exists():
+        return sandbox
     return default if default.exists() else None
 
 
@@ -947,13 +950,25 @@ def _harvest_runtime_tool_events(conn, run_id: int, artifact_path: str) -> None:
             return
 
         try:
-            session_ids = [
-                row["id"]
-                for row in source.execute(
-                    "SELECT id, system_prompt FROM sessions WHERE system_prompt LIKE ?",
-                    (f"%{artifact_path}%",),
-                )
-            ]
+            session_ids: list[str] = []
+            try:
+                cols = {row[1] for row in source.execute("PRAGMA table_info(sessions)")}
+                if "cwd" in cols:
+                    session_rows = source.execute(
+                        "SELECT id FROM sessions WHERE cwd = ?",
+                        (artifact_path,),
+                    ).fetchall()
+                    session_ids = [row[0] for row in session_rows]
+                if not session_ids:
+                    session_ids = [
+                        row[0]
+                        for row in source.execute(
+                            "SELECT id FROM sessions WHERE system_prompt LIKE ?",
+                            (f"%{artifact_path}%",),
+                        ).fetchall()
+                    ]
+            except sqlite3.Error:
+                return
             if not session_ids:
                 return
             placeholders = ",".join("?" for _ in session_ids)

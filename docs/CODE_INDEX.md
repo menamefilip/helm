@@ -88,7 +88,7 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `_workspace_entries` — def, line 1604, span 49
 - `walk` — def, line 1609, span 41
 
-## `app/runtime_bridge.py` — 1,076 lines
+## `app/runtime_bridge.py` — 1,091 lines
 
 - `_register_active_process` — def, line 42, span 3
 - `_unregister_active_process` — def, line 47, span 3
@@ -100,25 +100,25 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `_is_token_exhaustion_error` — def, line 202, span 8
 - `_run_source_root` — def, line 212, span 12
 - `_get_token_refresh_seconds` — def, line 226, span 8
-- `_runtime_state_db_path` — def, line 236, span 12
-- `_tool_call_summary` — def, line 250, span 20
-- `_scrub_secrets` — def, line 272, span 19
-- `_start_runtime_bridge_background` — def, line 293, span 66
-- `_run_runtime_bridge_worker` — def, line 361, span 25
-- `_runtime_launcher_prompt` — def, line 388, span 24
-- `_execute_runtime_process` — def, line 414, span 178
-- `_drain_stderr` — def, line 506, span 11
-- `_on_deadline` — def, line 523, span 10
-- `_extract_test_results` — def, line 594, span 9
-- `_summarise_runtime_stdout` — def, line 605, span 10
-- `_auto_run_summary` — def, line 617, span 80
-- `_assess_run_completion` — def, line 699, span 30
-- `_finalize_runtime_bridge` — def, line 731, span 139
-- `_plain_assistant_message` — def, line 872, span 5
-- `_ingest_runtime_events` — def, line 879, span 33
-- `_harvest_runtime_tool_events` — def, line 914, span 117
-- `_python_syntax_check` — def, line 1033, span 21
-- `_write_runtime_output` — def, line 1056, span 21
+- `_runtime_state_db_path` — def, line 236, span 15
+- `_tool_call_summary` — def, line 253, span 20
+- `_scrub_secrets` — def, line 275, span 19
+- `_start_runtime_bridge_background` — def, line 296, span 66
+- `_run_runtime_bridge_worker` — def, line 364, span 25
+- `_runtime_launcher_prompt` — def, line 391, span 24
+- `_execute_runtime_process` — def, line 417, span 178
+- `_drain_stderr` — def, line 509, span 11
+- `_on_deadline` — def, line 526, span 10
+- `_extract_test_results` — def, line 597, span 9
+- `_summarise_runtime_stdout` — def, line 608, span 10
+- `_auto_run_summary` — def, line 620, span 80
+- `_assess_run_completion` — def, line 702, span 30
+- `_finalize_runtime_bridge` — def, line 734, span 139
+- `_plain_assistant_message` — def, line 875, span 5
+- `_ingest_runtime_events` — def, line 882, span 33
+- `_harvest_runtime_tool_events` — def, line 917, span 129
+- `_python_syntax_check` — def, line 1048, span 21
+- `_write_runtime_output` — def, line 1071, span 21
 
 ## `app/schemas.py` — 434 lines
 

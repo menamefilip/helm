@@ -1391,7 +1391,8 @@
       color: var(--text);
     }
     [data-console-basic-only].is-hidden,
-    [data-console-expert-only].is-hidden { display: none !important; }
+    [data-console-expert-only].is-hidden,
+    [data-stop-run].is-hidden { display: none !important; }
     .console-body {
       min-height: 0;
       display: flex;

@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-12-15 19:48:43
+Generated: 2026-12-15 20:00:33
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -59,7 +59,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `/home/filip/ObsidianVault/helm/ui/index.html` — frontend/ui; 281 lines; no special notes
 - `shared-ui/app.js` — frontend/ui; 2315 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `shared-ui/index.html` — frontend/ui; 281 lines; no special notes
-- `shared-ui/styles.css` — frontend/ui; 2311 lines; no special notes
+- `shared-ui/styles.css` — frontend/ui; 2312 lines; no special notes
 - `scripts/test.sh` — tests; 5 lines; no special notes
 - `test-diff.txt` — tests; 3 lines; no special notes
 - `tests/test_api.py` — tests; 3451 lines; database-related, large-file: read by symbol/section/chunk, not whole, calls API endpoints

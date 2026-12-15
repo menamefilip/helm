@@ -36,6 +36,7 @@ logger = logging.getLogger("helm")
 # Live runtime subprocesses by run_id, so POST /api/runs/{id}/stop can kill them.
 _active_processes: dict[int, subprocess.Popen] = {}
 _active_processes_lock = threading.Lock()
+_cancel_requested: set[int] = set()
 
 
 def _register_active_process(run_id: int, proc: subprocess.Popen) -> None:
@@ -50,20 +51,30 @@ def _unregister_active_process(run_id: int) -> None:
 
 def stop_run_process(run_id: int) -> bool:
     """Terminate the runtime subprocess for a run, if one is active."""
+    import signal as _signal
+
     with _active_processes_lock:
         proc = _active_processes.get(int(run_id))
     if proc is None or proc.poll() is not None:
         return False
+    with _active_processes_lock:
+        _cancel_requested.add(int(run_id))
+    # Ask the child to terminate, then wait a little before SIGKILL so the
+    # worker thread can reap it and mark the run cancelled via finalize.
     try:
-        proc.terminate()
+        proc.send_signal(_signal.SIGTERM)
     except OSError:
         return False
     try:
         proc.wait(timeout=5)
     except subprocess.TimeoutExpired:
         try:
-            proc.kill()
+            proc.send_signal(_signal.SIGKILL)
         except OSError:
+            pass
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
             pass
     return True
 
@@ -435,6 +446,10 @@ def _execute_runtime_process(
                         "docker_shared_container_key": '""',
                         "docker_volumes": sandbox_env.get("TERMINAL_DOCKER_VOLUMES", "[]"),
                         "docker_env": sandbox_env.get("TERMINAL_DOCKER_ENV", "{}"),
+                        "cwd": sandbox_env.get("TERMINAL_CWD", "/workspace"),
+                        "container_persistent": "false",
+                        "container_cpu": sandbox_env.get("TERMINAL_CONTAINER_CPU", "1"),
+                        "container_memory": sandbox_env.get("TERMINAL_CONTAINER_MEMORY", "1024"),
                     },
                 )
                 sandbox_profile = profile_name
@@ -528,7 +543,14 @@ def _execute_runtime_process(
                     pass
 
     timed_out = timeout_flag[0]
-    cancelled = bool(proc.returncode not in (0, None) and not timed_out and "cancelled" in "".join(stderr_chunks).lower())
+    with _active_processes_lock:
+        cancel_was_requested = int(run_id) in _cancel_requested
+        _cancel_requested.discard(int(run_id))
+    cancelled = bool(
+        cancel_was_requested
+        and proc.returncode not in (0, None)
+        and not timed_out
+    )
     return {
         "exit_code": None if timed_out else proc.returncode,
         "stdout": "".join(chunks),

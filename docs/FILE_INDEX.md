@@ -1,6 +1,6 @@
 # FILE_INDEX
 
-Generated: 2026-12-15 19:48:43
+Generated: 2026-12-15 20:00:33
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -33,7 +33,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `HELM_ROADMAP.md` — 12 lines; 595 bytes
 - `README.md` — 69 lines; 3000 bytes; notes: database-related
 - `docs/ARCHITECTURE.md` — 37 lines; 1679 bytes; notes: database-related
-- `docs/CODE_INDEX.md` — 358 lines; 17611 bytes
+- `docs/CODE_INDEX.md` — 358 lines; 17612 bytes
 - `docs/DEV_LIVE_SPLIT.md` — 67 lines; 3612 bytes; notes: database-related
 - `docs/DEV_VERIFICATION_WORKFLOW.md` — 54 lines; 3166 bytes
 - `docs/HELM_GLOSSARY.md` — 37 lines; 3449 bytes; notes: database-related
@@ -57,7 +57,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `/home/filip/ObsidianVault/helm/ui/index.html` — 281 lines; 14620 bytes
 - `shared-ui/app.js` — 2315 lines; 108527 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `shared-ui/index.html` — 281 lines; 14620 bytes
-- `shared-ui/styles.css` — 2311 lines; 71646 bytes
+- `shared-ui/styles.css` — 2312 lines; 71677 bytes
 
 ## other
 
@@ -73,7 +73,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `app/context_packet.py` — 292 lines; 11866 bytes; symbols: def _context_meter_payload, def _context_packet_payload, def _section, def _short, def _identity_context, def _project_context, def _memory_context, def _team_context, def _goals_context, def _daily_context, def _recent_messages_context, def _recent_runs_context
 - `app/git_tools.py` — 182 lines; 6666 bytes; symbols: def _git_head_commit, def _run_scoped_changed_files, def _repo_diff_payload, def _undo_run_patch
 - `app/payloads.py` — 298 lines; 12397 bytes; symbols: def _metadata_dict, def _everyday_item_to_dict, def _project_goal_to_dict, def _daily_plan_item_to_dict, def _daily_plan_payload, def _everyday_payload, def _telegram_inbox_to_dict, def _telegram_outbox_to_dict, def _telegram_sync_payload, def _memory_item_to_dict, def _team_workflow_step_to_dict, def _team_workflow_to_dict
-- `app/runtime_bridge.py` — 1024 lines; 39312 bytes; symbols: def _register_active_process, def _unregister_active_process, def stop_run_process, def _record_run_event, def _seconds_from_now_iso, def _matched_token_pattern, def _is_token_exhaustion_error, def _run_source_root, def _get_token_refresh_seconds, def _runtime_state_db_path, def _tool_call_summary, def _scrub_secrets; notes: database-related
+- `app/runtime_bridge.py` — 1046 lines; 40217 bytes; symbols: def _register_active_process, def _unregister_active_process, def stop_run_process, def _record_run_event, def _seconds_from_now_iso, def _matched_token_pattern, def _is_token_exhaustion_error, def _run_source_root, def _get_token_refresh_seconds, def _runtime_state_db_path, def _tool_call_summary, def _scrub_secrets; notes: database-related
 - `app/schemas.py` — 435 lines; 15375 bytes; symbols: def _not_blank, class MessageCreate, class ChatCreate, class ProjectCreate, class ProjectOpen, class ProjectSourceRootUpdate, class ProjectContextUpdate, class GoalVisionCreate, class GoalVisionUpdate, class SettingsUpdate, class ProjectGoalCreate, class ProjectGoalUpdate
 - `app/source_sandbox.py` — 209 lines; 9134 bytes; symbols: def _validate_source_root, def _source_root_runtime_command, def _source_root_profile_config_path, def _set_profile_terminal_config_values, def _restore_profile_config, def _source_root_terminal_config, def _source_root_sandbox_is_ready, def _validate_run_artifact_root, def _source_root_sandbox_environment
 - `app/sse.py` — 97 lines; 3286 bytes; symbols: class SSEBroadcaster

@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-12-15 19:37:28
+Generated: 2026-12-15 19:48:43
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -19,8 +19,8 @@ Compact current-state context for agents working in this codebase. Read this bef
 ## Detected Shape
 
 - Scanned files: 77
-- API routes detected: 84
-- Frontend fetch calls detected: 126
+- API routes detected: 85
+- Frontend fetch calls detected: 127
 - DB/table hints detected: 27
 - Large files: 2
 
@@ -51,14 +51,14 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `app/main.py` — backend/api; 1691 lines; database-related, defines API routes, calls API endpoints
 - `app/routes/__init__.py` — backend/api; 0 lines; no special notes
 - `app/routes/projects.py` — backend/api; 452 lines; defines API routes, calls API endpoints
-- `app/routes/runs.py` — backend/api; 673 lines; defines API routes, calls API endpoints
+- `app/routes/runs.py` — backend/api; 701 lines; defines API routes, calls API endpoints
 - `app/routes/settings.py` — backend/api; 48 lines; defines API routes, calls API endpoints
 - `.github/workflows/ci.yml` — config; 27 lines; no special notes
 - `app/db.py` — data/schema; 461 lines; database-related
 - `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — frontend/ui; 24 lines; no special notes
-- `/home/filip/ObsidianVault/helm/ui/index.html` — frontend/ui; 280 lines; no special notes
-- `shared-ui/app.js` — frontend/ui; 2296 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
-- `shared-ui/index.html` — frontend/ui; 280 lines; no special notes
+- `/home/filip/ObsidianVault/helm/ui/index.html` — frontend/ui; 281 lines; no special notes
+- `shared-ui/app.js` — frontend/ui; 2315 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/index.html` — frontend/ui; 281 lines; no special notes
 - `shared-ui/styles.css` — frontend/ui; 2311 lines; no special notes
 - `scripts/test.sh` — tests; 5 lines; no special notes
 - `test-diff.txt` — tests; 3 lines; no special notes
@@ -81,7 +81,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Large / Chunk-Only Files
 
-- `shared-ui/app.js` — 107748 bytes, 2296 lines
+- `shared-ui/app.js` — 108527 bytes, 2315 lines
 - `tests/test_api.py` — 158439 bytes, 3451 lines
 
 ## Current Verification Standard

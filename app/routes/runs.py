@@ -32,6 +32,7 @@ from ..runtime_bridge import (
     _scrub_secrets,
     _seconds_from_now_iso,
     _start_runtime_bridge_background,
+    stop_run_process,
 )
 from ..source_sandbox import _validate_source_root
 from ..schemas import (
@@ -615,6 +616,33 @@ def start_runtime(run_id: int, body: RuntimeStartRequest, request: Request = Non
         row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
         updated = row_to_dict(row)
         return JSONResponse(status_code=202, content={"run": updated, "runtime": result, "stages": _stage_progress(updated)})
+
+@router.post("/api/runs/{run_id}/runtime/stop")
+def stop_runtime(run_id: int, request: Request = None):
+    """Stop a running run: kill its subprocess, mark it cancelled."""
+    with _conn(request) as conn:
+        run = _require_run_with_artifacts(conn, run_id)
+        status = str(run.get("status") or "").lower()
+        if status != "running":
+            return JSONResponse(
+                status_code=409,
+                content={"detail": f"Run is not running (status={status})", "run": run},
+            )
+        stopped = stop_run_process(run_id)
+        _record_run_event(
+            conn,
+            run_id,
+            "runtime_stop_requested",
+            {"process_stopped": stopped},
+            run["artifact_path"],
+        )
+        conn.commit()
+        row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+        return JSONResponse(
+            status_code=202,
+            content={"run": row_to_dict(row), "stopped": stopped, "stages": _stage_progress(row_to_dict(row))},
+        )
+
 
 @router.get("/api/runs/{run_id}/token-refresh")
 def get_token_refresh_status(run_id: int, request: Request = None):

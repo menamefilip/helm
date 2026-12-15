@@ -973,6 +973,8 @@
       const runtimePart = runtimePollRunId === run?.id ? ` · ${formatElapsed(Date.now() - runtimePollStartedAt)}` : '';
       subline.textContent = `${status.label}${runtimePart} · ${run?.mode || currentApiMode() || 'SOLO'} · ${tools} tools · ${actions} actions`;
     }
+    const stopBtn = document.querySelector('[data-stop-run]');
+    if (stopBtn) stopBtn.classList.toggle('is-hidden', !running);
   }
 
   function renderProgressPanel(events, run) {
@@ -1881,6 +1883,23 @@
   }
 
   function initLayoutControls() {
+    const stopRunBtn = document.querySelector('[data-stop-run]');
+    if (stopRunBtn) {
+      stopRunBtn.addEventListener('click', async () => {
+        const runId = lastConsoleRun?.id;
+        if (!runId) return;
+        stopRunBtn.disabled = true;
+        try {
+          await apiFetch(`/api/runs/${runId}/runtime/stop`, { method: 'POST' });
+          renderNoActiveRun('Stop sa odoslal — run sa ukončuje.');
+          await refreshLatestRun().catch(() => {});
+        } catch (error) {
+          renderNoActiveRun(`Stop zlyhal: ${error.message || error}`);
+        } finally {
+          stopRunBtn.disabled = false;
+        }
+      });
+    }
     const app = document.querySelector('.app');
     const workspaceToggle = document.querySelector('[data-toggle-project-workspace]');
     const projectPanelToggle = document.querySelector('[data-toggle-project-panel]');

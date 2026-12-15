@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-12-15 19:37:28
+Generated: 2026-12-15 19:48:43
 Project: HELM
 
 ## Backend Routes Detected
@@ -84,6 +84,7 @@ Project: HELM
 - `POST /api/runs/{run_id}/approve` — defined in `app/routes/runs.py`
 - `POST /api/runs/{run_id}/rerun-stage` — defined in `app/routes/runs.py`
 - `POST /api/runs/{run_id}/runtime/start` — defined in `app/routes/runs.py`
+- `POST /api/runs/{run_id}/runtime/stop` — defined in `app/routes/runs.py`
 - `GET /api/runs/{run_id}/token-refresh` — defined in `app/routes/runs.py`
 - `POST /api/runs/{run_id}/token-refresh/retry` — defined in `app/routes/runs.py`
 - `GET /health` — defined in `app/routes/settings.py`
@@ -152,6 +153,7 @@ Project: HELM
 - `/api/runs/{run_id}/live` — called from `app/routes/runs.py`
 - `/api/runs/{run_id}/rerun-stage` — called from `app/routes/runs.py`
 - `/api/runs/{run_id}/runtime/start` — called from `app/routes/runs.py`
+- `/api/runs/{run_id}/runtime/stop` — called from `app/routes/runs.py`
 - `/api/runs/{run_id}/stages` — called from `app/routes/runs.py`
 - `/api/runs/{run_id}/summary` — called from `app/routes/runs.py`
 - `/api/runs/{run_id}/team-workflow-template` — called from `app/routes/runs.py`

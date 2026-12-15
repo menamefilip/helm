@@ -33,6 +33,40 @@ from .workspace import append_event
 
 logger = logging.getLogger("helm")
 
+# Live runtime subprocesses by run_id, so POST /api/runs/{id}/stop can kill them.
+_active_processes: dict[int, subprocess.Popen] = {}
+_active_processes_lock = threading.Lock()
+
+
+def _register_active_process(run_id: int, proc: subprocess.Popen) -> None:
+    with _active_processes_lock:
+        _active_processes[int(run_id)] = proc
+
+
+def _unregister_active_process(run_id: int) -> None:
+    with _active_processes_lock:
+        _active_processes.pop(int(run_id), None)
+
+
+def stop_run_process(run_id: int) -> bool:
+    """Terminate the runtime subprocess for a run, if one is active."""
+    with _active_processes_lock:
+        proc = _active_processes.get(int(run_id))
+    if proc is None or proc.poll() is not None:
+        return False
+    try:
+        proc.terminate()
+    except OSError:
+        return False
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        try:
+            proc.kill()
+        except OSError:
+            pass
+    return True
+
 
 STAGE_SEQUENCE = ["input", "plan", "execute", "review", "final_output"]
 
@@ -420,7 +454,8 @@ def _execute_runtime_process(
             bufsize=1,
         )
     except OSError as exc:
-        return {"exit_code": None, "stdout": "", "stderr": str(exc), "timed_out": False}
+        return {"exit_code": None, "stdout": "", "stderr": str(exc), "timed_out": False, "cancelled": False}
+    _register_active_process(run_id, proc)
 
     def _drain_stderr() -> None:
         # Must run concurrently: stderr is a pipe with a ~64KB kernel buffer.
@@ -471,6 +506,7 @@ def _execute_runtime_process(
     except OSError as exc:
         stderr_chunks.append(str(exc))
     finally:
+        _unregister_active_process(run_id)
         watchdog.cancel()
         if sandbox_config_original is not None:
             try:
@@ -492,11 +528,13 @@ def _execute_runtime_process(
                     pass
 
     timed_out = timeout_flag[0]
+    cancelled = bool(proc.returncode not in (0, None) and not timed_out and "cancelled" in "".join(stderr_chunks).lower())
     return {
         "exit_code": None if timed_out else proc.returncode,
         "stdout": "".join(chunks),
         "stderr": "".join(stderr_chunks),
         "timed_out": timed_out,
+        "cancelled": cancelled,
     }
 
 
@@ -721,6 +759,21 @@ def _finalize_runtime_bridge(conn, run: dict, result: dict[str, object]) -> None
             sse_broadcaster.broadcast_sync("run_needs_attention", {
                 "run_id": run_id, "reason": assessment["reason"],
             })
+    elif result.get("cancelled"):
+        conn.execute(
+            "UPDATE runs SET status = ?, current_stage = ?, stage_status = ?, error = NULL, waiting_for_tokens = 0 WHERE id = ?",
+            ("cancelled", "execute", "done", run_id),
+        )
+        _record_run_event(
+            conn,
+            run_id,
+            "runtime_cancelled",
+            {"exit_code": result.get("exit_code"), "timed_out": result["timed_out"]},
+            str(artifact_path),
+        )
+        sse_broadcaster.broadcast_sync("run_cancelled", {
+            "run_id": run_id, "status": "cancelled",
+        })
     elif _is_token_exhaustion_error(result):
         refresh_seconds = _get_token_refresh_seconds(60)
         refresh_at = _seconds_from_now_iso(refresh_seconds)

@@ -307,6 +307,8 @@ def create_app(
 
     from .routes.settings import router as settings_router
     app.include_router(settings_router)
+    from .routes.everyday import router as everyday_router
+    app.include_router(everyday_router)
     from .routes.projects import router as projects_router
     app.include_router(projects_router)
     from .routes.runs import router as runs_router
@@ -434,45 +436,6 @@ def create_app(
                 include_recent_messages=include_recent_messages,
                 include_runs=include_runs,
             )
-
-
-    @app.get("/api/everyday")
-    def everyday_workspace():
-        with get_conn() as conn:
-            return _everyday_payload(conn)
-
-    @app.post("/api/everyday/items", status_code=201)
-    def create_everyday_item(body: EverydayItemCreate):
-        with get_conn() as conn:
-            if body.project_id is not None:
-                _require_project(conn, body.project_id)
-            if body.goal_id is not None:
-                _require_project_goal(conn, body.goal_id)
-            cur = conn.execute(
-                """
-                INSERT INTO everyday_items(title, body, kind, bucket, status, priority, project_id, goal_id, due_date)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (body.title, body.body, body.kind, body.bucket, body.status, body.priority, body.project_id, body.goal_id, body.due_date),
-            )
-            return _everyday_item_to_dict(conn.execute(_EVERYDAY_SELECT + " WHERE everyday_items.id = ?", (cur.lastrowid,)).fetchone())
-
-    @app.patch("/api/everyday/items/{item_id}")
-    def update_everyday_item(item_id: int, body: EverydayItemUpdate):
-        fields = {key: value for key, value in body.model_dump(exclude_unset=True).items()}
-        if not fields:
-            raise HTTPException(status_code=400, detail="No item updates provided")
-        with get_conn() as conn:
-            existing = conn.execute("SELECT id FROM everyday_items WHERE id = ?", (item_id,)).fetchone()
-            if existing is None:
-                raise HTTPException(status_code=404, detail="Everyday item not found")
-            if "project_id" in fields and fields["project_id"] is not None:
-                _require_project(conn, fields["project_id"])
-            if "goal_id" in fields and fields["goal_id"] is not None:
-                _require_project_goal(conn, fields["goal_id"])
-            assignments = ", ".join(f"{key} = ?" for key in fields) + ", updated_at = CURRENT_TIMESTAMP"
-            conn.execute(f"UPDATE everyday_items SET {assignments} WHERE id = ?", (*fields.values(), item_id))
-            return _everyday_item_to_dict(conn.execute(_EVERYDAY_SELECT + " WHERE everyday_items.id = ?", (item_id,)).fetchone())
 
 
     @app.get("/api/memory")

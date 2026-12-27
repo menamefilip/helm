@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-12-27 14:49:52
+Generated: 2026-12-27 14:54:30
 Project: HELM
 
 ## Backend Routes Detected
@@ -12,9 +12,6 @@ Project: HELM
 - `GET /api/state` — defined in `app/main.py`
 - `GET /api/chats/{chat_id}/context-meter` — defined in `app/main.py`
 - `GET /api/chats/{chat_id}/context-packet` — defined in `app/main.py`
-- `GET /api/everyday` — defined in `app/main.py`
-- `POST /api/everyday/items` — defined in `app/main.py`
-- `PATCH /api/everyday/items/{item_id}` — defined in `app/main.py`
 - `GET /api/memory` — defined in `app/main.py`
 - `POST /api/memory` — defined in `app/main.py`
 - `PATCH /api/memory/{memory_id}` — defined in `app/main.py`
@@ -39,6 +36,9 @@ Project: HELM
 - `GET /api/chats/{chat_id}/runs/latest` — defined in `app/main.py`
 - `POST /api/context/classify` — defined in `app/main.py`
 - `GET /api/context/tier-stats` — defined in `app/main.py`
+- `GET /api/everyday` — defined in `app/routes/everyday.py`
+- `POST /api/everyday/items` — defined in `app/routes/everyday.py`
+- `PATCH /api/everyday/items/{item_id}` — defined in `app/routes/everyday.py`
 - `GET /api/goals/visions` — defined in `app/routes/goals.py`
 - `POST /api/goals/visions` — defined in `app/routes/goals.py`
 - `PATCH /api/goals/visions/{vision_id}` — defined in `app/routes/goals.py`
@@ -103,9 +103,6 @@ Project: HELM
 - `/api/context/classify` — called from `app/main.py`
 - `/api/context/tier-stats` — called from `app/main.py`
 - `/api/events/stream` — called from `app/main.py`
-- `/api/everyday` — called from `app/main.py`
-- `/api/everyday/items` — called from `app/main.py`
-- `/api/everyday/items/{item_id}` — called from `app/main.py`
 - `/api/memory` — called from `app/main.py`
 - `/api/memory/{memory_id}` — called from `app/main.py`
 - `/api/state` — called from `app/main.py`
@@ -119,6 +116,9 @@ Project: HELM
 - `/api/telegram/outbox/{outbox_id}` — called from `app/main.py`
 - `/api/telegram/sync` — called from `app/main.py`
 - `/api/telegram/sync/settings` — called from `app/main.py`
+- `/api/everyday` — called from `app/routes/everyday.py`
+- `/api/everyday/items` — called from `app/routes/everyday.py`
+- `/api/everyday/items/{item_id}` — called from `app/routes/everyday.py`
 - `/api/daily-plan/items/{item_id}` — called from `app/routes/goals.py`
 - `/api/daily-plan/{date}` — called from `app/routes/goals.py`
 - `/api/daily-plan/{date}/items` — called from `app/routes/goals.py`

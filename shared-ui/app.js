@@ -2230,14 +2230,21 @@
     } catch (_) {}
     if (leftResizer) {
       let leftDragging = false;
+      let leftDragMoved = false;
+      // Double-click snaps between rail and default width (VS Code parity).
+      leftResizer.addEventListener('dblclick', () => {
+        applyLeftWidth(app.classList.contains('left-collapsed') ? 260 : LEFT_MIN);
+      });
       leftResizer.addEventListener('pointerdown', event => {
         leftDragging = true;
+        leftDragMoved = false;
         leftResizer.classList.add('is-dragging');
         leftResizer.setPointerCapture?.(event.pointerId);
         event.preventDefault();
       });
       window.addEventListener('pointermove', event => {
         if (!leftDragging) return;
+        leftDragMoved = true;
         applyLeftWidth(event.clientX - 26);
       });
       window.addEventListener('pointerup', () => {

@@ -198,19 +198,17 @@
     if (!project) return;
     // Re-selecting the same project must not drop the open chat: nulling it
     // here made every later prompt create a duplicate chat ("the first clone").
-    const switchingProject = activeProject && project.id !== activeProject.id;
-    const keptChat = activeProject && project.id === activeProject.id && activeChat
-      ? (project.chats || []).find(chat => chat.id === activeChat.id) || null
-      : null;
-    activeProject = project;
-    if (keptChat) activeChat = keptChat;
-    else {
+    // No list lookup: a stale hydrate payload may not contain the chat yet.
+    const switchingProject = Boolean(activeProject) && project.id !== activeProject.id;
+    const keepChat = Boolean(activeProject) && project.id === activeProject.id && Boolean(activeChat);
+    if (!keepChat) {
       activeChat = null; activeMessages = []; activeRun = null;
       // Only drop the remembered chat when the user actually switched projects:
       // hydrateState calls selectProject on load with activeProject === null,
       // and wiping the key there defeated reload restore.
       if (switchingProject) { try { localStorage.removeItem('helm.activeChatId'); } catch (_) {} }
     }
+    activeProject = project;
     document.querySelectorAll('[data-project-list] .project').forEach(node => node.classList.remove('active'));
     const activeName = document.querySelector('[data-active-project-name]');
     if (activeName) activeName.textContent = project.name || project.slug;
@@ -1632,11 +1630,16 @@
     return String(value ?? '').replace(/[&<>'"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[char]));
   }
 
+  let hydrateRequestId = 0;
   async function hydrateState(mode = currentUiMode, preferredProjectSlug = null, preferredChatId = null) {
+    const requestId = ++hydrateRequestId;
     const apiMode = UI_MODE_TO_API[normalizeMode(mode)] || 'work';
     const response = await fetch(`/api/state?mode=${encodeURIComponent(apiMode)}`);
     if (!response.ok) throw new Error('State API unavailable');
     const state = await response.json();
+    // Drops stale responses: deletes/mode switches fire concurrent hydrates, and
+    // an old payload arriving late wiped the just-selected chat (clone bug).
+    if (requestId !== hydrateRequestId) return null;
     const projectList = document.querySelector('[data-project-list]');
     if (projectList) {
       const title = projectList.querySelector('.section-title-row') || projectList.querySelector('.section-title');

@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-12-27 14:54:30
+Generated: 2026-12-27 15:01:11
 Project: HELM
 
 ## Backend Routes Detected
@@ -12,9 +12,6 @@ Project: HELM
 - `GET /api/state` — defined in `app/main.py`
 - `GET /api/chats/{chat_id}/context-meter` — defined in `app/main.py`
 - `GET /api/chats/{chat_id}/context-packet` — defined in `app/main.py`
-- `GET /api/memory` — defined in `app/main.py`
-- `POST /api/memory` — defined in `app/main.py`
-- `PATCH /api/memory/{memory_id}` — defined in `app/main.py`
 - `GET /api/telegram/sync` — defined in `app/main.py`
 - `PATCH /api/telegram/sync/settings` — defined in `app/main.py`
 - `GET /api/telegram/inbox` — defined in `app/main.py`
@@ -46,6 +43,9 @@ Project: HELM
 - `PUT /api/daily-plan/{date}` — defined in `app/routes/goals.py`
 - `POST /api/daily-plan/{date}/items` — defined in `app/routes/goals.py`
 - `PATCH /api/daily-plan/items/{item_id}` — defined in `app/routes/goals.py`
+- `GET /api/memory` — defined in `app/routes/memory.py`
+- `POST /api/memory` — defined in `app/routes/memory.py`
+- `PATCH /api/memory/{memory_id}` — defined in `app/routes/memory.py`
 - `POST /api/projects` — defined in `app/routes/projects.py`
 - `PUT /api/projects/{project_id}/source-root` — defined in `app/routes/projects.py`
 - `POST /api/projects/{project_id}/chats` — defined in `app/routes/projects.py`
@@ -103,8 +103,6 @@ Project: HELM
 - `/api/context/classify` — called from `app/main.py`
 - `/api/context/tier-stats` — called from `app/main.py`
 - `/api/events/stream` — called from `app/main.py`
-- `/api/memory` — called from `app/main.py`
-- `/api/memory/{memory_id}` — called from `app/main.py`
 - `/api/state` — called from `app/main.py`
 - `/api/team-workflows/{workflow_id}/steps` — called from `app/main.py`
 - `/api/team-workflows/{workflow_id}/steps/{step_id}` — called from `app/main.py`
@@ -124,6 +122,8 @@ Project: HELM
 - `/api/daily-plan/{date}/items` — called from `app/routes/goals.py`
 - `/api/goals/visions` — called from `app/routes/goals.py`
 - `/api/goals/visions/{vision_id}` — called from `app/routes/goals.py`
+- `/api/memory` — called from `app/routes/memory.py`
+- `/api/memory/{memory_id}` — called from `app/routes/memory.py`
 - `/api/projects` — called from `app/routes/projects.py`
 - `/api/projects/open` — called from `app/routes/projects.py`
 - `/api/projects/{project_id}` — called from `app/routes/projects.py`

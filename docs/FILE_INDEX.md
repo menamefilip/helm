@@ -1,6 +1,6 @@
 # FILE_INDEX
 
-Generated: 2026-12-27 15:20:39
+Generated: 2026-12-27 16:17:29
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -41,7 +41,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `HELM_ROADMAP.md` — 12 lines; 595 bytes
 - `README.md` — 69 lines; 3000 bytes; notes: database-related
 - `docs/ARCHITECTURE.md` — 37 lines; 1679 bytes; notes: database-related
-- `docs/CODE_INDEX.md` — 307 lines; 14980 bytes
+- `docs/CODE_INDEX.md` — 307 lines; 14981 bytes
 - `docs/DEV_LIVE_SPLIT.md` — 67 lines; 3612 bytes; notes: database-related
 - `docs/DEV_VERIFICATION_WORKFLOW.md` — 54 lines; 3166 bytes
 - `docs/HELM_GLOSSARY.md` — 37 lines; 3449 bytes; notes: database-related
@@ -63,7 +63,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 
 - `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — 24 lines; 1240 bytes
 - `/home/filip/ObsidianVault/helm/ui/index.html` — 281 lines; 14620 bytes
-- `shared-ui/app.js` — 2316 lines; 108664 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/app.js` — 2338 lines; 110013 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `shared-ui/index.html` — 281 lines; 14620 bytes
 - `shared-ui/styles.css` — 2312 lines; 71677 bytes
 

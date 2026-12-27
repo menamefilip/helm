@@ -196,7 +196,21 @@
 
   function selectProject(project) {
     if (!project) return;
-    activeProject = project; activeChat = null; activeMessages = []; activeRun = null;
+    // Re-selecting the same project must not drop the open chat: nulling it
+    // here made every later prompt create a duplicate chat ("the first clone").
+    const switchingProject = activeProject && project.id !== activeProject.id;
+    const keptChat = activeProject && project.id === activeProject.id && activeChat
+      ? (project.chats || []).find(chat => chat.id === activeChat.id) || null
+      : null;
+    activeProject = project;
+    if (keptChat) activeChat = keptChat;
+    else {
+      activeChat = null; activeMessages = []; activeRun = null;
+      // Only drop the remembered chat when the user actually switched projects:
+      // hydrateState calls selectProject on load with activeProject === null,
+      // and wiping the key there defeated reload restore.
+      if (switchingProject) { try { localStorage.removeItem('helm.activeChatId'); } catch (_) {} }
+    }
     document.querySelectorAll('[data-project-list] .project').forEach(node => node.classList.remove('active'));
     const activeName = document.querySelector('[data-active-project-name]');
     if (activeName) activeName.textContent = project.name || project.slug;
@@ -212,6 +226,7 @@
   function selectChat(chat, { skipMessages = false } = {}) {
     if (!chat) return;
     activeChat = chat; activeMessages = [];
+    try { localStorage.setItem('helm.activeChatId', String(chat.id)); } catch (_) {}
     if (chat?.mode) setMode(chat.mode);
     renderChats(activeProject); updateChatHeader();
     if (!skipMessages) refreshMessages().catch(() => renderChatMessages([], 'Správy sa nepodarilo načítať.'));
@@ -1370,6 +1385,7 @@
       if (!targetChat) targetChat = await createChatForPrompt(prompt);
       if (!targetChat) throw new Error('Nový chat sa nepodarilo vytvoriť.');
       activeChat = targetChat;
+      try { localStorage.setItem('helm.activeChatId', String(targetChat.id)); } catch (_) {}
       chatId = targetChat.id;
       if (input) { input.value = ''; input.style.height = 'auto'; }
       setWorkspaceView('chat'); appendLocalMessage('user', prompt);
@@ -1650,6 +1666,12 @@
     if (preferredChatId) {
       nextChat = (nextProject.chats || []).find(chat => chat.id === preferredChatId) || null;
       if (nextChat) selectChat(nextChat, { skipMessages: true });
+    } else {
+      // Restore the chat that was open before the reload/mode hydrate,
+      // otherwise the next prompt silently creates a new chat.
+      const savedId = Number(localStorage.getItem('helm.activeChatId'));
+      const savedChat = savedId ? (nextProject.chats || []).find(chat => chat.id === savedId) || null : null;
+      if (savedChat) selectChat(savedChat);
     }
     return nextChat;
   }

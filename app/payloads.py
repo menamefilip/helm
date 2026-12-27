@@ -295,3 +295,30 @@ def _validate_project_file_path(project: dict, path: str, kind: str) -> str:
     if candidate != root and root not in candidate.parents:
         raise HTTPException(status_code=400, detail="Invalid project file path")
     return candidate.relative_to(root).as_posix()
+
+
+def _validate_iso_date(value: str) -> str:
+    from datetime import date
+
+    try:
+        date.fromisoformat(value or "")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Date must use YYYY-MM-DD")
+    return value
+
+
+def _get_or_create_daily_plan(conn, date: str) -> dict:
+    row = conn.execute("SELECT * FROM daily_plans WHERE date = ?", (date,)).fetchone()
+    if row is None:
+        cur = conn.execute("INSERT INTO daily_plans(date) VALUES (?)", (date,))
+        row = conn.execute("SELECT * FROM daily_plans WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return row_to_dict(row)
+
+
+def _validate_daily_plan_links(conn, goal_id: int | None, everyday_item_id: int | None) -> None:
+    if goal_id is not None:
+        _require_project_goal(conn, goal_id)
+    if everyday_item_id is not None:
+        row = conn.execute("SELECT id FROM everyday_items WHERE id = ?", (everyday_item_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Everyday item not found")

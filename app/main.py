@@ -43,6 +43,7 @@ from .git_tools import (
 )
 from .payloads import (
     _DAILY_PLAN_ITEM_SELECT,
+    _validate_iso_date,
     _EVERYDAY_SELECT,
     _GOAL_SELECT,
     _app_setting,
@@ -310,6 +311,8 @@ def create_app(
     app.include_router(projects_router)
     from .routes.runs import router as runs_router
     app.include_router(runs_router)
+    from .routes.goals import router as goals_router
+    app.include_router(goals_router)
 
     def get_conn():
         return connect(app.state.db_path)
@@ -403,7 +406,6 @@ def create_app(
         }
 
 
-
     @app.get("/api/chats/{chat_id}/context-meter")
     def chat_context_meter(chat_id: int):
         with get_conn() as conn:
@@ -433,78 +435,6 @@ def create_app(
                 include_runs=include_runs,
             )
 
-    @app.get("/api/goals/visions")
-    def list_goal_visions():
-        with get_conn() as conn:
-            return {"visions": [row_to_dict(row) for row in conn.execute("SELECT * FROM goal_visions ORDER BY id")]}
-
-    @app.post("/api/goals/visions", status_code=201)
-    def create_goal_vision(body: GoalVisionCreate):
-        with get_conn() as conn:
-            cur = conn.execute(
-                "INSERT INTO goal_visions(title, body, status) VALUES (?, ?, ?)",
-                (body.title.strip(), body.body, body.status),
-            )
-            return row_to_dict(conn.execute("SELECT * FROM goal_visions WHERE id = ?", (cur.lastrowid,)).fetchone())
-
-    @app.patch("/api/goals/visions/{vision_id}")
-    def update_goal_vision(vision_id: int, body: GoalVisionUpdate):
-        fields = {key: value for key, value in body.model_dump(exclude_unset=True).items()}
-        if not fields:
-            raise HTTPException(status_code=400, detail="No vision updates provided")
-        with get_conn() as conn:
-            _require_goal_vision(conn, vision_id)
-            assignments = ", ".join(f"{key} = ?" for key in fields) + ", updated_at = CURRENT_TIMESTAMP"
-            conn.execute(f"UPDATE goal_visions SET {assignments} WHERE id = ?", (*fields.values(), vision_id))
-            return row_to_dict(conn.execute("SELECT * FROM goal_visions WHERE id = ?", (vision_id,)).fetchone())
-
-    @app.get("/api/daily-plan/{date}")
-    def get_daily_plan(date: str):
-        date = _validate_iso_date(date)
-        with get_conn() as conn:
-            plan = _get_or_create_daily_plan(conn, date)
-            return _daily_plan_payload(conn, plan)
-
-    @app.put("/api/daily-plan/{date}")
-    def upsert_daily_plan(date: str, body: DailyPlanUpdate):
-        date = _validate_iso_date(date)
-        with get_conn() as conn:
-            plan = _get_or_create_daily_plan(conn, date)
-            conn.execute(
-                "UPDATE daily_plans SET focus = ?, notes = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-                (body.focus, body.notes, plan["id"]),
-            )
-            return row_to_dict(conn.execute("SELECT * FROM daily_plans WHERE id = ?", (plan["id"],)).fetchone())
-
-    @app.post("/api/daily-plan/{date}/items", status_code=201)
-    def create_daily_plan_item(date: str, body: DailyPlanItemCreate):
-        date = _validate_iso_date(date)
-        with get_conn() as conn:
-            plan = _get_or_create_daily_plan(conn, date)
-            _validate_daily_plan_links(conn, body.goal_id, body.everyday_item_id)
-            cur = conn.execute(
-                """
-                INSERT INTO daily_plan_items(daily_plan_id, everyday_item_id, goal_id, title, status, sort_order)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                (plan["id"], body.everyday_item_id, body.goal_id, body.title.strip(), body.status, body.sort_order),
-            )
-            return _daily_plan_item_to_dict(conn.execute(_DAILY_PLAN_ITEM_SELECT + " WHERE daily_plan_items.id = ?", (cur.lastrowid,)).fetchone())
-
-    @app.patch("/api/daily-plan/items/{item_id}")
-    def update_daily_plan_item(item_id: int, body: DailyPlanItemUpdate):
-        fields = {key: value for key, value in body.model_dump(exclude_unset=True).items()}
-        _reject_null_fields(fields, {"title", "status", "sort_order"})
-        if not fields:
-            raise HTTPException(status_code=400, detail="No daily plan item updates provided")
-        with get_conn() as conn:
-            existing = conn.execute("SELECT id FROM daily_plan_items WHERE id = ?", (item_id,)).fetchone()
-            if existing is None:
-                raise HTTPException(status_code=404, detail="Daily plan item not found")
-            _validate_daily_plan_links(conn, fields.get("goal_id"), fields.get("everyday_item_id"))
-            assignments = ", ".join(f"{key} = ?" for key in fields) + ", updated_at = CURRENT_TIMESTAMP"
-            conn.execute(f"UPDATE daily_plan_items SET {assignments} WHERE id = ?", (*fields.values(), item_id))
-            return _daily_plan_item_to_dict(conn.execute(_DAILY_PLAN_ITEM_SELECT + " WHERE daily_plan_items.id = ?", (item_id,)).fetchone())
 
     @app.get("/api/everyday")
     def everyday_workspace():
@@ -618,7 +548,6 @@ def create_app(
             assignments.append("updated_at = CURRENT_TIMESTAMP")
             conn.execute(f"UPDATE memory_items SET {', '.join(assignments)} WHERE id = ?", (*values, memory_id))
             return _memory_item_to_dict(conn.execute("SELECT * FROM memory_items WHERE id = ?", (memory_id,)).fetchone())
-
 
 
     @app.get("/api/telegram/sync")
@@ -784,10 +713,6 @@ def create_app(
             return _telegram_outbox_to_dict(conn.execute("SELECT * FROM telegram_outbox WHERE id = ?", (outbox_id,)).fetchone())
 
 
-
-
-
-
     @app.get("/api/browse")
     def browse_directory(path: str | None = None):
         """List subdirectories of a given path (restricted to home dir for security)."""
@@ -812,16 +737,6 @@ def create_app(
             return {"path": str(target), "parent": str(target.parent) if str(target.parent) != str(target) else None, "directories": directories}
         except PermissionError:
             raise HTTPException(status_code=403, detail="Prístup zamietnutý")
-
-
-
-
-
-
-
-
-
-
 
 
     @app.post("/api/team-workflows/{workflow_id}/steps", status_code=201)
@@ -998,12 +913,6 @@ def create_app(
                 "agent_status": step["agent_status"],
                 "agent_goal": step["agent_goal"],
             }
-
-
-
-
-
-
 
 
     def _create_run_for_chat(conn, chat_id: int, prompt: str, explicit_permission: bool = False, context_tier: str | None = None) -> dict:
@@ -1229,16 +1138,6 @@ def create_app(
             return {"run": row_to_dict(row) if row else None}
 
 
-
-
-
-
-
-
-
-
-
-
     @app.post("/api/context/classify")
     def classify_context(body: ContextClassifyRequest):
         """Preview which context tier a prompt would get. Used by the UI badge.
@@ -1293,14 +1192,6 @@ def create_app(
         }
 
 
-
-
-
-
-
-
-
-
     @app.on_event("startup")
     def _start_token_refresh_monitor() -> None:
         if os.getenv("HELM_TOKEN_AUTO_RESUME", "0") in {"1", "true", "True", "on"}:
@@ -1323,65 +1214,8 @@ def _require_chat(conn, chat_id: int) -> dict:
     return row_to_dict(row)
 
 
-
-
-
-
-
-
-def _validate_iso_date(value: str) -> str:
-    from datetime import date
-
-    try:
-        date.fromisoformat(value or "")
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Date must use YYYY-MM-DD")
-    return value
-
-
-
-
-
-
-
-
-
-
-
-
-def _get_or_create_daily_plan(conn, date: str) -> dict:
-    row = conn.execute("SELECT * FROM daily_plans WHERE date = ?", (date,)).fetchone()
-    if row is None:
-        cur = conn.execute("INSERT INTO daily_plans(date) VALUES (?)", (date,))
-        row = conn.execute("SELECT * FROM daily_plans WHERE id = ?", (cur.lastrowid,)).fetchone()
-    return row_to_dict(row)
-
-
-def _validate_daily_plan_links(conn, goal_id: int | None, everyday_item_id: int | None) -> None:
-    if goal_id is not None:
-        _require_project_goal(conn, goal_id)
-    if everyday_item_id is not None:
-        row = conn.execute("SELECT id FROM everyday_items WHERE id = ?", (everyday_item_id,)).fetchone()
-        if row is None:
-            raise HTTPException(status_code=404, detail="Everyday item not found")
-
-
-
-
-
-
-
-
-
-
 TELEGRAM_INBOX_STATUSES = {"new", "triaged", "captured", "routed", "archived"}
 TELEGRAM_OUTBOX_STATUSES = {"draft", "ready", "cancelled", "archived"}
-
-
-
-
-
-
 
 
 def _require_telegram_inbox(conn, inbox_id: int) -> dict:
@@ -1398,10 +1232,6 @@ def _require_telegram_outbox(conn, outbox_id: int) -> dict:
     return row_to_dict(row)
 
 
-
-
-
-
 def _require_memory_item(conn, memory_id: int) -> dict:
     row = conn.execute("SELECT * FROM memory_items WHERE id = ?", (memory_id,)).fetchone()
     if row is None:
@@ -1416,10 +1246,6 @@ def _validate_memory_links(conn, project_id: int | None, chat_id: int | None) ->
         raise HTTPException(status_code=400, detail="Chat must belong to selected project")
 
 
-
-
-
-
 def _require_team_workflow(conn, workflow_id: int) -> dict:
     row = conn.execute("SELECT * FROM team_workflows WHERE id = ?", (workflow_id,)).fetchone()
     if row is None:
@@ -1432,7 +1258,6 @@ def _require_team_workflow_step(conn, workflow_id: int, step_id: int) -> dict:
     if row is None:
         raise HTTPException(status_code=404, detail="Team workflow step not found")
     return row_to_dict(row)
-
 
 
 def _normalize_project_roots(conn, workspace_root: Path) -> None:
@@ -1451,62 +1276,6 @@ def _normalize_project_roots(conn, workspace_root: Path) -> None:
             continue
         new_root = create_project_workspace(workspace_root, project["slug"], project["name"], project["mode_default"])
         conn.execute("UPDATE projects SET root_path = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (str(new_root), project["id"]))
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 def _token_refresh_monitor(db_path: Path, runtime_command: tuple[str, ...], interval_seconds: int = 30) -> None:
@@ -1561,37 +1330,8 @@ def _process_token_refresh_waiters(db_path: Path, runtime_command: tuple[str, ..
                     pass
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 # Signals that a run touched the outside world. Filip's standing rule is that
 # external actions always need explicit approval, so these never auto-complete.
-
-
-
-
-
-
-
-
-
-
 
 
 # Values under these keys routinely carry secrets (API keys in shell commands,
@@ -1650,41 +1390,6 @@ def _workspace_entries(root: Path, target: Path, depth: int) -> list[dict[str, o
 
     walk(target, 1)
     return entries
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 app = create_app()

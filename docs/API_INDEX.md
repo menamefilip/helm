@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-12-15 20:32:23
+Generated: 2026-12-27 14:49:52
 Project: HELM
 
 ## Backend Routes Detected
@@ -12,13 +12,6 @@ Project: HELM
 - `GET /api/state` — defined in `app/main.py`
 - `GET /api/chats/{chat_id}/context-meter` — defined in `app/main.py`
 - `GET /api/chats/{chat_id}/context-packet` — defined in `app/main.py`
-- `GET /api/goals/visions` — defined in `app/main.py`
-- `POST /api/goals/visions` — defined in `app/main.py`
-- `PATCH /api/goals/visions/{vision_id}` — defined in `app/main.py`
-- `GET /api/daily-plan/{date}` — defined in `app/main.py`
-- `PUT /api/daily-plan/{date}` — defined in `app/main.py`
-- `POST /api/daily-plan/{date}/items` — defined in `app/main.py`
-- `PATCH /api/daily-plan/items/{item_id}` — defined in `app/main.py`
 - `GET /api/everyday` — defined in `app/main.py`
 - `POST /api/everyday/items` — defined in `app/main.py`
 - `PATCH /api/everyday/items/{item_id}` — defined in `app/main.py`
@@ -46,6 +39,13 @@ Project: HELM
 - `GET /api/chats/{chat_id}/runs/latest` — defined in `app/main.py`
 - `POST /api/context/classify` — defined in `app/main.py`
 - `GET /api/context/tier-stats` — defined in `app/main.py`
+- `GET /api/goals/visions` — defined in `app/routes/goals.py`
+- `POST /api/goals/visions` — defined in `app/routes/goals.py`
+- `PATCH /api/goals/visions/{vision_id}` — defined in `app/routes/goals.py`
+- `GET /api/daily-plan/{date}` — defined in `app/routes/goals.py`
+- `PUT /api/daily-plan/{date}` — defined in `app/routes/goals.py`
+- `POST /api/daily-plan/{date}/items` — defined in `app/routes/goals.py`
+- `PATCH /api/daily-plan/items/{item_id}` — defined in `app/routes/goals.py`
 - `POST /api/projects` — defined in `app/routes/projects.py`
 - `PUT /api/projects/{project_id}/source-root` — defined in `app/routes/projects.py`
 - `POST /api/projects/{project_id}/chats` — defined in `app/routes/projects.py`
@@ -102,15 +102,10 @@ Project: HELM
 - `/api/chats/{chat_id}/runs/latest` — called from `app/main.py`
 - `/api/context/classify` — called from `app/main.py`
 - `/api/context/tier-stats` — called from `app/main.py`
-- `/api/daily-plan/items/{item_id}` — called from `app/main.py`
-- `/api/daily-plan/{date}` — called from `app/main.py`
-- `/api/daily-plan/{date}/items` — called from `app/main.py`
 - `/api/events/stream` — called from `app/main.py`
 - `/api/everyday` — called from `app/main.py`
 - `/api/everyday/items` — called from `app/main.py`
 - `/api/everyday/items/{item_id}` — called from `app/main.py`
-- `/api/goals/visions` — called from `app/main.py`
-- `/api/goals/visions/{vision_id}` — called from `app/main.py`
 - `/api/memory` — called from `app/main.py`
 - `/api/memory/{memory_id}` — called from `app/main.py`
 - `/api/state` — called from `app/main.py`
@@ -124,6 +119,11 @@ Project: HELM
 - `/api/telegram/outbox/{outbox_id}` — called from `app/main.py`
 - `/api/telegram/sync` — called from `app/main.py`
 - `/api/telegram/sync/settings` — called from `app/main.py`
+- `/api/daily-plan/items/{item_id}` — called from `app/routes/goals.py`
+- `/api/daily-plan/{date}` — called from `app/routes/goals.py`
+- `/api/daily-plan/{date}/items` — called from `app/routes/goals.py`
+- `/api/goals/visions` — called from `app/routes/goals.py`
+- `/api/goals/visions/{vision_id}` — called from `app/routes/goals.py`
 - `/api/projects` — called from `app/routes/projects.py`
 - `/api/projects/open` — called from `app/routes/projects.py`
 - `/api/projects/{project_id}` — called from `app/routes/projects.py`

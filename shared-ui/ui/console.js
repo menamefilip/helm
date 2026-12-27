@@ -1,0 +1,347 @@
+  async function refreshLatestRun() {
+    if (window.location.protocol === 'file:' || !activeChat) return renderNoActiveRun();
+    const chatId = activeChat.id;
+    const latest = await apiFetch(`/api/chats/${chatId}/runs/latest`);
+    if (!activeChat || activeChat.id !== chatId) return;
+    if (!latest.run) { renderNoActiveRun(); return null; }
+    try {
+      const stageResponse = await apiFetch(`/api/runs/${latest.run.id}/stages`);
+      activeRunStages = stageResponse.stages || [];
+      if (stageResponse.run) latest.run = stageResponse.run;
+    } catch (_) {}
+    if (!activeChat || activeChat.id !== chatId) return null;
+    try {
+      const eventResponse = await apiFetch(`/api/runs/${latest.run.id}/events`);
+      if (!activeChat || activeChat.id !== chatId) return null;
+      renderRunEvents(eventResponse.events || [], latest.run);
+    } catch (_) {
+      if (!activeChat || activeChat.id !== chatId) return null;
+      renderRunEvents([], latest.run);
+    }
+    if (!activeChat || activeChat.id !== chatId) return null;
+    activeRun = latest.run;
+    refreshTelegramSyncPanel().catch(() => {});
+    const liveStatus = String(latest.run.status || '');
+    if (liveStatus === 'running' || liveStatus === 'queued') { startLiveProgressPolling(); }
+    else { stopLiveProgressPolling(); }
+    return latest.run;
+  }
+  function renderRunEvents(events, run = null) {
+    const useDemo = new URLSearchParams(window.location.search).has('consoleDemo');
+    const rawEvents = useDemo ? DEMO_CONSOLE_EVENTS : (Array.isArray(events) ? events : []);
+    const normalized = rawEvents.map(event => ({
+      ...event, payload: event?.payload || safeParsePayload(event?.payload_json)
+    }));
+    const displayRun = useDemo ? { id: 'demo', status: 'completed', mode: 'SOLO+CRITIC', prompt: 'Session health protocol' } : run;
+    lastConsoleEvents = normalized; lastConsoleRun = displayRun;
+    renderHeaderStatus(normalized, displayRun);
+    renderToolbox(normalized, displayRun);
+    renderProgressPanel(normalized, displayRun);
+    applyConsoleMode();
+  }
+  function applyConsoleMode() {
+    const mode = consoleMode === 'expert' ? 'expert' : 'basic';
+    const panel = document.querySelector('[data-agent-console]');
+    if (panel) {
+      panel.classList.toggle('is-console-basic', mode === 'basic');
+      panel.classList.toggle('is-console-expert', mode === 'expert');
+    }
+    document.querySelectorAll('[data-console-mode]').forEach(button => {
+      const active = button.dataset.consoleMode === mode;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-console-basic-only]').forEach(node => node.classList.toggle('is-hidden', mode !== 'basic'));
+    document.querySelectorAll('[data-console-expert-only]').forEach(node => node.classList.toggle('is-hidden', mode !== 'expert'));
+    applyConsoleActivityTab();
+  }
+  const ACTIVITY_TABS = ['tools', 'actions', 'terminal', 'thinking', 'diff'];
+  const ACTIVITY_TAB_TITLES = { tools: 'Tools', actions: 'Actions', terminal: 'Terminal', thinking: 'Thinking', diff: 'Diff' };
+
+  function normalizeActivityTab(tab) {
+    return ACTIVITY_TABS.includes(tab) ? tab : 'tools';
+  }
+
+  function applyConsoleActivityTab() {
+    consoleActivityTab = normalizeActivityTab(consoleActivityTab);
+    document.querySelectorAll('[data-console-activity-tab]').forEach(button => {
+      const active = button.dataset.consoleActivityTab === consoleActivityTab;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    const title = document.querySelector('[data-activity-title]');
+    if (title) title.textContent = ACTIVITY_TAB_TITLES[consoleActivityTab] || 'Tools';
+    const isTerminal = consoleActivityTab === 'terminal';
+    const isDiff = consoleActivityTab === 'diff';
+    const feed = document.querySelector('[data-activity-feed]');
+    const terminal = document.querySelector('[data-terminal-output]');
+    if (feed) feed.hidden = isTerminal || isDiff;
+    if (terminal) terminal.hidden = !isTerminal;
+    if (isTerminal) { setupTerminalScrollTracking(); refreshTerminalOutput().catch(() => {}); }
+    if (isDiff) { refreshDiffOutput().catch(() => {}); }
+    syncTerminalPolling();
+  }
+  document.addEventListener('click', async event => {
+    const btn = event.target.closest('[data-run-undo]');
+    if (!btn) return;
+    const runId = btn.dataset.runUndo;
+    btn.disabled = true;
+    try {
+      const res = await fetch(`/api/runs/${encodeURIComponent(runId)}/undo`, { method: 'POST' });
+      if (!res.ok) throw new Error(await res.text());
+      await refreshDiffOutput();
+    } catch (error) {
+      btn.textContent = `Undo zlyhal: ${String(error.message || error).slice(0, 80)}`;
+    }
+  });
+  function setConsoleActivityTab(tab) {
+    consoleActivityTab = normalizeActivityTab(tab);
+    selectedConsoleEventKey = '';
+    localStorage.setItem('helm-console-activity-tab', consoleActivityTab);
+    renderRunEvents(lastConsoleEvents, lastConsoleRun);
+    applyConsoleActivityTab();
+  }
+
+  // ── M18b/M24: terminal tail ──────────────────────────────────────────
+  let terminalPollTimer = null;
+  let terminalUserScrolled = false;
+
+  function renderTerminalOutput(data) {
+    const target = document.querySelector('[data-terminal-output]');
+    if (!target) return;
+    const output = (data && data.output) || '';
+    const stderr = (data && data.stderr_tail) || '';
+    const status = (data && data.status) || '';
+
+    // Build output: stdout first, then stderr (if any), then status line
+    let content = '';
+    if (!output.trim() && !stderr.trim()) {
+      content = status === 'running' ? 'Run beží, ziatil bez výstupu…' : 'Žiadny runtime výstup.';
+    } else {
+      const meta = data && data.truncated
+        ? `— posledných ${data.line_count} z ${data.total_lines} riadkov —\n`
+        : '';
+      content = meta + output;
+      if (stderr.trim()) {
+        content += `\n── stderr ──\n${stderr}`;
+      }
+      // Status line for completed/failed runs
+      if (status && status !== 'running' && status !== 'queued') {
+        content += `\n── run ${status} ──`;
+      }
+    }
+
+    target.textContent = content;
+
+    // Auto-scroll to bottom unless user scrolled up
+    if (!terminalUserScrolled) {
+      target.scrollTop = target.scrollHeight;
+    }
+
+    // Update line count badge
+    const count = document.querySelector('[data-terminal-tab-count]');
+    if (count) {
+      const total = (data && data.total_lines) || 0;
+      const errCount = (data && data.stderr_lines) || 0;
+      count.textContent = errCount ? `${total} +${errCount}err` : String(total);
+    }
+
+    // Update polling indicator
+    const tab = document.querySelector('[data-console-activity-tab="terminal"]');
+    if (tab) {
+      const isPolling = terminalPollTimer !== null;
+      tab.classList.toggle('is-polling', isPolling);
+    }
+  }
+
+  // Track user scroll to pause auto-scroll
+  function setupTerminalScrollTracking() {
+    const target = document.querySelector('[data-terminal-output]');
+    if (!target || target.dataset.scrollTracked) return;
+    target.dataset.scrollTracked = '1';
+    target.addEventListener('scroll', () => {
+      const atBottom = target.scrollHeight - target.scrollTop - target.clientHeight < 40;
+      terminalUserScrolled = !atBottom;
+    });
+  }
+
+  async function refreshTerminalOutput() {
+    const run = lastConsoleRun;
+    if (!run || !run.id) {
+      renderTerminalOutput(null);
+      return;
+    }
+    try {
+      renderTerminalOutput(await apiFetch(`/api/runs/${run.id}/terminal?lines=200`));
+    } catch (error) {
+      renderTerminalOutput(null);
+    }
+  }
+
+  function syncTerminalPolling() {
+    const shouldPoll = consoleActivityTab === 'terminal'
+      && lastConsoleRun
+      && ['running', 'queued'].includes(lastConsoleRun.status);
+    if (shouldPoll && !terminalPollTimer) {
+      terminalPollTimer = setInterval(() => refreshTerminalOutput().catch(() => {}), 2000);
+      terminalUserScrolled = false; // reset on (re)start
+    } else if (!shouldPoll && terminalPollTimer) {
+      clearInterval(terminalPollTimer);
+      terminalPollTimer = null;
+    }
+    // Update indicator
+    const tab = document.querySelector('[data-console-activity-tab="terminal"]');
+    if (tab) tab.classList.toggle('is-polling', shouldPoll);
+  }
+
+  function closeActivityDetail() {
+    selectedConsoleEventKey = '';
+    renderToolbox(lastConsoleEvents, lastConsoleRun);
+  }
+
+  function setConsoleMode(mode) {
+    // Basic mode removed: console is permanently Expert. Mode customization
+    // (which tabs/sections show) will be a Settings toggle later.
+    consoleMode = 'expert';
+    applyConsoleMode();
+  }
+
+  function renderToolbox(events, run) {
+    const toolbox = document.querySelector('[data-toolbox]');
+    const feed = document.querySelector('[data-activity-feed]');
+    const count = document.querySelector('[data-tool-count]');
+    if (!toolbox || !feed) return;
+    applyConsoleActivityTab();
+    const toolEvents = events.filter(isToolCallEvent);
+    const actionEvents = events.filter(isActionishEvent);
+    const thinkingEvents = events.filter(isThinkingEvent);
+    const visibleEvents = consoleActivityTab === 'tools' ? toolEvents
+      : consoleActivityTab === 'actions' ? actionEvents
+      : consoleActivityTab === 'thinking' ? thinkingEvents : [];
+    const groups = groupToolEvents(visibleEvents).slice(consoleMode === 'expert' ? -40 : -8);
+    const toolsCount = document.querySelector('[data-tools-tab-count]');
+    const actionsCount = document.querySelector('[data-actions-tab-count]');
+    const thinkingCount = document.querySelector('[data-thinking-tab-count]');
+    if (toolsCount) toolsCount.textContent = String(toolEvents.length);
+    if (actionsCount) actionsCount.textContent = String(actionEvents.length);
+    if (thinkingCount) thinkingCount.textContent = String(thinkingEvents.length);
+    if (count) count.textContent = String(visibleEvents.length);
+    if (!groups.length) {
+      const row = el('button', '', 'activity-row'); row.type = 'button';
+      row.append(el('span', '·', 'activity-icon'), el('span', 'idle', 'activity-name'),
+        el('span', consoleActivityTab === 'thinking' ? 'no thinking events' : (consoleActivityTab === 'tools' ? 'no tool events' : 'no action events'), 'activity-target'),
+        el('span', '—', 'activity-count'));
+      feed.replaceChildren(row); return;
+    }
+    const selected = groups.find(group => group.key === selectedConsoleEventKey) || null;
+    const rows = groups.map(group => {
+      const event = group.events[group.events.length - 1];
+      const key = group.key;
+      const item = el('div', '', 'activity-item');
+      const row = el('button', '', 'activity-row' + (selectedConsoleEventKey === key ? ' is-active' : ''));
+      row.type = 'button'; row.dataset.eventKey = key;
+      row.append(el('span', group.icon, 'activity-icon'), el('span', group.name, 'activity-name'),
+        el('span', group.target, 'activity-target'),
+        el('span', group.count > 1 ? `×${group.count}` : eventTag(event, run), 'activity-count'));
+      row.title = `${group.name}: ${group.target}`;
+      row.addEventListener('click', () => {
+        selectedConsoleEventKey = selectedConsoleEventKey === key ? '' : key;
+        renderToolbox(events, run);
+      });
+      item.append(row);
+      if (selectedConsoleEventKey === key) {
+        item.append(el('code', eventDetailText(event, group), 'activity-inline-detail'));
+      }
+      return item;
+    });
+    feed.replaceChildren(...rows);
+  }
+
+  function renderHeaderStatus(events, run) {
+    const teamChip = document.querySelector('[data-status-team]');
+    if (teamChip) teamChip.textContent = run ? `TEAM ${run.mode || 'idle'}` : 'TEAM idle';
+    const tools = events.filter(isToolCallEvent).length;
+    const actions = events.filter(isActionishEvent).length;
+    const status = normalizedRunStatus(run, events);
+    const running = ['queued', 'running'].includes(String(run?.status || '').toLowerCase());
+    const dot = document.querySelector('[data-console-status-dot]');
+    if (dot) dot.className = `status-dot ${status.className}`;
+    const subline = document.querySelector('[data-console-subline]');
+    if (subline) {
+      const runtimePart = runtimePollRunId === run?.id ? ` · ${formatElapsed(Date.now() - runtimePollStartedAt)}` : '';
+      subline.textContent = `${status.label}${runtimePart} · ${run?.mode || currentApiMode() || 'SOLO'} · ${tools} tools · ${actions} actions`;
+    }
+    const stopBtn = document.querySelector('[data-stop-run]');
+    if (stopBtn) stopBtn.classList.toggle('is-hidden', !running);
+  }
+
+  function renderProgressPanel(events, run) {
+    const badge = document.querySelector('[data-progress-badge]');
+    const stageEl = document.querySelector('[data-stage-progress]');
+    const box = document.querySelector('[data-progress-box]');
+    if (!badge || !box) return;
+    if (!run) {
+      badge.textContent = 'idle'; badge.classList.remove('is-running');
+      if (stageEl) stageEl.innerHTML = '';
+      box.textContent = 'Zatiaľ žiadny bežiaci run.';
+      return;
+    }
+    const status = String(run.status || 'idle');
+    const running = status === 'running' || status === 'queued';
+    badge.textContent = `${status} · ${events.filter(isToolCallEvent).length} tools`;
+    badge.classList.toggle('is-running', running);
+    if (stageEl) {
+      const stages = ['input', 'plan', 'execute', 'review', 'output'];
+      const labels = { input: 'Input', plan: 'Plan', execute: 'Run', review: 'Check', output: 'Done' };
+      const currentIdx = stages.indexOf(run.current_stage || 'input');
+      stageEl.replaceChildren(...stages.map((stage, i) => {
+        const step = document.createElement('span');
+        step.className = 'stage-step';
+        step.textContent = labels[stage] || stage;
+        if (i < currentIdx || status === 'completed') step.classList.add('done');
+        else if (i === currentIdx) step.classList.add(running ? 'active' : 'done');
+        else step.classList.add('pending');
+        return step;
+      }));
+    }
+    const tail = String(run.stdout_tail || '').trim();
+    const resultEvents = events.filter(isResultEvent).slice(-3);
+    const lines = [];
+    if (tail) lines.push(tail);
+    resultEvents.forEach(e => lines.push(`✓ ${eventTitle(e.type)}`));
+    box.textContent = lines.join('\n') || 'Run beží, zatiaľ bez výstupu…';
+  }
+
+  async function refreshDiffOutput() {
+    const feed = document.querySelector('[data-activity-feed]');
+    if (!feed) return;
+    if (window.location.protocol === 'file:' || !activeRun) {
+      feed.innerHTML = '<div class="diff-empty">Žiadny aktívny run.</div>';
+      return;
+    }
+    try {
+      const data = await apiFetch(`/api/runs/${activeRun.id}/diff`);
+      const files = Array.isArray(data.files) ? data.files : [];
+      if (!data.available) { feed.innerHTML = '<div class="diff-empty">Git diff nie je dostupný.</div>'; return; }
+      if (!files.length) { feed.innerHTML = '<div class="diff-empty">Žiadne zmeny v repo.</div>'; return; }
+      feed.innerHTML = files.slice(0, 40).map(f => {
+        const patchText = String(f.patch || '');
+        const lines = patchText ? patchText.split('\n').map(line => {
+          const cls = line.startsWith('+++') || line.startsWith('---') ? 'diff-line--meta'
+            : line.startsWith('@@') ? 'diff-line--hunk'
+            : line.startsWith('+') ? 'diff-line--add'
+            : line.startsWith('-') ? 'diff-line--del' : 'diff-line--ctx';
+          return `<div class="diff-line ${cls}">${escapeHtml(line) || ' '}</div>`;
+        }).join('') : '';
+        const body = lines
+          ? `<details class="diff-body"><summary>zobraziť diff</summary><div class="diff-lines">${lines}</div></details>`
+          : '';
+        return `<div class="diff-file"><div class="diff-row"><span class="diff-path">${escapeHtml(f.path)}</span>` +
+          `<span class="diff-added">+${Number(f.added) || 0}</span>` +
+          `<span class="diff-removed">−${Number(f.removed) || 0}</span></div>${body}</div>`;
+      }).join('') +
+      (activeRun?.id ? `<div class="diff-undo-row"><button class="diff-undo-btn" type="button" data-run-undo="${Number(activeRun.id)}">↩ Undo run</button></div>` : '');
+    } catch (error) {
+      feed.innerHTML = `<div class="diff-empty">Diff zlyhal: ${escapeHtml(error.message || 'error')}</div>`;
+    }
+  }

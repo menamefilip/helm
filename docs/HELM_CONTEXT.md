@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-12-27 17:08:20
+Generated: 2026-12-27 17:20:21
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -18,9 +18,9 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Detected Shape
 
-- Scanned files: 104
+- Scanned files: 118
 - API routes detected: 85
-- Frontend fetch calls detected: 173
+- Frontend fetch calls detected: 182
 - DB/table hints detected: 29
 - Large files: 1
 
@@ -68,7 +68,19 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `shared-ui/app.js` — frontend/ui; 2341 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `shared-ui/index.html` — frontend/ui; 281 lines; no special notes
 - `shared-ui/styles.css` — frontend/ui; 2312 lines; no special notes
-- `scripts/test.sh` — tests; 5 lines; no special notes
+- `shared-ui/ui/boot.js` — frontend/ui; 709 lines; calls API endpoints
+- `shared-ui/ui/chat.js` — frontend/ui; 244 lines; no special notes
+- `shared-ui/ui/composer.js` — frontend/ui; 114 lines; calls API endpoints
+- `shared-ui/ui/console.js` — frontend/ui; 348 lines; no special notes
+- `shared-ui/ui/events.js` — frontend/ui; 250 lines; no special notes
+- `shared-ui/ui/everyday.js` — frontend/ui; 95 lines; calls API endpoints
+- `shared-ui/ui/projects.js` — frontend/ui; 178 lines; no special notes
+- `shared-ui/ui/settings.js` — frontend/ui; 41 lines; calls API endpoints
+- `shared-ui/ui/state.js` — frontend/ui; 89 lines; no special notes
+- `shared-ui/ui/tree.js` — frontend/ui; 84 lines; no special notes
+- `shared-ui/ui/view.js` — frontend/ui; 86 lines; no special notes
+- `shared-ui/ui/workspace.js` — frontend/ui; 114 lines; no special notes
+- `scripts/test.sh` — tests; 7 lines; no special notes
 - `test-diff.txt` — tests; 3 lines; no special notes
 - `tests/conftest.py` — tests; 94 lines; database-related, calls API endpoints
 - `tests/test_api_auto_summary.py` — tests; 169 lines; calls API endpoints
@@ -90,6 +102,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `tests/test_api_team_spawn.py` — tests; 56 lines; calls API endpoints
 - `tests/test_api_telegram.py` — tests; 207 lines; database-related, calls API endpoints
 - `tests/test_api_workflows.py` — tests; 182 lines; calls API endpoints
+- `tests/test_app_js_fresh.py` — tests; 28 lines; no special notes
 - `tests/test_code_index.py` — tests; 205 lines; no special notes
 - `tests/test_context_tiers.py` — tests; 279 lines; calls API endpoints
 - `tests/test_dev_prod_split.py` — tests; 225 lines; database-related

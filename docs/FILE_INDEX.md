@@ -1,6 +1,6 @@
 # FILE_INDEX
 
-Generated: 2026-12-27 17:08:20
+Generated: 2026-12-27 17:20:21
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -66,6 +66,18 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `shared-ui/app.js` — 2341 lines; 110278 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `shared-ui/index.html` — 281 lines; 14620 bytes
 - `shared-ui/styles.css` — 2312 lines; 71677 bytes
+- `shared-ui/ui/boot.js` — 709 lines; 33086 bytes; notes: calls API endpoints
+- `shared-ui/ui/chat.js` — 244 lines; 9375 bytes
+- `shared-ui/ui/composer.js` — 114 lines; 4739 bytes; notes: calls API endpoints
+- `shared-ui/ui/console.js` — 348 lines; 16629 bytes
+- `shared-ui/ui/events.js` — 250 lines; 15023 bytes
+- `shared-ui/ui/everyday.js` — 95 lines; 4704 bytes; notes: calls API endpoints
+- `shared-ui/ui/projects.js` — 178 lines; 8021 bytes
+- `shared-ui/ui/settings.js` — 41 lines; 1354 bytes; notes: calls API endpoints
+- `shared-ui/ui/state.js` — 89 lines; 4840 bytes
+- `shared-ui/ui/tree.js` — 84 lines; 3540 bytes
+- `shared-ui/ui/view.js` — 86 lines; 3637 bytes
+- `shared-ui/ui/workspace.js` — 114 lines; 5330 bytes
 
 ## other
 
@@ -73,7 +85,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `requirements.txt` — 5 lines; 29 bytes
 - `scripts/deploy_live.sh` — 97 lines; 3191 bytes; notes: database-related
 - `scripts/install_hooks.sh` — 18 lines; 552 bytes
-- `scripts/verify_dev.sh` — 166 lines; 5398 bytes
+- `scripts/verify_dev.sh` — 167 lines; 5555 bytes
 
 ## python/module
 
@@ -88,6 +100,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `app/workspace.py` — 1023 lines; 46987 bytes; symbols: def bootstrap_workspace, def ensure_file, def workspace_tree, def create_project_workspace, def render_recent_run_summaries, def _trim_to_budget, def create_run_artifacts, def _stem_hits, def _normalise_words, def classify_context_tier, def project_docs_fallback_root, def load_workflow_policies
 - `scripts/backfill_tool_harvest.py` — 165 lines; 5989 bytes; symbols: def _tool_count, def _has_summary, def _stdout_for, def main
 - `scripts/backup_sqlite_db.py` — 67 lines; 2128 bytes; symbols: def backup_database, def main; notes: database-related
+- `scripts/build_app_js.py` — 67 lines; 2105 bytes; symbols: def concatenated_text, def main
 - `scripts/demo_symbol_index_savings.py` — 116 lines; 3958 bytes; symbols: def main; notes: database-related
 - `scripts/diagnose_symbol_index.py` — 138 lines; 4889 bytes; symbols: def main; notes: database-related
 - `scripts/generate_code_index.py` — 171 lines; 6531 bytes; symbols: def js_symbol_name, def python_symbols, def js_symbols, def collect, def render, def main
@@ -101,7 +114,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 
 ## tests
 
-- `scripts/test.sh` — 5 lines; 78 bytes
+- `scripts/test.sh` — 7 lines; 173 bytes
 - `test-diff.txt` — 3 lines; 64 bytes
 - `tests/conftest.py` — 94 lines; 3658 bytes; symbols: def make_client, def wait_for_run_status, def _any_project, def _make_runtime_state_db; tables: messages, sessions; notes: database-related, calls API endpoints
 - `tests/test_api_auto_summary.py` — 169 lines; 7869 bytes; symbols: def test_summary_generated_automatically_on_runtime_success, def test_auto_summary_is_idempotent_and_does_not_clobber_manual, def test_no_auto_summary_on_failed_run, def test_no_auto_summary_when_runtime_never_started, def test_auto_summary_changes_omits_files_without_a_run_baseline, def test_auto_summary_extracts_test_results; notes: calls API endpoints
@@ -123,6 +136,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `tests/test_api_team_spawn.py` — 56 lines; 2558 bytes; symbols: def test_team_workflow_spawn_status_default_is_none, def test_team_workflow_spawn_rejects_non_executor_role, def test_team_workflow_spawn_requires_active_run; notes: calls API endpoints
 - `tests/test_api_telegram.py` — 207 lines; 9194 bytes; symbols: def test_telegram_inbox_local_capture_creates_everyday_item_without_external_send, def test_telegram_outbox_drafts_are_local_only_and_editable, def test_run_telegram_report_creates_report_message_and_outbox_draft, def test_telegram_sync_rejects_blank_null_duplicate_and_repeat_capture_edges, def test_telegram_sync_exposes_practical_autonomy_read_status_and_blocks_send, def test_telegram_state_sync_script_allows_only_configured_user_and_dedupes; tables: messages, sessions; notes: database-related, calls API endpoints
 - `tests/test_api_workflows.py` — 182 lines; 8586 bytes; symbols: def test_team_workflow_can_create_steps_advance_and_appear_in_context, def test_team_workflow_template_initializes_m14_roles_and_verification_boundary, def test_team_workflow_steps_track_agent_task_execution_bridge; notes: calls API endpoints
+- `tests/test_app_js_fresh.py` — 28 lines; 1100 bytes; symbols: def test_generated_app_js_matches_ui_sources, def test_ui_dir_ships_every_ordered_module_and_no_strays
 - `tests/test_code_index.py` — 205 lines; 8566 bytes; symbols: def test_code_index_exists_and_is_current, def test_code_index_reports_accurate_line_counts, def test_code_index_line_numbers_resolve_to_the_symbol, def test_index_covers_the_files_that_drove_the_grep_cost, def test_generator_is_idempotent, def test_no_test_writes_the_committed_index, def test_precommit_hook_is_version_controlled_and_executable, def test_precommit_hook_regenerates_and_stages_the_index
 - `tests/test_context_tiers.py` — 279 lines; 12716 bytes; symbols: class TestTierClassification, class TestTierBudgets, class TestAdaptiveInputRendering, class TestTierApiAndLogging, class TestSlovakInflectionAndFalsePositives, class TestAutoSummarySecretHygiene, class TestTunedAgainstRealPromptHistory; notes: calls API endpoints
 - `tests/test_dev_prod_split.py` — 225 lines; 9017 bytes; symbols: def _env, def _directive, def test_shared_ui_root_is_configurable, def test_shared_ui_root_env_override_is_honoured, def test_live_unit_does_not_serve_the_development_repo, def test_live_database_lives_outside_every_git_checkout, def test_dev_and_live_do_not_share_state, def test_deploy_script_exists_and_is_not_a_plain_file_copy, def test_deploy_script_refuses_a_dirty_tree_and_backs_up_the_db, def test_deploy_script_uses_expanded_home_paths, def test_deploy_script_fetches_current_dev_and_refuses_dirty_live, def test_health_reports_which_environment_it_is; notes: database-related

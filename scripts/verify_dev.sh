@@ -133,7 +133,8 @@ run_check "CODE_INDEX freshness" python3 scripts/generate_code_index.py --check
 run_check "Shared UI source/mirror equality" python3 scripts/sync_shared_ui.py --check
 run_check "Deploy script syntax" bash -n scripts/deploy_live.sh
 run_check "Pre-commit hook syntax" bash -n scripts/hooks/pre-commit
-run_check "Shared UI JavaScript syntax" node --check shared-ui/app.js
+run_check "Generated app.js freshness" python3 scripts/build_app_js.py --check
+run_check "Shared UI JavaScript syntax" bash -c 'node --check shared-ui/app.js && for f in shared-ui/ui/*.js; do node --check "$f" || exit 1; done'
 run_check "Diff whitespace" git diff --check HEAD
 
 if (( HTTP_SMOKE )); then

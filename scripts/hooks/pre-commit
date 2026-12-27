@@ -22,6 +22,14 @@ if ! git diff --cached --name-only | grep -Eq '^(README\.md|app/.*\.py|scripts/.
   exit 0
 fi
 
+# 0. Rebuild generated shared-ui/app.js from shared-ui/ui/*.js sources and
+#    stage it, so a ui/ edit can never ship without the served bundle.
+python3 scripts/build_app_js.py >/dev/null
+if ! git diff --quiet -- shared-ui/app.js; then
+  git add shared-ui/app.js
+  echo "pre-commit: rebuilt shared-ui/app.js from ui/*.js and staged it"
+fi
+
 # 1. Code index (symbols, line numbers)
 python3 scripts/generate_code_index.py >/dev/null
 if ! git diff --quiet -- docs/CODE_INDEX.md; then

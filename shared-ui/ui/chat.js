@@ -26,6 +26,9 @@
     if (button) {
       button.disabled = !canCompose || isBusy;
       button.setAttribute('aria-disabled', String(button.disabled));
+      // Send button animates while a POST is in flight or a run is active.
+      const runBusy = ['queued', 'running'].includes(String(activeRun?.status || '').toLowerCase());
+      button.classList.toggle('is-sending', Boolean(isBusy || runBusy));
     }
     const newChatButton = document.querySelector('[data-new-chat]');
     if (newChatButton) {

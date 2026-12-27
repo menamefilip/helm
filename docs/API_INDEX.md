@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-12-27 17:42:28
+Generated: 2026-12-27 19:45:58
 Project: HELM
 
 ## Backend Routes Detected
@@ -86,6 +86,9 @@ Project: HELM
 - `GET /api/telegram/outbox` — defined in `app/routes/telegram.py`
 - `POST /api/telegram/outbox` — defined in `app/routes/telegram.py`
 - `PATCH /api/telegram/outbox/{outbox_id}` — defined in `app/routes/telegram.py`
+- `POST /api/projects/{project_id}/terminal/sessions` — defined in `app/routes/terminal.py`
+- `POST /api/terminal/sessions/{session_id}/stop` — defined in `app/routes/terminal.py`
+- `WEBSOCKET /api/terminal/sessions/{session_id}` — defined in `app/routes/terminal.py`
 - `POST /api/team-workflows/{workflow_id}/steps` — defined in `app/routes/workflows.py`
 - `PATCH /api/team-workflows/{workflow_id}/steps/{step_id}` — defined in `app/routes/workflows.py`
 - `POST /api/team-workflows/{workflow_id}/steps/{step_id}/spawn` — defined in `app/routes/workflows.py`
@@ -160,6 +163,9 @@ Project: HELM
 - `/api/telegram/outbox/{outbox_id}` — called from `app/routes/telegram.py`
 - `/api/telegram/sync` — called from `app/routes/telegram.py`
 - `/api/telegram/sync/settings` — called from `app/routes/telegram.py`
+- `/api/projects/{project_id}/terminal/sessions` — called from `app/routes/terminal.py`
+- `/api/terminal/sessions/{session_id}` — called from `app/routes/terminal.py`
+- `/api/terminal/sessions/{session_id}/stop` — called from `app/routes/terminal.py`
 - `/api/team-workflows/{workflow_id}/steps` — called from `app/routes/workflows.py`
 - `/api/team-workflows/{workflow_id}/steps/{step_id}` — called from `app/routes/workflows.py`
 - `/api/team-workflows/{workflow_id}/steps/{step_id}/spawn` — called from `app/routes/workflows.py`
@@ -274,6 +280,8 @@ Project: HELM
 - `/api/workspace/tree?` — called from `tests/test_shared_ui_static.py`
 - `/api/chats/{chat_id}/runs` — called from `tests/test_terminal_panel.py`
 - `/api/runs/99999/terminal` — called from `tests/test_terminal_panel.py`
+- `/api/state` — called from `tests/test_terminal_sessions.py`
+- `/api/terminal/sessions/nope/stop` — called from `tests/test_terminal_sessions.py`
 - `/api/chats/{chat_id}/runs` — called from `tests/test_tool_harvest_fix.py`
 - `/api/runs/{run_id}/events` — called from `tests/test_tool_harvest_fix.py`
 

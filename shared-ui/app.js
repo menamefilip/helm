@@ -498,6 +498,9 @@
     if (button) {
       button.disabled = !canCompose || isBusy;
       button.setAttribute('aria-disabled', String(button.disabled));
+      // Send button animates while a POST is in flight or a run is active.
+      const runBusy = ['queued', 'running'].includes(String(activeRun?.status || '').toLowerCase());
+      button.classList.toggle('is-sending', Boolean(isBusy || runBusy));
     }
     const newChatButton = document.querySelector('[data-new-chat]');
     if (newChatButton) {
@@ -792,7 +795,7 @@
     const terminal = document.querySelector('[data-terminal-output]');
     if (feed) feed.hidden = isTerminal || isDiff;
     if (terminal) terminal.hidden = !isTerminal;
-    if (isTerminal) { setupTerminalScrollTracking(); refreshTerminalOutput().catch(() => {}); }
+    if (isTerminal) { setupTerminalScrollTracking(); attachTerminalSessionEvents(); refreshTerminalOutput().catch(() => {}); }
     if (isDiff) { refreshDiffOutput().catch(() => {}); }
     syncTerminalPolling();
   }
@@ -909,6 +912,126 @@
     if (tab) tab.classList.toggle('is-polling', shouldPoll);
   }
 
+  // ── P1.8: interactive sandbox shell ─────────────────────────────────────
+  let terminalSessionId = null;
+  let terminalSocket = null;
+  let terminalSessionAutoScroll = true;
+
+  function terminalSessionOut() { return document.querySelector('[data-terminal-session-out]'); }
+
+  // The session view is a plain <pre>, not an xterm renderer: strip ANSI/CSI
+  // escape sequences (bracketed paste markers, colors, cursor moves) so they
+  // don't render as noise. Real rendering would need a terminal emulator.
+  const ANSI_ESCAPE_RE = /[\u001B\u009B][[\]()#;?]*(?:(?:(?:[a-zA-Z\d]*(?:;[-a-zA-Z\d/#&.:=?%@~_]+)*)?\u0007)|(?:(?:\d{1,4}(?:;\d{0,4})*)?[\dA-PR-TZcf-nq-uy=><~]))/g;
+
+  function writeTerminalSessionLine(text) {
+    const out = terminalSessionOut();
+    if (!out) return;
+    out.append(document.createTextNode(String(text).replace(ANSI_ESCAPE_RE, '')));
+    if (terminalSessionAutoScroll) out.scrollTop = out.scrollHeight;
+  }
+
+  function setTerminalSessionRunning(running) {
+    const startButton = document.querySelector('[data-terminal-start]');
+    const stopButton = document.querySelector('[data-terminal-stop]');
+    const form = document.querySelector('[data-terminal-session-form]');
+    const out = terminalSessionOut();
+    if (startButton) startButton.classList.toggle('is-hidden', running);
+    if (stopButton) stopButton.classList.toggle('is-hidden', !running);
+    if (form) form.hidden = !running;
+    if (out) out.hidden = false;
+    if (running) document.querySelector('[data-terminal-session-input]')?.focus();
+  }
+
+  function closeTerminalSocket() {
+    if (terminalSocket) {
+      try { terminalSocket.close(); } catch (_) {}
+      terminalSocket = null;
+    }
+  }
+
+  function attachTerminalSessionEvents() {
+    const live = document.querySelector('[data-terminal-live]');
+    if (!live || live.dataset.wired) return;
+    live.dataset.wired = '1';
+    const out = terminalSessionOut();
+    if (out) {
+      out.addEventListener('scroll', () => {
+        terminalSessionAutoScroll = out.scrollHeight - out.scrollTop - out.clientHeight < 40;
+      });
+    }
+    document.querySelector('[data-terminal-start]')?.addEventListener('click', startTerminalSession);
+    document.querySelector('[data-terminal-stop]')?.addEventListener('click', stopTerminalSession);
+    const form = document.querySelector('[data-terminal-session-form]');
+    const input = document.querySelector('[data-terminal-session-input]');
+    if (form && input) {
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        if (terminalSocket && terminalSocket.readyState === WebSocket.OPEN) {
+          terminalSocket.send(input.value + '\n');
+          input.value = '';
+        }
+      });
+      input.addEventListener('keydown', event => {
+        if (event.key === 'c' && event.ctrlKey && terminalSocket && terminalSocket.readyState === WebSocket.OPEN) {
+          event.preventDefault();
+          terminalSocket.send('\x03');
+        }
+      });
+    }
+    // Show the launcher state (or re-attach an existing session view)
+    if (!terminalSessionId) {
+      setTerminalSessionRunning(false);
+      const out2 = terminalSessionOut();
+      if (out2 && out2.hidden) out2.hidden = false;
+      if (out2 && !out2.textContent) out2.textContent = 'Shell nie je spustený. Klikni „Spustiť shell" (sandbox, network off).';
+    } else {
+      setTerminalSessionRunning(true);
+    }
+  }
+
+  async function startTerminalSession() {
+    if (!activeProject || terminalSessionId) return;
+    const out = terminalSessionOut();
+    if (out) out.textContent = 'Spúšťam sandbox shell…\n';
+    try {
+      const data = await apiFetch(`/api/projects/${activeProject.id}/terminal/sessions`, { method: 'POST' });
+      terminalSessionId = data.session_id;
+      if (out) out.textContent = `Sandbox shell — session ${data.session_id}\ncwd: ${data.cwd}\n\n`;
+      setTerminalSessionRunning(true);
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      terminalSocket = new WebSocket(`${proto}//${location.host}/api/terminal/sessions/${terminalSessionId}`);
+      terminalSocket.onmessage = event => {
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.type === 'sync' || msg.type === 'out') writeTerminalSessionLine(msg.data || '');
+          if (msg.type === 'exit') writeTerminalSessionLine('\n[shell ukončený]\n');
+        } catch (_) {}
+      };
+      terminalSocket.onclose = () => {
+        if (terminalSessionId) writeTerminalSessionLine('\n[spojenie so shellom prerušené]\n');
+        terminalSessionId = null;
+        closeTerminalSocket();
+        setTerminalSessionRunning(false);
+      };
+      terminalSocket.onerror = () => { /* onclose handles state */ };
+    } catch (error) {
+      terminalSessionId = null;
+      if (out) out.textContent = `Shell sa nepodarilo spustiť.\n${error.message || 'API error'}\n`;
+      setTerminalSessionRunning(false);
+    }
+  }
+
+  async function stopTerminalSession() {
+    const id = terminalSessionId;
+    terminalSessionId = null;
+    closeTerminalSocket();
+    setTerminalSessionRunning(false);
+    const out = terminalSessionOut();
+    if (out) out.textContent = 'Shell zastavený.\n';
+    if (id) { try { await apiFetch(`/api/terminal/sessions/${id}/stop`, { method: 'POST' }); } catch (_) {} }
+  }
+
   function closeActivityDetail() {
     selectedConsoleEventKey = '';
     renderToolbox(lastConsoleEvents, lastConsoleRun);
@@ -988,6 +1111,9 @@
     }
     const stopBtn = document.querySelector('[data-stop-run]');
     if (stopBtn) stopBtn.classList.toggle('is-hidden', !running);
+    // Keep the Send button spinner in sync with live run status transitions.
+    const sendBtn = document.querySelector('[data-send-run]');
+    if (sendBtn) sendBtn.classList.toggle('is-sending', running || Boolean(isSendingMessage));
   }
 
   function renderProgressPanel(events, run) {

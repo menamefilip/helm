@@ -1115,6 +1115,38 @@
       color: var(--blue);
     }
     .btn-send:disabled { opacity: .45; cursor: not-allowed; }
+    /* Send = arrow icon; while a run is in flight the arrow swaps for a spinner */
+    .send-icon { display: none; }
+    .btn-send .send-arrow { display: block; transition: transform .15s ease; }
+    .btn-send:hover:not(:disabled) .send-arrow { transform: translateY(-1px); }
+    .btn-send:active:not(:disabled) .send-arrow { transform: translateY(1px); }
+    .btn-send.is-sending .send-arrow { display: none; }
+    .btn-send.is-sending .send-spinner { display: block; width: 15px; height: 15px;
+      border: 2px solid rgba(94,194,255,.3); border-top-color: var(--blue);
+      border-radius: 50%; animation: send-spin .7s linear infinite; }
+    .btn-send.is-sending { cursor: progress; }
+    @keyframes send-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      .btn-send.is-sending .send-spinner { animation-duration: 1.6s; }
+      .btn-send:hover:not(:disabled) .send-arrow { transform: none; }
+    }
+
+    /* Interactive terminal session (P1.8) */
+    .terminal-live { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-bottom: 1px solid rgba(255,255,255,.08); }
+    .terminal-live-head { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--dim); }
+    .terminal-live-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .terminal-session-out { background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.1);
+      border-radius: 4px; padding: 8px; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #b7c3cf; height: 240px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
+    .terminal-session-out:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+    .terminal-session-in { display: flex; align-items: center; gap: 6px; }
+    .terminal-prompt { color: var(--blue); font: 700 13px ui-monospace, monospace; }
+    .terminal-session-in input { flex: 1; min-width: 0; background: rgba(0,0,0,.35);
+      border: 1px solid rgba(255,255,255,.14); border-radius: 4px; color: var(--text);
+      font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 7px 8px; }
+    .terminal-session-in input:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+    .terminal-session-in input:disabled { opacity: .5; }
+    .terminal-session-in[hidden], .terminal-session-out[hidden] { display: none; }
     textarea.placeholder:disabled { opacity: .55; cursor: not-allowed; }
 
     .placeholder   { flex: 1; color: #708099; font-size: 14px; }

@@ -170,7 +170,10 @@
           <span class="meter"><span data-context-meter style="width:0%"></span></span>
         </span>
         <button class="tier-badge" data-tier-badge title="Context tier — klikni pre manuálne prepnutie">M</button>
-        <button class="btn-send" data-send-run disabled>SEND</button>
+        <button class="btn-send" data-send-run disabled title="Odoslať správu" aria-label="Odoslať správu">
+          <svg class="send-icon send-arrow" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 19V5M12 5l-6 6M12 5l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="send-icon send-spinner" aria-hidden="true"></span>
+        </button>
       </div>
     </div>
 
@@ -207,6 +210,18 @@
           <button data-console-activity-tab="thinking" type="button" role="tab" aria-selected="false">Thinking <span data-thinking-tab-count>0</span></button>
           <button data-console-activity-tab="diff" data-console-expert-only type="button" role="tab" aria-selected="false">Diff <span data-diff-tab-count>0</span></button>
           <button class="activity-close" data-close-activity-detail type="button" title="Zavrieť otvorené detaily">close</button>
+        </div>
+        <div class="terminal-live" data-terminal-live hidden>
+          <div class="terminal-live-head">
+            <span class="terminal-live-label">Sandbox shell — network off, /workspace = source root</span>
+            <button class="mini-action" data-terminal-start type="button">Spustiť shell</button>
+            <button class="mini-action is-hidden" data-terminal-stop type="button" title="Zabije shell aj kontajner">■ Stop</button>
+          </div>
+          <div class="terminal-session-out" data-terminal-session-out role="log" aria-live="polite" tabindex="0" hidden></div>
+          <form class="terminal-session-in" data-terminal-session-form hidden>
+            <span class="terminal-prompt" aria-hidden="true">$</span>
+            <input data-terminal-session-input type="text" autocomplete="off" spellcheck="false" placeholder="napíš príkaz a Enter" aria-label="Príkaz pre sandbox shell">
+          </form>
         </div>
         <pre class="terminal-output" data-terminal-output hidden>Žiadny runtime výstup.</pre>
         <div class="activity-feed" data-activity-feed>

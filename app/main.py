@@ -323,6 +323,8 @@ def create_app(
     app.include_router(everyday_router)
     from .routes.projects import router as projects_router
     app.include_router(projects_router)
+    from .routes.terminal import router as terminal_router
+    app.include_router(terminal_router)
     from .routes.runs import router as runs_router
     app.include_router(runs_router)
     from .routes.goals import router as goals_router

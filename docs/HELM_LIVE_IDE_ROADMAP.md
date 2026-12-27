@@ -32,7 +32,7 @@
 - **Git visibility mismatch (P1.3):** run base commit and the Diff panel derive from the Live application's `__file__` checkout. They will not reliably report edits made in the Dev source repo.
 - **Run continuity/context (P2.2):** generated `input.md` includes the current prompt, project context, selected maps/chunks/contracts and up to three project summaries; it does not include the full visible chat transcript or Telegram history. Context is tiered XS/S/M/L (~300/2k/5k/8.5k tokens); project maps cap at 2,500 chars/file and retrieval at eight 900-char chunks.
 - **Input/run bounds (P3):** prompt content is capped at 20,000 characters; timeout defaults to 900 seconds with a 1,800-second maximum. No native file-attachment input was found; the `+` composer control is currently unwired.
-- **IDE interaction (P1.2/P3.3):** Terminal is a stdout/stderr tail, not an interactive shell. The VS Code action uses client-side `vscode://file/`, not remote server access. MAP is a static preview, not a functional code explorer.
+- **IDE interaction (P1.2/P3.3):** Terminal now has an interactive shell (DONE 2026-12-27, P1.8): `POST /api/projects/{id}/terminal/sessions` + WebSocket `/api/terminal/sessions/{id}`, bash inside the sandbox image (network off, source root mounted rw at `/workspace`, host pty for proper TTY), fail-closed 409 without a verified source root + sandbox; run-tail output remains on the same tab below the session block. Known gaps: no scrollback pager (ANSI stripped, plain `<pre>` view), session dies on server restart, one session per open tab (not persisted). The VS Code action uses client-side `vscode://file/`, not remote server access. MAP is a static preview, not a functional code explorer.
 - **Tool and model parity (P2.4/P3):** child CLI receives only `file,terminal`; it does not inherit Telegram's broader tools such as browser/web, skill/memory operations, or subagent delegation. It runs through the separate `helmdev` profile; the Live UI does not expose the actual model/provider.
 - **Observability (P2.4):** actual scratch file reads/writes and Hermes tool calls succeeded, but Helm Live reported `tool_count=0`; don't rely on the current tool counter or Diff panel as the source-repo audit trail.
 - **Mode/selection (P3.2):** `Helm Dev` currently uses `sideproject`; mode filters hide it in Work/Learn, new chats inherit project mode, and the API defaults selection to the first project in that mode.
@@ -55,7 +55,13 @@
 5. **Persist the source root without rehoming it.** Replace the current “all project roots must be under `HELM_WORKSPACE_ROOT`” normalization for explicitly allow-listed code repositories. Keep project metadata and run artifacts in Live workspace, while a separate, validated `source_root` points to `/home/filip/ObsidianVault/helm/dev`.
 6. **Expose the actual source tree.** Make tree browsing, file open/save, rescan, and editor tabs operate on `source_root`. The tree must survive a Live service restart and display files such as `app/main.py`, `shared-ui/`, `tests/`, and `docs/`.
 7. **Replace local `vscode://file/` links with a remote editor path.** Use a server-backed editor (or a supported remote VS Code/code-server connection) so clicks open the server's Dev files, not a same-named path on the browser user's local machine.
-8. **Provide a real interactive terminal for the selected source root.** The current Terminal tab only tails run stdout/stderr. Add a deliberate command-entry/terminal surface with visible CWD, cancellation, timeout, output limits, and the P0 path/approval policy.
+8. **Provide a real interactive terminal for the selected source root.**
+   DONE 2026-12-27: interactive shell block in the Terminal tab with visible
+   CWD header, Enter-to-send input, Ctrl-C interrupt, Stop (kills shell +
+   container), 256 KB output ring buffer, 15 min idle / 1 h hard session cap,
+   fail-closed P0 gate (verified source root + sandbox image). Still open:
+   scrollback pager / ANSI rendering (currently stripped), session persistence
+   across server restart.
 
 **P1 acceptance:** selecting `Helm Dev` shows the actual Dev repository; terminal/editor CWD is the Dev repo; relative paths work there; source root survives restart; Live checkout and both DB/workspace roots remain separate.
 

@@ -9,7 +9,7 @@ import sys
 import pytest
 
 from app.db import connect
-from tests.test_api import make_client, _any_project
+from tests.conftest import make_client, _any_project
 
 
 def _run_to_completion(client, tmp_path, prompt, script, timeout=30):

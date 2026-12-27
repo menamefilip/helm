@@ -125,26 +125,26 @@ class TestAdaptiveInputRendering:
 
 class TestTierApiAndLogging:
     def test_classify_endpoint_previews_tier(self, tmp_path):
-        from tests.test_api import make_client
+        from tests.conftest import make_client
         client, _ = make_client(tmp_path)
         r = client.post("/api/context/classify", json={"prompt": "/clear"})
         assert r.status_code == 200
         assert r.json()["tier"] == "XS"
 
     def test_classify_endpoint_honours_override(self, tmp_path):
-        from tests.test_api import make_client
+        from tests.conftest import make_client
         client, _ = make_client(tmp_path)
         r = client.post("/api/context/classify", json={"prompt": "/clear", "context_tier": "L"})
         assert r.json()["tier"] == "L"
         assert r.json()["override"] is True
 
     def test_classify_rejects_bad_tier(self, tmp_path):
-        from tests.test_api import make_client
+        from tests.conftest import make_client
         client, _ = make_client(tmp_path)
         assert client.post("/api/context/classify", json={"prompt": "x", "context_tier": "HUGE"}).status_code == 422
 
     def test_tier_decision_is_logged_per_run(self, tmp_path):
-        from tests.test_api import make_client, _any_project
+        from tests.conftest import make_client, _any_project
         client, _ = make_client(tmp_path)
         chat_id = _any_project(client)["chats"][0]["id"]
         run = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "/clear"}).json()
@@ -152,7 +152,7 @@ class TestTierApiAndLogging:
         assert "context_tier_selected" in [e["type"] for e in events]
 
     def test_tier_stats_aggregates_decisions(self, tmp_path):
-        from tests.test_api import make_client, _any_project
+        from tests.conftest import make_client, _any_project
         client, _ = make_client(tmp_path)
         chat_id = _any_project(client)["chats"][0]["id"]
         client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "/clear"})
@@ -163,7 +163,7 @@ class TestTierApiAndLogging:
         assert stats["counts"].get("L", 0) >= 1
 
     def test_api_override_changes_input_size(self, tmp_path):
-        from tests.test_api import make_client, _any_project
+        from tests.conftest import make_client, _any_project
         client, _ = make_client(tmp_path)
         chat_id = _any_project(client)["chats"][0]["id"]
         small = client.post(f"/api/chats/{chat_id}/runs", json={"mode": "work", "prompt": "/clear"}).json()
@@ -215,7 +215,7 @@ class TestAutoSummarySecretHygiene:
 
     def test_secrets_never_reach_stored_summary(self, tmp_path):
         import sys
-        from tests.test_api import make_client, _any_project
+        from tests.conftest import make_client, _any_project
         from app.main import _execute_runtime_process, _finalize_runtime_bridge
         from app.db import connect
 

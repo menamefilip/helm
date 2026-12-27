@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-12-27 16:59:11
+Generated: 2026-12-27 17:08:20
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -18,11 +18,11 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Detected Shape
 
-- Scanned files: 85
+- Scanned files: 104
 - API routes detected: 85
-- Frontend fetch calls detected: 127
-- DB/table hints detected: 27
-- Large files: 2
+- Frontend fetch calls detected: 173
+- DB/table hints detected: 29
+- Large files: 1
 
 ## Current Milestone / Routing Notes
 
@@ -70,7 +70,26 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `shared-ui/styles.css` — frontend/ui; 2312 lines; no special notes
 - `scripts/test.sh` — tests; 5 lines; no special notes
 - `test-diff.txt` — tests; 3 lines; no special notes
-- `tests/test_api.py` — tests; 3451 lines; database-related, large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `tests/conftest.py` — tests; 94 lines; database-related, calls API endpoints
+- `tests/test_api_auto_summary.py` — tests; 169 lines; calls API endpoints
+- `tests/test_api_context_packet.py` — tests; 140 lines; calls API endpoints
+- `tests/test_api_delete_browse.py` — tests; 240 lines; calls API endpoints
+- `tests/test_api_everyday.py` — tests; 80 lines; calls API endpoints
+- `tests/test_api_goals.py` — tests; 159 lines; calls API endpoints
+- `tests/test_api_memory.py` — tests; 90 lines; calls API endpoints
+- `tests/test_api_project_workspace.py` — tests; 120 lines; calls API endpoints
+- `tests/test_api_projects.py` — tests; 374 lines; calls API endpoints
+- `tests/test_api_run_stages.py` — tests; 211 lines; calls API endpoints
+- `tests/test_api_run_summaries.py` — tests; 136 lines; calls API endpoints
+- `tests/test_api_runs_artifacts.py` — tests; 526 lines; calls API endpoints
+- `tests/test_api_runtime_bridge.py` — tests; 267 lines; calls API endpoints
+- `tests/test_api_runtime_telemetry.py` — tests; 277 lines; database-related, calls API endpoints
+- `tests/test_api_source_root_git.py` — tests; 170 lines; calls API endpoints
+- `tests/test_api_state_settings.py` — tests; 83 lines; calls API endpoints
+- `tests/test_api_static_ui.py` — tests; 174 lines; calls API endpoints
+- `tests/test_api_team_spawn.py` — tests; 56 lines; calls API endpoints
+- `tests/test_api_telegram.py` — tests; 207 lines; database-related, calls API endpoints
+- `tests/test_api_workflows.py` — tests; 182 lines; calls API endpoints
 - `tests/test_code_index.py` — tests; 205 lines; no special notes
 - `tests/test_context_tiers.py` — tests; 279 lines; calls API endpoints
 - `tests/test_dev_prod_split.py` — tests; 225 lines; database-related
@@ -90,7 +109,6 @@ Compact current-state context for agents working in this codebase. Read this bef
 ## Large / Chunk-Only Files
 
 - `shared-ui/app.js` — 110278 bytes, 2341 lines
-- `tests/test_api.py` — 158439 bytes, 3451 lines
 
 ## Current Verification Standard
 

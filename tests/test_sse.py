@@ -82,7 +82,7 @@ class TestSSEEndpoint:
 
     def test_sse_stream_returns_event_stream(self, tmp_path):
         """The endpoint returns a text/event-stream response."""
-        from tests.test_api import make_client
+        from tests.conftest import make_client
         client, _ = make_client(tmp_path)
         # We can't easily test StreamingResponse with TestClient,
         # but we can verify the broadcaster is wired up

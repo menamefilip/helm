@@ -11,7 +11,7 @@ import os
 import sqlite3
 from pathlib import Path
 
-from tests.test_api import make_client, _any_project
+from tests.conftest import make_client, _any_project
 
 
 def _make_realistic_state_db(path: Path, artifact_path: str, tools: list[str], assistant_calls: int = 0) -> None:

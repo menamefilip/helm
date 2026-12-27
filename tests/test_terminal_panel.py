@@ -3,7 +3,7 @@
 import sys
 
 from app.db import connect
-from tests.test_api import make_client, _any_project
+from tests.conftest import make_client, _any_project
 
 
 def _run(client, tmp_path, prompt, script):

@@ -127,8 +127,10 @@ patches. `app/main.py` must shrink until it only wires the app together.
       `ui/state.js`, `ui/projects.js`, `ui/chat.js`, `ui/console.js`,
       `ui/events.js`, `ui/settings.js`, `ui/everyday.js`, `ui/tree.js`,
       `ui/boot.js` — plain scripts first, no build step.
-- [ ] `tests/test_api.py` (3448 lines) split by domain with shared
-      `tests/conftest.py` (`make_client`, `wait_for_run_status`).
+- [x] `tests/test_api.py` (was 3450 lines) split by domain with shared
+      `tests/conftest.py` (`make_client`, `wait_for_run_status`, `_any_project`,
+      `_make_runtime_state_db`) — done 2026-12-27: 19 `test_api_*.py` modules,
+      importers repointed to `tests.conftest`, 332 passed.
 
 Acceptance per slice: `pytest -q` green, `verify_dev.sh --http-smoke` PASS,
 CODE_INDEX + doc refresh regenerated, snapshot taken, commit. Never move a

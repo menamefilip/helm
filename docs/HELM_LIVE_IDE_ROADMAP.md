@@ -134,6 +134,89 @@ Acceptance per slice: `pytest -q` green, `verify_dev.sh --http-smoke` PASS,
 CODE_INDEX + doc refresh regenerated, snapshot taken, commit. Never move a
 router and change its behaviour in the same patch.
 
+## CI gate with approval (variant B) — added 2026-12-27
+
+Replace the manual push→deploy sequence with an automated gated pipeline.
+GitHub `main` stays the source of truth; Live stays a pinned checkout.
+
+1. **Push to `main` triggers CI** (GitHub Actions): run
+   `scripts/verify_dev.sh --http-smoke` in a clean checkout. Red build =
+   nothing deploys, ever.
+2. **Every push notification carries a one-sentence change summary.**
+   One sentence is enough — what changed and why it matters, e.g.
+   *"fix: stale hydrate responses wiped the selected chat, causing
+   duplicate chats"*. No push reaches the notification without it
+   (the commit message's first line serves as the summary; CI fails on
+   an empty/boilerplate first line).
+3. **PASS → approval step** (GitHub Environment `live`, required
+   reviewer = Filip). One click; never auto-deploy on green alone.
+4. **Approved → deploy:** `scripts/deploy_live.sh` from the exact CI
+   commit (DB backup + health check are already inside it) + post-deploy
+   smoke (`/health`, `/`, `/app.js`).
+5. **Runner:** self-hosted on the home server initially (only machine
+   with Tailscale access). At public release: test jobs move to
+   GitHub-hosted runners so fork PRs never touch this server; deploy
+   keeps the self-hosted runner behind the approval gate.
+
+**Acceptance:** a push with failing tests reaches zero Live state
+changes; a green push blocks at approval until clicked; the approval
+notification states the change in one sentence; Live HEAD equals the
+approved commit.
+
+## Critical tier list — review 2026-12-27 (post-refactor + first field bugs)
+
+Honest triage from three seats: developer, user, critic. S = solid,
+C = usable with friction, D = broken/missing — decides order, not effort.
+
+**S — keep, this is the foundation**
+- **Verification discipline:** 332-test suite + `verify_dev.sh --http-smoke`
+  (isolated DB/workspace + HTTP smoke). It caught nothing false today and
+  everything real. Never weaken it.
+- **Dev/Live separation:** guarded `deploy_live.sh` with DB backup + health
+  check. Field-tested twice today, both clean.
+- **Context engine:** XS/S/M/L tiers, meter, packet, retrieval — the
+  retrieval/routing work is ahead of most small-team products.
+
+**A — works, minor gaps**
+- **Backend modularity:** routers-by-domain done; `create_app` = 70 lines.
+  Remaining: `tests/test_api.py` (3450 lines) split.
+- **Git vocabulary:** commit/push/deploy are distinct and documented.
+- **Self-healing docs:** pre-commit hook auto-refreshes indexes.
+
+**B — usable, friction (user feels it weekly)**
+- **`shared-ui/app.js` = one 2340-line IIFE.** The clone-chase today was a
+  consequence: chat state, hydrate, console, settings share one closure with
+  no module boundaries. Split per refactor track (`ui/*.js`) — this is now
+  a correctness argument, not aesthetics.
+- **Run continuity:** `input.md` has the current prompt, not the chat
+  transcript (roadmap P2.2) — every follow-up run re-explains context.
+- **Tool telemetry lies:** `tool_count=0` during real tool use (P2.4) —
+  the Agent Console cannot be trusted as an audit trail.
+- **Terminal is a tail, not a shell** (P1); **composer `+` unwired** (P3).
+- **polish-backlog staleness:** empty states, mobile layout, run-status
+  language — real but deliberately parked behind roadmap P0–P2.
+
+**C — does not work for its purpose**
+- **No app-level auth** (P0.4). Localhost+Tailscale is the only door. This
+  alone blocks any public exposure.
+- **VS Code button is cosmetic:** `vscode://file/` opens a path on the
+  *viewer's* machine (P1.7). Feels integrated, integrates nothing.
+- **No CI:** pushes are tested only when someone remembers to run tests.
+  Variant B (above) fixes this.
+- **Diff/HEAD resolve from the Live checkout, not the source repo** (P1.3) —
+  the Diff panel shows the wrong repository's state for source-root runs.
+
+**D — doesn't exist yet**
+- **Recovery for deletes:** no trash/restore; recovery = DB backup (P0.3).
+- **Interactive codebase MAP** (P3.2): static preview, not an explorer.
+- **Model/provider visibility in UI** (P2.4): runtime runs through the
+  `helmdev` profile; the UI never shows which model answered.
+
+**Critical path to "dependable" (nothing else before these):**
+`auth (P0.4) → CI gate with approval (variant B) → recovery (P0.3) →
+trustworthy telemetry (P2.4) → source-root diff (P1.3)`. Everything in B/C/D
+tiers below that line is convenience, and convenience does not ship first.
+
 ## Execution rule
 
 Do not implement the whole roadmap in one patch. Start with P0 safety/recovery, then P1 source-root/Git integration; create a bite-sized TDD implementation plan for each phase, verify it in Dev, and deploy only when Filip explicitly requests it. The first practical milestone should be **P0.1/P1.1: safe persistent source-root support**.

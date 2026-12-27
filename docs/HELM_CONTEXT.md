@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-12-27 17:24:26
+Generated: 2026-12-27 17:42:28
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -18,9 +18,9 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Detected Shape
 
-- Scanned files: 118
+- Scanned files: 119
 - API routes detected: 85
-- Frontend fetch calls detected: 182
+- Frontend fetch calls detected: 183
 - DB/table hints detected: 29
 - Large files: 1
 
@@ -50,7 +50,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 - `app/main.py` — backend/api; 489 lines; database-related
 - `app/routes/__init__.py` — backend/api; 0 lines; no special notes
-- `app/routes/chats.py` — backend/api; 265 lines; defines API routes, calls API endpoints
+- `app/routes/chats.py` — backend/api; 284 lines; defines API routes, calls API endpoints
 - `app/routes/context.py` — backend/api; 71 lines; defines API routes, calls API endpoints
 - `app/routes/core.py` — backend/api; 171 lines; defines API routes, calls API endpoints
 - `app/routes/everyday.py` — backend/api; 63 lines; defines API routes, calls API endpoints
@@ -65,12 +65,12 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `app/db.py` — data/schema; 461 lines; database-related
 - `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — frontend/ui; 24 lines; no special notes
 - `/home/filip/ObsidianVault/helm/ui/index.html` — frontend/ui; 281 lines; no special notes
-- `shared-ui/app.js` — frontend/ui; 2341 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/app.js` — frontend/ui; 2377 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `shared-ui/index.html` — frontend/ui; 281 lines; no special notes
 - `shared-ui/styles.css` — frontend/ui; 2312 lines; no special notes
-- `shared-ui/ui/boot.js` — frontend/ui; 709 lines; calls API endpoints
+- `shared-ui/ui/boot.js` — frontend/ui; 710 lines; calls API endpoints
 - `shared-ui/ui/chat.js` — frontend/ui; 244 lines; no special notes
-- `shared-ui/ui/composer.js` — frontend/ui; 114 lines; calls API endpoints
+- `shared-ui/ui/composer.js` — frontend/ui; 149 lines; calls API endpoints
 - `shared-ui/ui/console.js` — frontend/ui; 348 lines; no special notes
 - `shared-ui/ui/events.js` — frontend/ui; 250 lines; no special notes
 - `shared-ui/ui/everyday.js` — frontend/ui; 95 lines; calls API endpoints
@@ -108,6 +108,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `tests/test_dev_prod_split.py` — tests; 225 lines; database-related
 - `tests/test_doc_refresh.py` — tests; 263 lines; no special notes
 - `tests/test_helm_snapshot.py` — tests; 22 lines; no special notes
+- `tests/test_run_continuity.py` — tests; 71 lines; calls API endpoints
 - `tests/test_run_lifecycle.py` — tests; 100 lines; calls API endpoints
 - `tests/test_shared_ui_static.py` — tests; 320 lines; calls API endpoints
 - `tests/test_sqlite_backup.py` — tests; 27 lines; database-related
@@ -121,7 +122,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Large / Chunk-Only Files
 
-- `shared-ui/app.js` — 110278 bytes, 2341 lines
+- `shared-ui/app.js` — 112069 bytes, 2377 lines
 
 ## Current Verification Standard
 

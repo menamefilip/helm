@@ -116,6 +116,29 @@ def render_recent_run_summaries(summaries: list[dict[str, object]], limit: int =
     return "\n".join(lines) + "\n"
 
 
+def render_chat_history(
+    messages: list[dict[str, str]], limit: int = 6, message_chars: int = 400
+) -> str:
+    """Bounded recent chat transcript for run continuity (roadmap P2.2).
+
+    The runtime input used to carry only the current prompt, so every
+    follow-up run re-explained prior decisions. Kept small: `limit` messages,
+    each capped at `message_chars`, plus the tier budget trim downstream.
+    """
+    if not messages:
+        return ""
+    lines = ["\n## Recent chat transcript (before this prompt)\n"]
+    for message in messages[-limit:]:
+        role = str(message.get("role") or "user")
+        content = " ".join(str(message.get("content") or "").split())[:message_chars]
+        if not content:
+            continue
+        lines.append(f"- **{role}**: {content}")
+    if len(lines) == 1:
+        return ""
+    return "\n".join(lines) + "\n"
+
+
 def _trim_to_budget(text: str, budget_tokens: int) -> tuple[str, bool]:
     """Hard cap on rendered context. Returns (text, was_trimmed)."""
     limit_chars = max(0, budget_tokens) * 4
@@ -141,6 +164,7 @@ def create_run_artifacts(
     runtime_contracts: list[dict[str, str]] | None = None,
     context_tier: str | None = None,
     recent_run_summaries: list[dict[str, object]] | None = None,
+    chat_history: list[dict[str, str]] | None = None,
 ) -> Path:
     root = bootstrap_workspace(root)
     slug = slugify(prompt) or "run"
@@ -157,6 +181,9 @@ def create_run_artifacts(
     # static navigation/workflow docs are the first thing trimming discards.
     include_project_ctx = tier != TIER_XS
     include_summaries = tier != TIER_XS
+    # P2.2: the follow-up turn needs the prior conversation, not just the
+    # current prompt. XS (300 tok) is too small to spend on it.
+    include_history = tier != TIER_XS
     include_contracts = tier in {TIER_S, TIER_M, TIER_L}
     include_retrieved = tier in {TIER_M, TIER_L}
     include_navigation = tier in {TIER_M, TIER_L}
@@ -167,6 +194,9 @@ def create_run_artifacts(
     )
     summaries_section = (
         render_recent_run_summaries(recent_run_summaries or []) if include_summaries else ""
+    )
+    history_section = (
+        render_chat_history(chat_history or []) if include_history and chat_history else ""
     )
     navigation_section = (
         render_context_navigation(
@@ -214,8 +244,8 @@ def create_run_artifacts(
     # trimming (which cuts from the end) sacrifices generic docs, not the
     # material actually relevant to this prompt.
     body = (
-        f"{context_section}{summaries_section}{symbol_section}{retrieved_section}"
-        f"{contracts_section}{navigation_section}{workflow_section}"
+        f"{context_section}{history_section}{summaries_section}{symbol_section}"
+        f"{retrieved_section}{contracts_section}{navigation_section}{workflow_section}"
     )
     body, trimmed = _trim_to_budget(body, budget)
 

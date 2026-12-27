@@ -1364,6 +1364,41 @@
     return manualTier;
   }
 
+  function initComposerAttachments() {
+    // P3.19: the + control was dead (no handler anywhere). It inlines a picked
+    // file's text into the composer, capped so run content stays under the
+    // 20000-char API limit. Browser-side only: no upload endpoint, no storage.
+    const plusButton = document.querySelector('[data-composer-plus]');
+    const input = document.querySelector('[data-prompt-input]');
+    if (!plusButton || !input) return;
+    const picker = document.createElement('input');
+    picker.type = 'file';
+    picker.hidden = true;
+    picker.setAttribute('data-composer-file', '');
+    plusButton.after(picker);
+    plusButton.addEventListener('click', () => picker.click());
+    const LANG_BY_EXT = { py: 'python', js: 'javascript', ts: 'typescript', json: 'json', md: 'markdown', sh: 'bash', css: 'css', html: 'html', yml: 'yaml', yaml: 'yaml', toml: 'toml' };
+    picker.addEventListener('change', () => {
+      const file = picker.files && picker.files[0];
+      picker.value = '';
+      if (!file) return;
+      const MAX_CHARS = 12000;
+      file.text().then(text => {
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+        const lang = LANG_BY_EXT[ext] || 'text';
+        const clipped = text.length > MAX_CHARS
+          ? text.slice(0, MAX_CHARS) + '\n[… súbor skrátený na 12000 znakov]'
+          : text;
+        const block = `${input.value ? input.value + '\n\n' : ''}Príloha: ${file.name}\n\`\`\`${lang}\n${clipped}\n\`\`\``;
+        input.value = block;
+        input.dispatchEvent(new Event('input'));
+        input.focus();
+      }).catch(() => {
+        input.value = `${input.value ? input.value + '\n\n' : ''}[príloha: ${file.name} — nepodarilo sa prečítať]`;
+      });
+    });
+  }
+
   async function createMessageAndRun() {
     if (window.location.protocol === 'file:') return;
     const input = document.querySelector('[data-prompt-input]');
@@ -2222,6 +2257,7 @@
       scheduleTierPreview(promptInput.value);
     }
     initTierBadge();
+    initComposerAttachments();
 
     // Nastav default a skus hydrataciu cez API. Pri file:// zostane staticky fallback.
     applyTheme(localStorage.getItem('helm.themeId') || 'helm-default');

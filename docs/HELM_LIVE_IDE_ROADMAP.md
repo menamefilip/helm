@@ -70,7 +70,13 @@
 ### P2 — Ground coding runs in Dev and preserve useful continuity
 
 12. **Point retrieval and code maps at `source_root`.** Load Dev `HELM_CONTEXT`, `HELM_SYSTEM_MAP`, `FILE_INDEX`, `API_INDEX`, symbol index, and targeted code chunks from Dev. Keep Live workspace policies/artifacts separate. Do not silently retrieve stale Live code when the task targets Dev.
-13. **Improve multi-turn continuity.** The runtime input builder currently centers on the current prompt, project `CONTEXT.md`, selected context chunks/contracts, and recent run summaries; it does not include the whole visible chat transcript. Add a bounded recent-message/session handoff or explicitly summarize decisions into project context.
+13. **Improve multi-turn continuity.** DONE 2026-12-27: `input.md` now
+    carries a bounded "Recent chat transcript" section (6 messages x 400
+    chars, latest-first, current prompt excluded, dropped in tier XS),
+    fed by `_recent_chat_transcript()` in `app/routes/chats.py` through
+    `render_chat_history()` in `app/workspace.py`. Covered by
+    `tests/test_run_continuity.py` (3 tests). Full transcript/session
+    handoff beyond the cap remains open if follow-ups still lose context.
 14. **Make context controls understandable.** Show the chosen XS/S/M/L tier and truncation; let Filip override the tier per run. Keep large repositories on demand rather than pretending the whole repo is in context.
 15. **Show the actual model/provider and runtime limits.** The child uses the separate `helmdev` profile; expose model/provider/fallback, quota waits, and the run timeout. The UI currently does not provide a model picker or dependable provider visibility.
 
@@ -78,7 +84,12 @@
 
 ### P2 — Make runtime activity and verification trustworthy
 
-16. **Fix tool-event telemetry.** Reconcile Hermes `state.db` tool-call rows with Helm `run_events`; the Agent Console/API must show actual tool calls and correct counts. The 2026-10-26 smoke returned exact scratch-file contents while Helm reported `tool_count=0`.
+16. **Fix tool-event telemetry.** LARGELY DONE (M19 dual-shape harvest +
+    `_harvest_runtime_tool_events` in `/api/runs/{id}/live`); verified
+    2026-12-27 on a real run (run 24: `tool_count: 2` with actual
+    `read_file` events from `runtime_state_db`). Remaining: the
+    HELM_CONTEXT reference to `scripts/audit_tool_harvest_coverage.py`
+    points at a file that no longer exists in the tree.
 17. **Surface test results and changed files.** At completion, report exact command, exit code, test result, target repo, and diff. Do not mark clean success solely because the model returned a final message.
 18. **Support cancel/retry/resume clearly.** Show whether the run is executing, waiting for provider quota, needs review, or finished; cancellation must terminate the child process and preserve artifacts.
 
@@ -86,7 +97,11 @@
 
 ### P3 — Convenience and parity
 
-19. **Add file intake.** Implement the composer `+` control for attachments/drop files; the current composer is text-only and the `+` control has no upload handler.
+19. **Add file intake.** DONE 2026-12-27 (scope: inline text): the `+`
+    control now opens a file picker and inlines the file's text into the
+    composer as a fenced block (12k-char cap, language-tagged, no upload
+    endpoint, no storage). Drag-and-drop and real attachment storage are
+    still open if needed.
 20. **Persist workspace selection and mode.** Keep `Helm Dev` selected across reloads and allow an intentional chat/project mode choice; today the project is `sideproject` and the state API defaults to the first project in the selected mode.
 21. **Add a functional codebase map.** The current MAP tab is a static preview, not a repository explorer.
 22. **Offer an intentional Telegram bridge, not implicit history mixing.** Keep Live chats separate by default; if useful, add explicit import/export of a selected summary or run report. Telegram inbox sync is read-oriented and external send remains a separate approved action.

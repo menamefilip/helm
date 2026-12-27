@@ -590,6 +590,7 @@
       scheduleTierPreview(promptInput.value);
     }
     initTierBadge();
+    initComposerAttachments();
 
     // Nastav default a skus hydrataciu cez API. Pri file:// zostane staticky fallback.
     applyTheme(localStorage.getItem('helm.themeId') || 'helm-default');

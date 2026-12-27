@@ -40,6 +40,24 @@ from pathlib import Path
 router = APIRouter()
 
 
+def _recent_chat_transcript(conn, chat_id: int, prompt: str, limit: int = 7) -> list[dict[str, str]]:
+    """Prior turns of this chat, newest-last, excluding the current prompt.
+
+    create_chat_run_loop persists the user message BEFORE creating the run,
+    so the just-inserted row would duplicate the prompt — drop it by content.
+    """
+    rows = list(
+        conn.execute(
+            "SELECT role, content FROM messages WHERE chat_id = ? ORDER BY id DESC LIMIT ?",
+            (chat_id, limit),
+        )
+    )
+    history = [{"role": row["role"], "content": row["content"]} for row in reversed(rows)]
+    if history and history[-1]["role"] == "user" and history[-1]["content"] == prompt:
+        history.pop()
+    return history
+
+
 def _create_run_for_chat(request: Request, conn, chat_id: int, prompt: str, explicit_permission: bool = False, context_tier: str | None = None) -> dict:
     chat = _require_chat(conn, chat_id)
     project = _require_project(conn, chat["project_id"])
@@ -79,6 +97,7 @@ def _create_run_for_chat(request: Request, conn, chat_id: int, prompt: str, expl
         runtime_contracts=runtime_contracts,
         context_tier=context_tier,
         recent_run_summaries=recent_run_summaries,
+        chat_history=_recent_chat_transcript(conn, chat_id, prompt),
     )
     conn.execute("UPDATE runs SET artifact_path = ? WHERE id = ?", (str(artifact_dir), run_id))
     conn.execute(

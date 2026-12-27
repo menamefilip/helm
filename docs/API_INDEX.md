@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-12-27 17:24:26
+Generated: 2026-12-27 17:42:28
 Project: HELM
 
 ## Backend Routes Detected
@@ -267,6 +267,7 @@ Project: HELM
 - `/api/chats/{chat_id}/runs` — called from `tests/test_context_tiers.py`
 - `/api/context/classify` — called from `tests/test_context_tiers.py`
 - `/api/context/tier-stats` — called from `tests/test_context_tiers.py`
+- `/api/state` — called from `tests/test_run_continuity.py`
 - `/api/chats/{chat_id}/runs` — called from `tests/test_run_lifecycle.py`
 - `/api/runs/needs-attention` — called from `tests/test_run_lifecycle.py`
 - `/api/context/classify` — called from `tests/test_shared_ui_static.py`

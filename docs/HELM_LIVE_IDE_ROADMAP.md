@@ -123,10 +123,17 @@ patches. `app/main.py` must shrink until it only wires the app together.
       normalizer). Original target: `create_app` ≤ 300 lines, `main.py` owns only
       app factory, middleware, router registration and startup. Preserve all
       public `app.main` re-exports; full suite green after each router move.
-- [ ] `shared-ui/app.js` (2270 lines) split after backend routers:
-      `ui/state.js`, `ui/projects.js`, `ui/chat.js`, `ui/console.js`,
-      `ui/events.js`, `ui/settings.js`, `ui/everyday.js`, `ui/tree.js`,
-      `ui/boot.js` — plain scripts first, no build step.
+- [x] `shared-ui/app.js` split (done 2026-12-27): 12 `shared-ui/ui/*.js`
+      modules (`state`, `projects`, `everyday`, `workspace`, `chat`,
+      `console`, `events`, `composer`, `view`, `tree`, `settings`, `boot`)
+      in original line order; `app.js` is now a generated exact
+      concatenation (`scripts/build_app_js.py`) so all linear-slicing
+      tests, the symbol index and `/app.js` keep working unchanged.
+      Freshness enforced by `tests/test_app_js_fresh.py`, the pre-commit
+      hook (rebuild+stage) and `verify_dev.sh --check`; `node --check`
+      covers every module. Plain scripts, no build step, no test edits.
+      Domain extraction of shared state into modules remains a follow-up
+      (needs object refs instead of closure `let` bindings).
 - [x] `tests/test_api.py` (was 3450 lines) split by domain with shared
       `tests/conftest.py` (`make_client`, `wait_for_run_status`, `_any_project`,
       `_make_runtime_state_db`) — done 2026-12-27: 19 `test_api_*.py` modules,

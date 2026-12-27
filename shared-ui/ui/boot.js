@@ -226,12 +226,9 @@
     if (!tree.root) return;
     workspaceRoot = tree.root;
 
-    const activePath = document.querySelector('[data-active-project-path]');
-    if (activePath) {
-      activePath.textContent = activeProject
-        ? `Aktívny workspace · ${projectWorkspacePath(activeProject)}`
-        : `Aktívny workspace · ${tree.root}`;
-    }
+    setActiveProjectPath(activeProject
+      ? `Aktívny workspace · ${projectWorkspacePath(activeProject)}`
+      : `Aktívny workspace · ${tree.root}`);
   }
 
   function setProjectWorkspaceCollapsed(collapsed) {

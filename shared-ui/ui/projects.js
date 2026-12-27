@@ -14,6 +14,13 @@
     return `${root}/domains/${domain}/active/${project?.slug || 'project'}`;
   }
 
+  function setActiveProjectPath(fullText) {
+    const node = document.querySelector('[data-active-project-path]');
+    if (!node) return;
+    node.title = fullText;   // full workspace path on hover
+    node.textContent = fullText;
+  }
+
   function setMode(mode) {
     mode = normalizeMode(mode);
     currentUiMode = mode;
@@ -124,8 +131,7 @@
     document.querySelectorAll('[data-project-list] .project').forEach(node => node.classList.remove('active'));
     const activeName = document.querySelector('[data-active-project-name]');
     if (activeName) activeName.textContent = project.name || project.slug;
-    const activePath = document.querySelector('[data-active-project-path]');
-    if (activePath) activePath.textContent = `Aktívny workspace · ${projectWorkspacePath(project)}`;
+    setActiveProjectPath(`Aktívny workspace · ${projectWorkspacePath(project)}`);
     setMode(projectMode(project)); renderChats(project);
     renderRunEvents([]);
     refreshMessages().catch(() => renderChatMessages([], 'Správy sa nepodarilo načítať.'));

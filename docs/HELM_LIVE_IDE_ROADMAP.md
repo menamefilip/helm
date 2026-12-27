@@ -112,12 +112,15 @@ patches. `app/main.py` must shrink until it only wires the app together.
 - [x] `app/context_packet.py` — context meter/packet and section builders
 - [x] `app/runtime_bridge.py` — runtime start/execute/finalize, event ingest,
       tool harvest, syntax check, token-refresh helpers
-- [ ] **Routers by domain** (next): split the 85 routes inside `create_app`
+- [x] **Routers by domain** (done 2026-12-27): split the 85 routes inside `create_app`
       (~1850 lines) into `APIRouter` modules under `app/routes/` —
       `settings.py`, `projects.py`, `chats.py`, `runs.py`, `goals.py`,
       `everyday.py`, `memory.py`, `telegram.py`, `workflows.py` — wired via
       `app.state` dependencies (db_path, workspace_root, allowed_source_roots,
-      runtime command). Target: `create_app` ≤ 300 lines, `main.py` owns only
+      runtime command). Done: 10 route modules; `create_app` is 70 lines and
+      `main.py` is 488 lines total (app factory + middleware + module-level
+      helpers: token-refresh monitor, workspace-tree util, project-roots
+      normalizer). Original target: `create_app` ≤ 300 lines, `main.py` owns only
       app factory, middleware, router registration and startup. Preserve all
       public `app.main` re-exports; full suite green after each router move.
 - [ ] `shared-ui/app.js` (2270 lines) split after backend routers:

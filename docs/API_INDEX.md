@@ -1,18 +1,10 @@
 # API_INDEX
 
-Generated: 2026-12-27 15:17:55
+Generated: 2026-12-27 15:20:39
 Project: HELM
 
 ## Backend Routes Detected
 
-- `GET /` — defined in `app/main.py`
-- `GET /styles.css` — defined in `app/main.py`
-- `GET /app.js` — defined in `app/main.py`
-- `GET /api/events/stream` — defined in `app/main.py`
-- `GET /api/state` — defined in `app/main.py`
-- `GET /api/chats/{chat_id}/context-meter` — defined in `app/main.py`
-- `GET /api/chats/{chat_id}/context-packet` — defined in `app/main.py`
-- `GET /api/browse` — defined in `app/main.py`
 - `GET /api/chats/{chat_id}/messages` — defined in `app/routes/chats.py`
 - `POST /api/chats/{chat_id}/messages` — defined in `app/routes/chats.py`
 - `POST /api/chats/{chat_id}/runs` — defined in `app/routes/chats.py`
@@ -20,6 +12,14 @@ Project: HELM
 - `GET /api/chats/{chat_id}/runs/latest` — defined in `app/routes/chats.py`
 - `POST /api/context/classify` — defined in `app/routes/context.py`
 - `GET /api/context/tier-stats` — defined in `app/routes/context.py`
+- `GET /` — defined in `app/routes/core.py`
+- `GET /styles.css` — defined in `app/routes/core.py`
+- `GET /app.js` — defined in `app/routes/core.py`
+- `GET /api/events/stream` — defined in `app/routes/core.py`
+- `GET /api/state` — defined in `app/routes/core.py`
+- `GET /api/chats/{chat_id}/context-meter` — defined in `app/routes/core.py`
+- `GET /api/chats/{chat_id}/context-packet` — defined in `app/routes/core.py`
+- `GET /api/browse` — defined in `app/routes/core.py`
 - `GET /api/everyday` — defined in `app/routes/everyday.py`
 - `POST /api/everyday/items` — defined in `app/routes/everyday.py`
 - `PATCH /api/everyday/items/{item_id}` — defined in `app/routes/everyday.py`
@@ -93,17 +93,17 @@ Project: HELM
 
 ## Frontend/API Calls Detected
 
-- `/api/browse` — called from `app/main.py`
-- `/api/chats/{chat_id}/context-meter` — called from `app/main.py`
-- `/api/chats/{chat_id}/context-packet` — called from `app/main.py`
-- `/api/events/stream` — called from `app/main.py`
-- `/api/state` — called from `app/main.py`
 - `/api/chats/{chat_id}/messages` — called from `app/routes/chats.py`
 - `/api/chats/{chat_id}/run-loop` — called from `app/routes/chats.py`
 - `/api/chats/{chat_id}/runs` — called from `app/routes/chats.py`
 - `/api/chats/{chat_id}/runs/latest` — called from `app/routes/chats.py`
 - `/api/context/classify` — called from `app/routes/context.py`
 - `/api/context/tier-stats` — called from `app/routes/context.py`
+- `/api/browse` — called from `app/routes/core.py`
+- `/api/chats/{chat_id}/context-meter` — called from `app/routes/core.py`
+- `/api/chats/{chat_id}/context-packet` — called from `app/routes/core.py`
+- `/api/events/stream` — called from `app/routes/core.py`
+- `/api/state` — called from `app/routes/core.py`
 - `/api/everyday` — called from `app/routes/everyday.py`
 - `/api/everyday/items` — called from `app/routes/everyday.py`
 - `/api/everyday/items/{item_id}` — called from `app/routes/everyday.py`

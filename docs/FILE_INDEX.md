@@ -1,6 +1,6 @@
 # FILE_INDEX
 
-Generated: 2026-12-27 19:45:58
+Generated: 2026-12-27 20:26:13
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -17,7 +17,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `app/routes/__init__.py` — 0 lines; 0 bytes
 - `app/routes/chats.py` — 284 lines; 11726 bytes; symbols: def _recent_chat_transcript, def _create_run_for_chat, def list_messages, def create_message, def create_run, def create_chat_run_loop, def latest_run; routes: GET /api/chats/{chat_id}/messages, POST /api/chats/{chat_id}/messages, POST /api/chats/{chat_id}/runs, POST /api/chats/{chat_id}/run-loop, GET /api/chats/{chat_id}/runs/latest; notes: defines API routes, calls API endpoints
 - `app/routes/context.py` — 71 lines; 2465 bytes; symbols: def classify_context, def context_tier_stats; routes: POST /api/context/classify, GET /api/context/tier-stats; notes: defines API routes, calls API endpoints
-- `app/routes/core.py` — 171 lines; 6490 bytes; symbols: def index, def shared_ui_styles, def shared_ui_script, def events_stream, def state, def chat_context_meter, def chat_context_packet, def browse_directory; routes: GET /, GET /styles.css, GET /app.js, GET /api/events/stream, GET /api/state, GET /api/chats/{chat_id}/context-meter, GET /api/chats/{chat_id}/context-packet, GET /api/browse; notes: defines API routes, calls API endpoints
+- `app/routes/core.py` — 176 lines; 6833 bytes; symbols: def index, def shared_ui_styles, def shared_ui_script, def events_stream, def state, def chat_context_meter, def chat_context_packet, def browse_directory; routes: GET /, GET /styles.css, GET /app.js, GET /api/events/stream, GET /api/state, GET /api/chats/{chat_id}/context-meter, GET /api/chats/{chat_id}/context-packet, GET /api/browse; notes: defines API routes, calls API endpoints
 - `app/routes/everyday.py` — 63 lines; 2814 bytes; symbols: def everyday_workspace, def create_everyday_item, def update_everyday_item; routes: GET /api/everyday, POST /api/everyday/items, PATCH /api/everyday/items/{item_id}; notes: defines API routes, calls API endpoints
 - `app/routes/goals.py` — 103 lines; 4996 bytes; symbols: def list_goal_visions, def create_goal_vision, def update_goal_vision, def get_daily_plan, def upsert_daily_plan, def create_daily_plan_item, def update_daily_plan_item; routes: GET /api/goals/visions, POST /api/goals/visions, PATCH /api/goals/visions/{vision_id}, GET /api/daily-plan/{date}, PUT /api/daily-plan/{date}, POST /api/daily-plan/{date}/items, PATCH /api/daily-plan/items/{item_id}; notes: defines API routes, calls API endpoints
 - `app/routes/memory.py` — 111 lines; 4962 bytes; symbols: def list_memory, def create_memory_item, def update_memory_item, def _require_memory_item, def _validate_memory_links; routes: GET /api/memory, POST /api/memory, PATCH /api/memory/{memory_id}; notes: defines API routes, calls API endpoints
@@ -63,21 +63,21 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 ## frontend/ui
 
 - `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — 24 lines; 1240 bytes
-- `/home/filip/ObsidianVault/helm/ui/index.html` — 296 lines; 16078 bytes
-- `shared-ui/app.js` — 2503 lines; 117992 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
-- `shared-ui/index.html` — 296 lines; 16078 bytes
-- `shared-ui/styles.css` — 2344 lines; 74088 bytes
-- `shared-ui/ui/boot.js` — 710 lines; 33117 bytes; notes: calls API endpoints
+- `/home/filip/ObsidianVault/helm/ui/index.html` — 294 lines; 16091 bytes
+- `shared-ui/app.js` — 2508 lines; 118196 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/index.html` — 294 lines; 16091 bytes
+- `shared-ui/styles.css` — 2390 lines; 75748 bytes
+- `shared-ui/ui/boot.js` — 711 lines; 33152 bytes; notes: calls API endpoints
 - `shared-ui/ui/chat.js` — 247 lines; 9625 bytes
 - `shared-ui/ui/composer.js` — 149 lines; 6499 bytes; notes: calls API endpoints
-- `shared-ui/ui/console.js` — 471 lines; 22302 bytes
+- `shared-ui/ui/console.js` — 475 lines; 22462 bytes
 - `shared-ui/ui/events.js` — 250 lines; 15023 bytes
 - `shared-ui/ui/everyday.js` — 95 lines; 4704 bytes; notes: calls API endpoints
 - `shared-ui/ui/projects.js` — 178 lines; 8021 bytes
 - `shared-ui/ui/settings.js` — 41 lines; 1354 bytes; notes: calls API endpoints
 - `shared-ui/ui/state.js` — 89 lines; 4840 bytes
 - `shared-ui/ui/tree.js` — 84 lines; 3540 bytes
-- `shared-ui/ui/view.js` — 86 lines; 3637 bytes
+- `shared-ui/ui/view.js` — 86 lines; 3646 bytes
 - `shared-ui/ui/workspace.js` — 114 lines; 5330 bytes
 
 ## other

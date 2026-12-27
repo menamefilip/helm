@@ -19,14 +19,7 @@
       <div class="logo" style="background:none; box-shadow:none; overflow:hidden; padding:2px;"><img src="assets/helm-logo.png" alt="Helm logo" style="width:100%; height:100%; object-fit:contain;"></div>
       <div>
         <h1>HELM</h1>
-        <p>lokálny osobný AI agent</p>
       </div>
-    </div>
-
-    <div class="modes rpg-mode-strip" aria-label="Workspace mode">
-      <button class="mode">LEARN</button>
-      <button class="mode">WORK</button>
-      <button class="mode active">SIDE</button>
     </div>
 
     <!-- Zoznam projektov -->
@@ -49,6 +42,7 @@
         <div class="folder-tree-empty">Načítavam workspace…</div>
       </div>
     </div>
+
 
     <!-- História chatov (dole v paneli) -->
     <div class="history">
@@ -86,6 +80,7 @@
         <button class="workspace-tab" data-workspace-tab="quest" type="button">QUEST</button>
         <button class="workspace-tab" data-workspace-tab="map" type="button">MAP</button>
         <button class="workspace-tab active" data-workspace-tab="chat" type="button">CHAT</button>
+        <button class="workspace-tab" data-workspace-tab="shell" type="button">SHELL</button>
       </div>
 
       <button class="mobile-menu-btn" data-mobile-console-toggle type="button" aria-label="Toggle Agent Console">☰</button>
@@ -158,6 +153,21 @@
         <div class="chat-head" data-chat-head hidden><strong>CHAT</strong><span>BOB ONLINE</span></div>
         <div class="chat-thread" data-chat-thread hidden></div>
       </div>
+
+      <div class="stage-view" data-view="shell">
+        <div class="terminal-live" data-terminal-live>
+          <div class="terminal-live-head">
+            <span class="terminal-live-label">SHELL — sandbox, network off, /workspace = source root</span>
+            <button class="terminal-start" data-terminal-start type="button" title="Otvorí bash v sandbox kontajneri (source root = /workspace)"><span aria-hidden="true">&gt;_</span> Spustiť shell</button>
+            <button class="terminal-stop is-hidden" data-terminal-stop type="button" title="Zabije shell aj kontajner">■ Stop</button>
+          </div>
+          <div class="terminal-session-out" data-terminal-session-out role="log" aria-live="polite" tabindex="0" hidden></div>
+          <form class="terminal-session-in" data-terminal-session-form hidden>
+            <span class="terminal-prompt" aria-hidden="true">$</span>
+            <input data-terminal-session-input type="text" autocomplete="off" spellcheck="false" placeholder="napíš príkaz a Enter" aria-label="Príkaz pre sandbox shell">
+          </form>
+        </div>
+      </div>
     </section>
 
     <!-- Input bar dole -->
@@ -210,18 +220,6 @@
           <button data-console-activity-tab="thinking" type="button" role="tab" aria-selected="false">Thinking <span data-thinking-tab-count>0</span></button>
           <button data-console-activity-tab="diff" data-console-expert-only type="button" role="tab" aria-selected="false">Diff <span data-diff-tab-count>0</span></button>
           <button class="activity-close" data-close-activity-detail type="button" title="Zavrieť otvorené detaily">close</button>
-        </div>
-        <div class="terminal-live" data-terminal-live hidden>
-          <div class="terminal-live-head">
-            <span class="terminal-live-label">Sandbox shell — network off, /workspace = source root</span>
-            <button class="mini-action" data-terminal-start type="button">Spustiť shell</button>
-            <button class="mini-action is-hidden" data-terminal-stop type="button" title="Zabije shell aj kontajner">■ Stop</button>
-          </div>
-          <div class="terminal-session-out" data-terminal-session-out role="log" aria-live="polite" tabindex="0" hidden></div>
-          <form class="terminal-session-in" data-terminal-session-form hidden>
-            <span class="terminal-prompt" aria-hidden="true">$</span>
-            <input data-terminal-session-input type="text" autocomplete="off" spellcheck="false" placeholder="napíš príkaz a Enter" aria-label="Príkaz pre sandbox shell">
-          </form>
         </div>
         <pre class="terminal-output" data-terminal-output hidden>Žiadny runtime výstup.</pre>
         <div class="activity-feed" data-activity-feed>

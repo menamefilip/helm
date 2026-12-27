@@ -261,11 +261,11 @@
         }
       });
     }
-    // Show the launcher state (or re-attach an existing session view)
+    // Launcher state (container is in the left panel, always visible)
     if (!terminalSessionId) {
       setTerminalSessionRunning(false);
       const out2 = terminalSessionOut();
-      if (out2 && out2.hidden) out2.hidden = false;
+      if (out2) out2.hidden = false;
       if (out2 && !out2.textContent) out2.textContent = 'Shell nie je spustený. Klikni „Spustiť shell" (sandbox, network off).';
     } else {
       setTerminalSessionRunning(true);
@@ -273,9 +273,13 @@
   }
 
   async function startTerminalSession() {
-    if (!activeProject || terminalSessionId) return;
     const out = terminalSessionOut();
-    if (out) out.textContent = 'Spúšťam sandbox shell…\n';
+    if (terminalSessionId) return;
+    if (!activeProject) {
+      if (out) out.hidden = false, out.textContent = 'Najprv vyber projekt — shell sa spúšťa v jeho source roote.\n';
+      return;
+    }
+    if (out) { out.hidden = false; out.textContent = 'Spúšťam sandbox shell…\n'; }
     try {
       const data = await apiFetch(`/api/projects/${activeProject.id}/terminal/sessions`, { method: 'POST' });
       terminalSessionId = data.session_id;

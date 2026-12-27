@@ -28,19 +28,24 @@ router = APIRouter()
 @router.get("/")
 def index(request: Request):
     if SHARED_UI.exists():
-        return FileResponse(SHARED_UI)
+        return FileResponse(SHARED_UI, headers=_NO_CACHE)
     return {"service": "helm-api", "ui": "not_found"}
+
+# No-cache: browsers heuristic-cache FileResponse (no validators), so a stale
+# app.js paired with a fresh index.html ships a page whose controls have no
+# handlers (silent dead buttons). Force revalidation on every UI asset.
+_NO_CACHE = {"Cache-Control": "no-cache, must-revalidate"}
 
 @router.get("/styles.css")
 def shared_ui_styles(request: Request):
     if SHARED_UI_STYLES.exists():
-        return FileResponse(SHARED_UI_STYLES, media_type="text/css")
+        return FileResponse(SHARED_UI_STYLES, media_type="text/css", headers=_NO_CACHE)
     raise HTTPException(status_code=404, detail="Shared UI stylesheet not found")
 
 @router.get("/app.js")
 def shared_ui_script(request: Request):
     if SHARED_UI_SCRIPT.exists():
-        return FileResponse(SHARED_UI_SCRIPT, media_type="application/javascript")
+        return FileResponse(SHARED_UI_SCRIPT, media_type="application/javascript", headers=_NO_CACHE)
     raise HTTPException(status_code=404, detail="Shared UI script not found")
 
 

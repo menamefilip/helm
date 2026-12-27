@@ -110,6 +110,11 @@
     still open if needed.
 20. **Persist workspace selection and mode.** Keep `Helm Dev` selected across reloads and allow an intentional chat/project mode choice; today the project is `sideproject` and the state API defaults to the first project in the selected mode.
 21. **Add a functional codebase map.** The current MAP tab is a static preview, not a repository explorer.
+23. **Tiling panel manager (phase 2 — deferred by Filip 2026-12-27).**
+    SHELL is a dedicated workspace view (tab beside CHAT) after today's
+    change; next step would be a tiling manager letting several panels
+    (chat + shell + console) show side by side with a left-side selector.
+    Deliberately parked until the polish/quest/map work lands.
 22. **Offer an intentional Telegram bridge, not implicit history mixing.** Keep Live chats separate by default; if useful, add explicit import/export of a selected summary or run report. Telegram inbox sync is read-oriented and external send remains a separate approved action.
 
 ## Definition of done: “Helm Live is a full IDE”

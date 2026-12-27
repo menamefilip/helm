@@ -252,6 +252,85 @@ C = usable with friction, D = broken/missing — decides order, not effort.
 trustworthy telemetry (P2.4) → source-root diff (P1.3)`. Everything in B/C/D
 tiers below that line is convenience, and convenience does not ship first.
 
+## Usability audit — "Helm na skutočné programovanie" (2026-12-27)
+
+Question: can Helm replace (or sit beside) VS Code + terminal for real
+coding sessions? Audited against a concrete flow: open repo → read file →
+run code → see diff → commit → push. Every claim below verified in the
+running Dev instance or in code, not from docs.
+
+**Verdict: not yet. Helm today is an *agent console with a file tree*, not
+an IDE.** The agent loop, context engine, shell, diff and telemetry are
+real; the *human* coding loop (read → edit → verify → commit) has no
+in-app surface — it bounces to VS Code at every step.
+
+### What already works for real coding
+- Interactive shell in source root (P1.8, done today), sandboxed.
+- File tree reads the actual source_root (`/api/workspace/tree` with
+  source-root resolution), rescan, folder expansion.
+- Diff panel resolves against source_root (`scope=project_source_root`),
+  undo run patch exists.
+- Run completion extracts real test lines (`_extract_test_results`,
+  deterministic), stop endpoint kills the child process.
+- Context tiers + override, run continuity transcript, telemetry harvest.
+
+### Gap list — ordered by what blocks "use Helm to program" first
+
+**G1. No file reading.** Clicking a file in the tree opens
+`vscode://vscode-remote/...` (roadmap #7 — cosmetic). There is no endpoint
+that returns file content and no viewer pane. You cannot look at code
+without leaving Helm. *Smallest fix: `GET /api/files?path=` (source-root
+gated, reuse the tree's path-escape check) + read-only <pre> viewer opened
+from the tree.*
+
+**G2. No file editing.** No save endpoint, no editor. The `+` composer
+intake is one-way (file → prompt text). *Needs: `PUT` save + dirty-state
+guard. Editing can stay VS Code's job for M1 if G1 ships as read-only.*
+
+**G3. Run results are buried.** `_extract_test_results` runs, but the
+completion surface is prose; exit code / test line / changed files are not
+a first-class card in the chat or console (roadmap #17). *Fix: completion
+card = command, exit code, test line, files touched, diff link.*
+
+**G4. No source-tree status.** No git status/branch/HEAD anywhere in the
+UI; modified/staged/untracked indistinguishable (roadmap #9/#10 partially
+done backend-side). *Fix: branch + dirty count chip on the tree root,
+fed by an existing-or-thin `git status --porcelain` endpoint.*
+
+**G5. No search.** No workspace-wide search/grep surface. Agent can grep
+via shell; the human cannot. *Fix: reuse shell/`rg` behind
+`GET /api/search?q=` + results list opening into the G1 viewer.*
+
+**G6. Model/provider invisible.** UI never shows which model answered
+(tier D today). *Fix: chip in console subline from runtime metadata.*
+
+**G7. Verification loop external.** Tests run inside the agent's sandbox
+or the user's shell — fine, but nothing ties "this run" to "these test
+results" visually (G3 covers the display half).
+
+### Milestone: "Skutočné používanie" (M-P1)
+
+Goal: a full human coding session happens inside Helm without opening VS
+Code for reading; writing may still use VS Code for M1.
+
+Pre-work (already done, keeps the foundation): S-tier verification,
+routers/modules split, run continuity, telemetry, shell, `+` intake,
+left-panel rail.
+
+Ordered list — each item is its own slice with tests:
+
+1. **G1 file viewer** — endpoint + tree click opens read-only pane.
+2. **G3 completion card** — exit code, test line, files, diff link.
+3. **G4 git chip** — branch + dirty state on tree root.
+4. **G5 search** — rg-backed endpoint + results → viewer.
+5. **G6 model chip** — provider/model in console subline.
+6. **G2 editor (M2)** — save endpoint + minimal editor; VS Code link
+   stays as an alternative, not the only path.
+
+Exit criteria (definition of done for M-P1): open repo, read any file,
+search a symbol, run the agent, see exact test results + diff + branch,
+commit via shell — all in Helm, zero forced VS Code detours for reading.
+
 ## Execution rule
 
 Do not implement the whole roadmap in one patch. Start with P0 safety/recovery, then P1 source-root/Git integration; create a bite-sized TDD implementation plan for each phase, verify it in Dev, and deploy only when Filip explicitly requests it. The first practical milestone should be **P0.1/P1.1: safe persistent source-root support**.

@@ -23,29 +23,27 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `get_run_summary` — def, line 445, span 3
 - `list_run_summaries_by_project` — def, line 450, span 11
 
-## `app/main.py` — 683 lines
+## `app/main.py` — 631 lines
 
 - `_runtime_command` — def, line 246, span 29
-- `create_app` — def, line 277, span 265
-- `get_conn` — def, line 327, span 2
-- `index` — def, line 331, span 4
-- `shared_ui_styles` — def, line 337, span 4
-- `shared_ui_script` — def, line 343, span 4
-- `events_stream` — def, line 350, span 38
-- `event_generator` — def, line 360, span 18
-- `state` — def, line 390, span 27
-- `chat_context_meter` — def, line 420, span 5
-- `chat_context_packet` — def, line 427, span 20
-- `browse_directory` — def, line 450, span 23
-- `classify_context` — def, line 476, span 14
-- `context_tier_stats` — def, line 492, span 35
-- `_start_token_refresh_monitor` — def, line 530, span 10
-- `_require_chat` — def, line 544, span 5
-- `_normalize_project_roots` — def, line 551, span 16
-- `_token_refresh_monitor` — def, line 569, span 9
-- `_process_token_refresh_waiters` — def, line 580, span 39
-- `_workspace_entries` — def, line 632, span 49
-- `walk` — def, line 637, span 41
+- `create_app` — def, line 277, span 213
+- `get_conn` — def, line 329, span 2
+- `index` — def, line 333, span 4
+- `shared_ui_styles` — def, line 339, span 4
+- `shared_ui_script` — def, line 345, span 4
+- `events_stream` — def, line 352, span 38
+- `event_generator` — def, line 362, span 18
+- `state` — def, line 392, span 27
+- `chat_context_meter` — def, line 422, span 5
+- `chat_context_packet` — def, line 429, span 20
+- `browse_directory` — def, line 452, span 23
+- `_start_token_refresh_monitor` — def, line 478, span 10
+- `_require_chat` — def, line 492, span 5
+- `_normalize_project_roots` — def, line 499, span 16
+- `_token_refresh_monitor` — def, line 517, span 9
+- `_process_token_refresh_waiters` — def, line 528, span 39
+- `_workspace_entries` — def, line 580, span 49
+- `walk` — def, line 585, span 41
 
 ## `app/runtime_bridge.py` — 1,095 lines
 

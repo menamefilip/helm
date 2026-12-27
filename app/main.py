@@ -307,6 +307,8 @@ def create_app(
 
     from .routes.settings import router as settings_router
     app.include_router(settings_router)
+    from .routes.context import router as context_router
+    app.include_router(context_router)
     from .routes.chats import router as chats_router
     app.include_router(chats_router)
     from .routes.workflows import router as workflows_router
@@ -470,60 +472,6 @@ def create_app(
             return {"path": str(target), "parent": str(target.parent) if str(target.parent) != str(target) else None, "directories": directories}
         except PermissionError:
             raise HTTPException(status_code=403, detail="Prístup zamietnutý")
-
-
-    @app.post("/api/context/classify")
-    def classify_context(body: ContextClassifyRequest):
-        """Preview which context tier a prompt would get. Used by the UI badge.
-
-        Deterministic and LLM-free, so it is safe to call on every keystroke.
-        """
-        decision = classify_context_tier(body.prompt, override=body.context_tier)
-        return {
-            "tier": decision["tier"],
-            "budget_tokens": decision["budget_tokens"],
-            "override": decision["override"],
-            "reason": decision["reason"],
-            "signals": decision["signals"],
-            "tiers": list(TIER_SEQUENCE),
-        }
-
-    @app.get("/api/context/tier-stats")
-    def context_tier_stats(limit: int = 100):
-        """Observed tier distribution (dry-run data for tuning thresholds)."""
-        with get_conn() as conn:
-            rows = conn.execute(
-                """SELECT payload_json FROM run_events
-                   WHERE type = 'context_tier_selected'
-                   ORDER BY id DESC LIMIT ?""",
-                (max(1, min(limit, 1000)),),
-            ).fetchall()
-        counts: dict[str, int] = {}
-        overrides = 0
-        trimmed = 0
-        total_chars = 0
-        samples: list[dict[str, object]] = []
-        for row in rows:
-            try:
-                payload = json.loads(row["payload_json"])
-            except (json.JSONDecodeError, TypeError):
-                continue
-            tier = str(payload.get("tier") or "?")
-            counts[tier] = counts.get(tier, 0) + 1
-            overrides += 1 if payload.get("override") else 0
-            trimmed += 1 if payload.get("trimmed") else 0
-            total_chars += int(payload.get("rendered_chars") or 0)
-            if len(samples) < 20:
-                samples.append(payload)
-        sampled = sum(counts.values())
-        return {
-            "sampled_runs": sampled,
-            "counts": counts,
-            "override_count": overrides,
-            "trimmed_count": trimmed,
-            "avg_rendered_tokens": (total_chars // 4 // sampled) if sampled else 0,
-            "samples": samples,
-        }
 
 
     @app.on_event("startup")

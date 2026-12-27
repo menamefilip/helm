@@ -1,6 +1,6 @@
 # FILE_INDEX
 
-Generated: 2026-12-27 15:15:10
+Generated: 2026-12-27 15:17:55
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -13,9 +13,10 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 
 ## backend/api
 
-- `app/main.py` — 684 lines; 25395 bytes; symbols: def _runtime_command, def create_app, def _require_chat, def _normalize_project_roots, def _token_refresh_monitor, def _process_token_refresh_waiters, def _workspace_entries; routes: GET /, GET /styles.css, GET /app.js, GET /api/events/stream, GET /api/state, GET /api/chats/{chat_id}/context-meter, GET /api/chats/{chat_id}/context-packet, GET /api/browse, POST /api/context/classify, GET /api/context/tier-stats; notes: database-related, defines API routes, calls API endpoints
+- `app/main.py` — 632 lines; 23368 bytes; symbols: def _runtime_command, def create_app, def _require_chat, def _normalize_project_roots, def _token_refresh_monitor, def _process_token_refresh_waiters, def _workspace_entries; routes: GET /, GET /styles.css, GET /app.js, GET /api/events/stream, GET /api/state, GET /api/chats/{chat_id}/context-meter, GET /api/chats/{chat_id}/context-packet, GET /api/browse; notes: database-related, defines API routes, calls API endpoints
 - `app/routes/__init__.py` — 0 lines; 0 bytes
 - `app/routes/chats.py` — 265 lines; 10915 bytes; symbols: def _create_run_for_chat, def list_messages, def create_message, def create_run, def create_chat_run_loop, def latest_run; routes: GET /api/chats/{chat_id}/messages, POST /api/chats/{chat_id}/messages, POST /api/chats/{chat_id}/runs, POST /api/chats/{chat_id}/run-loop, GET /api/chats/{chat_id}/runs/latest; notes: defines API routes, calls API endpoints
+- `app/routes/context.py` — 71 lines; 2465 bytes; symbols: def classify_context, def context_tier_stats; routes: POST /api/context/classify, GET /api/context/tier-stats; notes: defines API routes, calls API endpoints
 - `app/routes/everyday.py` — 63 lines; 2814 bytes; symbols: def everyday_workspace, def create_everyday_item, def update_everyday_item; routes: GET /api/everyday, POST /api/everyday/items, PATCH /api/everyday/items/{item_id}; notes: defines API routes, calls API endpoints
 - `app/routes/goals.py` — 103 lines; 4996 bytes; symbols: def list_goal_visions, def create_goal_vision, def update_goal_vision, def get_daily_plan, def upsert_daily_plan, def create_daily_plan_item, def update_daily_plan_item; routes: GET /api/goals/visions, POST /api/goals/visions, PATCH /api/goals/visions/{vision_id}, GET /api/daily-plan/{date}, PUT /api/daily-plan/{date}, POST /api/daily-plan/{date}/items, PATCH /api/daily-plan/items/{item_id}; notes: defines API routes, calls API endpoints
 - `app/routes/memory.py` — 111 lines; 4962 bytes; symbols: def list_memory, def create_memory_item, def update_memory_item, def _require_memory_item, def _validate_memory_links; routes: GET /api/memory, POST /api/memory, PATCH /api/memory/{memory_id}; notes: defines API routes, calls API endpoints
@@ -39,7 +40,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `HELM_ROADMAP.md` — 12 lines; 595 bytes
 - `README.md` — 69 lines; 3000 bytes; notes: database-related
 - `docs/ARCHITECTURE.md` — 37 lines; 1679 bytes; notes: database-related
-- `docs/CODE_INDEX.md` — 318 lines; 15486 bytes
+- `docs/CODE_INDEX.md` — 316 lines; 15388 bytes
 - `docs/DEV_LIVE_SPLIT.md` — 67 lines; 3612 bytes; notes: database-related
 - `docs/DEV_VERIFICATION_WORKFLOW.md` — 54 lines; 3166 bytes
 - `docs/HELM_GLOSSARY.md` — 37 lines; 3449 bytes; notes: database-related

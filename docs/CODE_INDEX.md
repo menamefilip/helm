@@ -23,35 +23,29 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `get_run_summary` — def, line 445, span 3
 - `list_run_summaries_by_project` — def, line 450, span 11
 
-## `app/main.py` — 904 lines
+## `app/main.py` — 683 lines
 
 - `_runtime_command` — def, line 246, span 29
-- `create_app` — def, line 277, span 486
-- `get_conn` — def, line 325, span 2
-- `index` — def, line 329, span 4
-- `shared_ui_styles` — def, line 335, span 4
-- `shared_ui_script` — def, line 341, span 4
-- `events_stream` — def, line 348, span 38
-- `event_generator` — def, line 358, span 18
-- `state` — def, line 388, span 27
-- `chat_context_meter` — def, line 418, span 5
-- `chat_context_packet` — def, line 425, span 20
-- `browse_directory` — def, line 448, span 23
-- `_create_run_for_chat` — def, line 473, span 158
-- `list_messages` — def, line 633, span 8
-- `create_message` — def, line 643, span 9
-- `create_run` — def, line 654, span 3
-- `create_chat_run_loop` — def, line 659, span 28
-- `latest_run` — def, line 689, span 5
-- `classify_context` — def, line 697, span 14
-- `context_tier_stats` — def, line 713, span 35
-- `_start_token_refresh_monitor` — def, line 751, span 10
-- `_require_chat` — def, line 765, span 5
-- `_normalize_project_roots` — def, line 772, span 16
-- `_token_refresh_monitor` — def, line 790, span 9
-- `_process_token_refresh_waiters` — def, line 801, span 39
-- `_workspace_entries` — def, line 853, span 49
-- `walk` — def, line 858, span 41
+- `create_app` — def, line 277, span 265
+- `get_conn` — def, line 327, span 2
+- `index` — def, line 331, span 4
+- `shared_ui_styles` — def, line 337, span 4
+- `shared_ui_script` — def, line 343, span 4
+- `events_stream` — def, line 350, span 38
+- `event_generator` — def, line 360, span 18
+- `state` — def, line 390, span 27
+- `chat_context_meter` — def, line 420, span 5
+- `chat_context_packet` — def, line 427, span 20
+- `browse_directory` — def, line 450, span 23
+- `classify_context` — def, line 476, span 14
+- `context_tier_stats` — def, line 492, span 35
+- `_start_token_refresh_monitor` — def, line 530, span 10
+- `_require_chat` — def, line 544, span 5
+- `_normalize_project_roots` — def, line 551, span 16
+- `_token_refresh_monitor` — def, line 569, span 9
+- `_process_token_refresh_waiters` — def, line 580, span 39
+- `_workspace_entries` — def, line 632, span 49
+- `walk` — def, line 637, span 41
 
 ## `app/runtime_bridge.py` — 1,095 lines
 

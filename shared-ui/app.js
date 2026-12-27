@@ -2196,6 +2196,77 @@
         resizer.classList.remove('is-dragging');
       });
     }
+
+    // ── Ľavý panel: ťahateľná hrana + rail pri stiahnutí ──────────────────
+    const leftResizer = document.querySelector('[data-resize-left-panel]');
+    const rail = document.querySelector('[data-left-rail]');
+    const LEFT_MIN = 44;    // rail width — below this the panel is 'collapsed'
+    const LEFT_OPEN_MIN = 160;
+    const LEFT_MAX = 480;
+    const setLeftCollapsed = collapsed => {
+      app.classList.toggle('left-collapsed', collapsed);
+      if (rail) rail.hidden = !collapsed;
+      if (leftResizer) leftResizer.setAttribute('aria-valuenow', collapsed ? String(LEFT_MIN) : String(currentLeftWidth()));
+    };
+    const currentLeftWidth = () =>
+      parseInt(getComputedStyle(app).getPropertyValue('--left-panel-width'), 10) || 260;
+    const applyLeftWidth = nextWidth => {
+      const railOnly = nextWidth < LEFT_OPEN_MIN / 2;
+      const width = railOnly ? LEFT_MIN : Math.max(LEFT_OPEN_MIN, Math.min(LEFT_MAX, nextWidth));
+      app.style.setProperty('--left-panel-width', `${width}px`);
+      setLeftCollapsed(railOnly);
+      if (leftResizer) leftResizer.setAttribute('aria-valuenow', String(width));
+      try {
+        localStorage.setItem('helm.leftPanelWidth', String(width));
+        localStorage.setItem('helm.leftPanelCollapsed', railOnly ? '1' : '0');
+      } catch (_) {}
+    };
+    try {
+      const storedLeft = Number(localStorage.getItem('helm.leftPanelWidth'));
+      if (Number.isFinite(storedLeft) && storedLeft > 0) {
+        app.style.setProperty('--left-panel-width', `${storedLeft}px`);
+        setLeftCollapsed(localStorage.getItem('helm.leftPanelCollapsed') === '1' || storedLeft <= LEFT_MIN);
+      }
+    } catch (_) {}
+    if (leftResizer) {
+      let leftDragging = false;
+      leftResizer.addEventListener('pointerdown', event => {
+        leftDragging = true;
+        leftResizer.classList.add('is-dragging');
+        leftResizer.setPointerCapture?.(event.pointerId);
+        event.preventDefault();
+      });
+      window.addEventListener('pointermove', event => {
+        if (!leftDragging) return;
+        applyLeftWidth(event.clientX - 26);
+      });
+      window.addEventListener('pointerup', () => {
+        leftDragging = false;
+        leftResizer.classList.remove('is-dragging');
+      });
+      leftResizer.addEventListener('keydown', event => {
+        const step = event.shiftKey ? 48 : 24;
+        const w = currentLeftWidth();
+        if (event.key === 'ArrowRight') {
+          // From the rail, one press reopens the panel (skip the 68..160 dead zone).
+          applyLeftWidth(w <= LEFT_MIN ? 260 : w + step);
+          event.preventDefault();
+        } else if (event.key === 'ArrowLeft') {
+          // Shrinks to the 160px floor, then one more press collapses to rail.
+          applyLeftWidth(w <= LEFT_OPEN_MIN ? LEFT_MIN : w - step);
+          event.preventDefault();
+        } else if (event.key === 'Home') { applyLeftWidth(LEFT_MIN); event.preventDefault(); }
+        else if (event.key === 'End') { applyLeftWidth(260); event.preventDefault(); }
+      });
+    }
+    // Rail buttons: expand the panel (rail je viditeľný len pri stiahnutom paneli)
+    document.querySelectorAll('[data-rail-section]').forEach(button => {
+      button.addEventListener('click', () => {
+        applyLeftWidth(260);
+        const target = { projects: '[data-project-list]', folder: '[data-folder-card]', history: '.history' }[button.dataset.railSection];
+        document.querySelector(target)?.scrollIntoView({ block: 'nearest' });
+      });
+    });
   }
 
   async function applyEnvBadge() {

@@ -41,8 +41,10 @@
       height: 100%;
       display: grid;
       --right-panel-width: 430px;
+      --left-panel-width: 260px;
       grid-template-columns:
-        260px          /* ← šírka ĽAVÉHO panela (projekty) */
+        var(--left-panel-width) /* ← nastaviteľný ĽAVÝ panel (stiahnutý = rail 44px) */
+        8px            /* ← resize handle ľavého panela */
         minmax(500px, 1fr) /* ← stredný panel (hlavný chat) */
         8px            /* ← VS Code resize handle */
         var(--right-panel-width); /* ← nastaviteľný PRAVÝ panel */
@@ -50,7 +52,7 @@
       padding: 14px;
     }
     .app.console-collapsed {
-      grid-template-columns: 260px minmax(500px, 1fr) 8px 0;
+      grid-template-columns: var(--left-panel-width) 8px minmax(500px, 1fr) 8px 0;
     }
     .app.console-collapsed [data-agent-console] {
       display: none;
@@ -1376,6 +1378,58 @@
       border-color: rgba(94,194,255,.45);
       box-shadow: 0 0 0 2px rgba(94,194,255,.22), 0 0 18px rgba(94,194,255,.25);
     }
+    /* ── Ľavý resizer + rail (VS Code štýl) ────────────────────────── */
+    .left-resizer {
+      cursor: col-resize;
+      border-radius: 999px;
+      background: rgba(94,194,255,.12);
+      border: 1px solid rgba(94,194,255,.12);
+      align-self: stretch;
+      min-height: 0;
+      outline: none;
+      position: relative;
+    }
+    .left-resizer::after {
+      content: "";
+      position: absolute;
+      inset: 45% 2px;
+      border-radius: 999px;
+      background: rgba(234,246,255,.34);
+      opacity: .35;
+    }
+    .left-resizer:hover,
+    .left-resizer:focus-visible,
+    .left-resizer.is-dragging {
+      background: rgba(94,194,255,.34);
+      border-color: rgba(94,194,255,.45);
+      box-shadow: 0 0 0 2px rgba(94,194,255,.22), 0 0 18px rgba(94,194,255,.25);
+    }
+    /* Rail: vnútri .left, ukáže sa len keď je panel stiahnutý */
+    .left-rail {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-items: center;
+      padding-top: 4px;
+    }
+    .left-rail[hidden] { display: none; }
+    .rail-btn {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(255,255,255,.1);
+      border-radius: 10px;
+      background: rgba(255,255,255,.05);
+      color: var(--text);
+      font-size: 15px;
+      cursor: pointer;
+    }
+    .rail-btn:hover { border-color: var(--accent1); background: rgba(94,194,255,.12); }
+    .rail-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+    /* Stiahnutý panel: obsah zmizne, zostane len rail */
+    .app.left-collapsed .left { padding: 8px 5px; }
+    .app.left-collapsed .left > *:not(.left-rail) { display: none; }
     .right.is-collapsed {
       padding: 10px 8px;
       display: flex;
@@ -2029,9 +2083,14 @@
       }
       .left { grid-area: left; }
       .main { grid-area: main; min-width: 0; }
-      .console-resizer { display: none; }
+      .console-resizer, .left-resizer { display: none; }
       .right { grid-area: right; min-height: 420px; }
       .timeline { max-height: 360px; }
+      /* Úzke okno: rail zbytočný, vždy ukáž celý panel */
+      .left-rail { display: none; }
+      .app.left-collapsed .left { padding: 16px; }
+      .app.left-collapsed .left > *:not(.left-rail) { display: block; }
+      .app.left-collapsed .brand { display: flex; }
     }
 
     @media (max-width: 760px) {

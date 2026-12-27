@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-12-27 20:44:37
+Generated: 2026-12-27 21:21:40
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -65,11 +65,11 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `.github/workflows/ci.yml` — config; 27 lines; no special notes
 - `app/db.py` — data/schema; 461 lines; database-related
 - `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — frontend/ui; 24 lines; no special notes
-- `/home/filip/ObsidianVault/helm/ui/index.html` — frontend/ui; 294 lines; no special notes
-- `shared-ui/app.js` — frontend/ui; 2511 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
-- `shared-ui/index.html` — frontend/ui; 294 lines; no special notes
-- `shared-ui/styles.css` — frontend/ui; 2397 lines; no special notes
-- `shared-ui/ui/boot.js` — frontend/ui; 708 lines; calls API endpoints
+- `/home/filip/ObsidianVault/helm/ui/index.html` — frontend/ui; 304 lines; no special notes
+- `shared-ui/app.js` — frontend/ui; 2582 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/index.html` — frontend/ui; 304 lines; no special notes
+- `shared-ui/styles.css` — frontend/ui; 2456 lines; no special notes
+- `shared-ui/ui/boot.js` — frontend/ui; 779 lines; calls API endpoints
 - `shared-ui/ui/chat.js` — frontend/ui; 247 lines; no special notes
 - `shared-ui/ui/composer.js` — frontend/ui; 149 lines; calls API endpoints
 - `shared-ui/ui/console.js` — frontend/ui; 475 lines; no special notes
@@ -124,7 +124,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Large / Chunk-Only Files
 
-- `shared-ui/app.js` — 118223 bytes, 2511 lines
+- `shared-ui/app.js` — 121783 bytes, 2582 lines
 
 ## Current Verification Standard
 

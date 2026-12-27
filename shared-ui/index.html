@@ -57,7 +57,17 @@
       </div>
     </div>
 
+    <!-- Rail: ukáže sa len keď je panel stiahnutý (sekcie v poradí ako v paneli) -->
+    <nav class="left-rail" data-left-rail aria-label="Panelové sekcie" hidden>
+      <button class="rail-btn" data-rail-section="projects" type="button" title="Projekty" aria-label="Projekty"><span aria-hidden="true">▣</span></button>
+      <button class="rail-btn" data-rail-section="folder" type="button" title="Open folder" aria-label="Open folder"><span aria-hidden="true">🗀</span></button>
+      <button class="rail-btn" data-rail-section="history" type="button" title="Chaty v projekte" aria-label="Chaty v projekte"><span aria-hidden="true">💬</span></button>
+    </nav>
+
   </aside>
+
+  <!-- Ľavý resizer (VS Code štýl) -->
+  <div class="left-resizer" data-resize-left-panel role="separator" tabindex="0" aria-orientation="vertical" aria-label="Zmeniť šírku ľavého panela" aria-valuemin="0" aria-valuemax="480" aria-valuenow="260" title="Ťahaj alebo použi šípky pre zmenu šírky ľavého panela"></div>
 
 
   <!-- ============================================================

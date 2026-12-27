@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-12-27 15:01:11
+Generated: 2026-12-27 15:11:58
 Project: HELM
 
 ## Backend Routes Detected
@@ -12,20 +12,7 @@ Project: HELM
 - `GET /api/state` — defined in `app/main.py`
 - `GET /api/chats/{chat_id}/context-meter` — defined in `app/main.py`
 - `GET /api/chats/{chat_id}/context-packet` — defined in `app/main.py`
-- `GET /api/telegram/sync` — defined in `app/main.py`
-- `PATCH /api/telegram/sync/settings` — defined in `app/main.py`
-- `GET /api/telegram/inbox` — defined in `app/main.py`
-- `POST /api/telegram/inbox` — defined in `app/main.py`
-- `PATCH /api/telegram/inbox/{inbox_id}` — defined in `app/main.py`
-- `POST /api/telegram/inbox/{inbox_id}/capture` — defined in `app/main.py`
-- `GET /api/telegram/outbox` — defined in `app/main.py`
-- `POST /api/telegram/outbox` — defined in `app/main.py`
-- `PATCH /api/telegram/outbox/{outbox_id}` — defined in `app/main.py`
 - `GET /api/browse` — defined in `app/main.py`
-- `POST /api/team-workflows/{workflow_id}/steps` — defined in `app/main.py`
-- `PATCH /api/team-workflows/{workflow_id}/steps/{step_id}` — defined in `app/main.py`
-- `POST /api/team-workflows/{workflow_id}/steps/{step_id}/spawn` — defined in `app/main.py`
-- `GET /api/team-workflows/{workflow_id}/steps/{step_id}/spawn` — defined in `app/main.py`
 - `GET /api/chats/{chat_id}/messages` — defined in `app/main.py`
 - `POST /api/chats/{chat_id}/messages` — defined in `app/main.py`
 - `POST /api/chats/{chat_id}/runs` — defined in `app/main.py`
@@ -90,6 +77,19 @@ Project: HELM
 - `GET /health` — defined in `app/routes/settings.py`
 - `GET /api/settings` — defined in `app/routes/settings.py`
 - `PATCH /api/settings` — defined in `app/routes/settings.py`
+- `GET /api/telegram/sync` — defined in `app/routes/telegram.py`
+- `PATCH /api/telegram/sync/settings` — defined in `app/routes/telegram.py`
+- `GET /api/telegram/inbox` — defined in `app/routes/telegram.py`
+- `POST /api/telegram/inbox` — defined in `app/routes/telegram.py`
+- `PATCH /api/telegram/inbox/{inbox_id}` — defined in `app/routes/telegram.py`
+- `POST /api/telegram/inbox/{inbox_id}/capture` — defined in `app/routes/telegram.py`
+- `GET /api/telegram/outbox` — defined in `app/routes/telegram.py`
+- `POST /api/telegram/outbox` — defined in `app/routes/telegram.py`
+- `PATCH /api/telegram/outbox/{outbox_id}` — defined in `app/routes/telegram.py`
+- `POST /api/team-workflows/{workflow_id}/steps` — defined in `app/routes/workflows.py`
+- `PATCH /api/team-workflows/{workflow_id}/steps/{step_id}` — defined in `app/routes/workflows.py`
+- `POST /api/team-workflows/{workflow_id}/steps/{step_id}/spawn` — defined in `app/routes/workflows.py`
+- `GET /api/team-workflows/{workflow_id}/steps/{step_id}/spawn` — defined in `app/routes/workflows.py`
 
 ## Frontend/API Calls Detected
 
@@ -104,16 +104,6 @@ Project: HELM
 - `/api/context/tier-stats` — called from `app/main.py`
 - `/api/events/stream` — called from `app/main.py`
 - `/api/state` — called from `app/main.py`
-- `/api/team-workflows/{workflow_id}/steps` — called from `app/main.py`
-- `/api/team-workflows/{workflow_id}/steps/{step_id}` — called from `app/main.py`
-- `/api/team-workflows/{workflow_id}/steps/{step_id}/spawn` — called from `app/main.py`
-- `/api/telegram/inbox` — called from `app/main.py`
-- `/api/telegram/inbox/{inbox_id}` — called from `app/main.py`
-- `/api/telegram/inbox/{inbox_id}/capture` — called from `app/main.py`
-- `/api/telegram/outbox` — called from `app/main.py`
-- `/api/telegram/outbox/{outbox_id}` — called from `app/main.py`
-- `/api/telegram/sync` — called from `app/main.py`
-- `/api/telegram/sync/settings` — called from `app/main.py`
 - `/api/everyday` — called from `app/routes/everyday.py`
 - `/api/everyday/items` — called from `app/routes/everyday.py`
 - `/api/everyday/items/{item_id}` — called from `app/routes/everyday.py`
@@ -163,6 +153,16 @@ Project: HELM
 - `/api/runs/{run_id}/token-refresh/retry` — called from `app/routes/runs.py`
 - `/api/runs/{run_id}/undo` — called from `app/routes/runs.py`
 - `/api/settings` — called from `app/routes/settings.py`
+- `/api/telegram/inbox` — called from `app/routes/telegram.py`
+- `/api/telegram/inbox/{inbox_id}` — called from `app/routes/telegram.py`
+- `/api/telegram/inbox/{inbox_id}/capture` — called from `app/routes/telegram.py`
+- `/api/telegram/outbox` — called from `app/routes/telegram.py`
+- `/api/telegram/outbox/{outbox_id}` — called from `app/routes/telegram.py`
+- `/api/telegram/sync` — called from `app/routes/telegram.py`
+- `/api/telegram/sync/settings` — called from `app/routes/telegram.py`
+- `/api/team-workflows/{workflow_id}/steps` — called from `app/routes/workflows.py`
+- `/api/team-workflows/{workflow_id}/steps/{step_id}` — called from `app/routes/workflows.py`
+- `/api/team-workflows/{workflow_id}/steps/{step_id}/spawn` — called from `app/routes/workflows.py`
 - `/api/context/classify` — called from `shared-ui/app.js`
 - `/api/events/stream` — called from `shared-ui/app.js`
 - `/api/projects` — called from `shared-ui/app.js`

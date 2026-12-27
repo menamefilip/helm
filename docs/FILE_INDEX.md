@@ -1,6 +1,6 @@
 # FILE_INDEX
 
-Generated: 2026-12-27 15:01:11
+Generated: 2026-12-27 15:11:58
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -13,7 +13,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 
 ## backend/api
 
-- `app/main.py` — 1272 lines; 56567 bytes; symbols: def _runtime_command, def create_app, def _require_chat, def _require_telegram_inbox, def _require_telegram_outbox, def _require_team_workflow, def _require_team_workflow_step, def _normalize_project_roots, def _token_refresh_monitor, def _process_token_refresh_waiters, def _workspace_entries; routes: GET /, GET /styles.css, GET /app.js, GET /api/events/stream, GET /api/state, GET /api/chats/{chat_id}/context-meter, GET /api/chats/{chat_id}/context-packet, GET /api/telegram/sync, PATCH /api/telegram/sync/settings, GET /api/telegram/inbox, POST /api/telegram/inbox, PATCH /api/telegram/inbox/{inbox_id}; notes: database-related, defines API routes, calls API endpoints
+- `app/main.py` — 905 lines; 35640 bytes; symbols: def _runtime_command, def create_app, def _require_chat, def _normalize_project_roots, def _token_refresh_monitor, def _process_token_refresh_waiters, def _workspace_entries; routes: GET /, GET /styles.css, GET /app.js, GET /api/events/stream, GET /api/state, GET /api/chats/{chat_id}/context-meter, GET /api/chats/{chat_id}/context-packet, GET /api/browse, GET /api/chats/{chat_id}/messages, POST /api/chats/{chat_id}/messages, POST /api/chats/{chat_id}/runs, POST /api/chats/{chat_id}/run-loop; notes: database-related, defines API routes, calls API endpoints
 - `app/routes/__init__.py` — 0 lines; 0 bytes
 - `app/routes/everyday.py` — 63 lines; 2814 bytes; symbols: def everyday_workspace, def create_everyday_item, def update_everyday_item; routes: GET /api/everyday, POST /api/everyday/items, PATCH /api/everyday/items/{item_id}; notes: defines API routes, calls API endpoints
 - `app/routes/goals.py` — 103 lines; 4996 bytes; symbols: def list_goal_visions, def create_goal_vision, def update_goal_vision, def get_daily_plan, def upsert_daily_plan, def create_daily_plan_item, def update_daily_plan_item; routes: GET /api/goals/visions, POST /api/goals/visions, PATCH /api/goals/visions/{vision_id}, GET /api/daily-plan/{date}, PUT /api/daily-plan/{date}, POST /api/daily-plan/{date}/items, PATCH /api/daily-plan/items/{item_id}; notes: defines API routes, calls API endpoints
@@ -21,6 +21,8 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `app/routes/projects.py` — 452 lines; 21882 bytes; symbols: def _require_chat, def _conn, def _require_project, def _unique_project_slug, def _require_run_with_artifacts, def _validated_stage, def _workspace_entries, def create_project, def update_project_source_root, def create_chat, def delete_chat, def delete_project; routes: POST /api/projects, PUT /api/projects/{project_id}/source-root, POST /api/projects/{project_id}/chats, DELETE /api/projects/{project_id}/chats/{chat_id}, DELETE /api/projects/{project_id}, POST /api/projects/open, GET /api/projects/{project_id}/workspace, PUT /api/projects/{project_id}/context, POST /api/projects/{project_id}/goals, PATCH /api/projects/{project_id}/goals/{goal_id}, POST /api/projects/{project_id}/tasks, PATCH /api/projects/{project_id}/tasks/{task_id}; notes: defines API routes, calls API endpoints
 - `app/routes/runs.py` — 701 lines; 31788 bytes; symbols: def _build_run_telegram_report, def _read_stdout_tail, def _safe_artifact_path, def _safe_artifact_version_path, def _stage_progress, def create_run_team_workflow_template, def get_run_live_progress, def get_run_diff, def undo_run_changes, def list_run_events, def create_run_telegram_report, def get_run_stages; routes: POST /api/runs/{run_id}/team-workflow-template, GET /api/runs/{run_id}/live, GET /api/runs/{run_id}/diff, POST /api/runs/{run_id}/undo, GET /api/runs/{run_id}/events, POST /api/runs/{run_id}/telegram-report, GET /api/runs/{run_id}/stages, GET /api/runs/needs-attention, GET /api/runs/{run_id}/terminal, POST /api/runs/{run_id}/advance-stage, POST /api/runs/{run_id}/summary, GET /api/runs/{run_id}/summary; notes: defines API routes, calls API endpoints
 - `app/routes/settings.py` — 48 lines; 1641 bytes; symbols: def health, def get_settings, def update_settings; routes: GET /health, GET /api/settings, PATCH /api/settings; notes: defines API routes, calls API endpoints
+- `app/routes/telegram.py` — 219 lines; 10537 bytes; symbols: def telegram_sync_snapshot, def update_telegram_sync_settings, def list_telegram_inbox, def create_telegram_inbox_item, def update_telegram_inbox_item, def capture_telegram_inbox_item, def list_telegram_outbox, def create_telegram_outbox_draft, def update_telegram_outbox_draft, def _require_telegram_inbox, def _require_telegram_outbox; routes: GET /api/telegram/sync, PATCH /api/telegram/sync/settings, GET /api/telegram/inbox, POST /api/telegram/inbox, PATCH /api/telegram/inbox/{inbox_id}, POST /api/telegram/inbox/{inbox_id}/capture, GET /api/telegram/outbox, POST /api/telegram/outbox, PATCH /api/telegram/outbox/{outbox_id}; notes: database-related, defines API routes, calls API endpoints
+- `app/routes/workflows.py` — 220 lines; 11664 bytes; symbols: def create_team_workflow_step, def update_team_workflow_step, def spawn_team_workflow_step, def get_team_workflow_spawn_status, def _require_team_workflow, def _require_team_workflow_step; routes: POST /api/team-workflows/{workflow_id}/steps, PATCH /api/team-workflows/{workflow_id}/steps/{step_id}, POST /api/team-workflows/{workflow_id}/steps/{step_id}/spawn, GET /api/team-workflows/{workflow_id}/steps/{step_id}/spawn; notes: defines API routes, calls API endpoints
 
 ## config
 
@@ -36,7 +38,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `HELM_ROADMAP.md` — 12 lines; 595 bytes
 - `README.md` — 69 lines; 3000 bytes; notes: database-related
 - `docs/ARCHITECTURE.md` — 37 lines; 1679 bytes; notes: database-related
-- `docs/CODE_INDEX.md` — 341 lines; 16742 bytes
+- `docs/CODE_INDEX.md` — 324 lines; 15762 bytes
 - `docs/DEV_LIVE_SPLIT.md` — 67 lines; 3612 bytes; notes: database-related
 - `docs/DEV_VERIFICATION_WORKFLOW.md` — 54 lines; 3166 bytes
 - `docs/HELM_GLOSSARY.md` — 37 lines; 3449 bytes; notes: database-related

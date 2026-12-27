@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-12-27 15:01:11
+Generated: 2026-12-27 15:11:58
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -18,7 +18,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Detected Shape
 
-- Scanned files: 80
+- Scanned files: 82
 - API routes detected: 85
 - Frontend fetch calls detected: 127
 - DB/table hints detected: 27
@@ -48,7 +48,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Key Files
 
-- `app/main.py` — backend/api; 1272 lines; database-related, defines API routes, calls API endpoints
+- `app/main.py` — backend/api; 905 lines; database-related, defines API routes, calls API endpoints
 - `app/routes/__init__.py` — backend/api; 0 lines; no special notes
 - `app/routes/everyday.py` — backend/api; 63 lines; defines API routes, calls API endpoints
 - `app/routes/goals.py` — backend/api; 103 lines; defines API routes, calls API endpoints
@@ -56,6 +56,8 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `app/routes/projects.py` — backend/api; 452 lines; defines API routes, calls API endpoints
 - `app/routes/runs.py` — backend/api; 701 lines; defines API routes, calls API endpoints
 - `app/routes/settings.py` — backend/api; 48 lines; defines API routes, calls API endpoints
+- `app/routes/telegram.py` — backend/api; 219 lines; database-related, defines API routes, calls API endpoints
+- `app/routes/workflows.py` — backend/api; 220 lines; defines API routes, calls API endpoints
 - `.github/workflows/ci.yml` — config; 27 lines; no special notes
 - `app/db.py` — data/schema; 461 lines; database-related
 - `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — frontend/ui; 24 lines; no special notes

@@ -23,52 +23,35 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `get_run_summary` — def, line 445, span 3
 - `list_run_summaries_by_project` — def, line 450, span 11
 
-## `app/main.py` — 1,271 lines
+## `app/main.py` — 904 lines
 
 - `_runtime_command` — def, line 246, span 29
-- `create_app` — def, line 277, span 821
-- `get_conn` — def, line 321, span 2
-- `index` — def, line 325, span 4
-- `shared_ui_styles` — def, line 331, span 4
-- `shared_ui_script` — def, line 337, span 4
-- `events_stream` — def, line 344, span 38
-- `event_generator` — def, line 354, span 18
-- `state` — def, line 384, span 27
-- `chat_context_meter` — def, line 414, span 5
-- `chat_context_packet` — def, line 421, span 20
-- `telegram_sync_snapshot` — def, line 444, span 3
-- `update_telegram_sync_settings` — def, line 449, span 12
-- `list_telegram_inbox` — def, line 463, span 11
-- `create_telegram_inbox_item` — def, line 476, span 28
-- `update_telegram_inbox_item` — def, line 506, span 12
-- `capture_telegram_inbox_item` — def, line 520, span 32
-- `list_telegram_outbox` — def, line 554, span 11
-- `create_telegram_outbox_draft` — def, line 567, span 25
-- `update_telegram_outbox_draft` — def, line 594, span 10
-- `browse_directory` — def, line 607, span 23
-- `create_team_workflow_step` — def, line 633, span 38
-- `update_team_workflow_step` — def, line 673, span 60
-- `spawn_team_workflow_step` — def, line 735, span 56
-- `get_team_workflow_spawn_status` — def, line 793, span 13
-- `_create_run_for_chat` — def, line 808, span 158
-- `list_messages` — def, line 968, span 8
-- `create_message` — def, line 978, span 9
-- `create_run` — def, line 989, span 3
-- `create_chat_run_loop` — def, line 994, span 28
-- `latest_run` — def, line 1024, span 5
-- `classify_context` — def, line 1032, span 14
-- `context_tier_stats` — def, line 1048, span 35
-- `_start_token_refresh_monitor` — def, line 1086, span 10
-- `_require_chat` — def, line 1100, span 5
-- `_require_telegram_inbox` — def, line 1111, span 5
-- `_require_telegram_outbox` — def, line 1118, span 5
-- `_require_team_workflow` — def, line 1125, span 5
-- `_require_team_workflow_step` — def, line 1132, span 5
-- `_normalize_project_roots` — def, line 1139, span 16
-- `_token_refresh_monitor` — def, line 1157, span 9
-- `_process_token_refresh_waiters` — def, line 1168, span 39
-- `_workspace_entries` — def, line 1220, span 49
-- `walk` — def, line 1225, span 41
+- `create_app` — def, line 277, span 486
+- `get_conn` — def, line 325, span 2
+- `index` — def, line 329, span 4
+- `shared_ui_styles` — def, line 335, span 4
+- `shared_ui_script` — def, line 341, span 4
+- `events_stream` — def, line 348, span 38
+- `event_generator` — def, line 358, span 18
+- `state` — def, line 388, span 27
+- `chat_context_meter` — def, line 418, span 5
+- `chat_context_packet` — def, line 425, span 20
+- `browse_directory` — def, line 448, span 23
+- `_create_run_for_chat` — def, line 473, span 158
+- `list_messages` — def, line 633, span 8
+- `create_message` — def, line 643, span 9
+- `create_run` — def, line 654, span 3
+- `create_chat_run_loop` — def, line 659, span 28
+- `latest_run` — def, line 689, span 5
+- `classify_context` — def, line 697, span 14
+- `context_tier_stats` — def, line 713, span 35
+- `_start_token_refresh_monitor` — def, line 751, span 10
+- `_require_chat` — def, line 765, span 5
+- `_normalize_project_roots` — def, line 772, span 16
+- `_token_refresh_monitor` — def, line 790, span 9
+- `_process_token_refresh_waiters` — def, line 801, span 39
+- `_workspace_entries` — def, line 853, span 49
+- `walk` — def, line 858, span 41
 
 ## `app/runtime_bridge.py` — 1,095 lines
 

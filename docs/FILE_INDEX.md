@@ -1,6 +1,6 @@
 # FILE_INDEX
 
-Generated: 2026-12-28 06:51:27
+Generated: 2026-12-28 07:31:23
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -42,11 +42,11 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `HELM_ROADMAP.md` — 12 lines; 595 bytes
 - `README.md` — 69 lines; 3000 bytes; notes: database-related
 - `docs/ARCHITECTURE.md` — 37 lines; 1679 bytes; notes: database-related
-- `docs/CODE_INDEX.md` — 321 lines; 15791 bytes
+- `docs/CODE_INDEX.md` — 322 lines; 15852 bytes
 - `docs/DEV_LIVE_SPLIT.md` — 67 lines; 3612 bytes; notes: database-related
 - `docs/DEV_VERIFICATION_WORKFLOW.md` — 54 lines; 3166 bytes
 - `docs/HELM_GLOSSARY.md` — 37 lines; 3449 bytes; notes: database-related
-- `docs/HELM_LIVE_IDE_ROADMAP.md` — 337 lines; 28551 bytes; notes: database-related
+- `docs/HELM_LIVE_IDE_ROADMAP.md` — 340 lines; 28701 bytes; notes: database-related
 - `docs/HELM_TASK_LEDGER_TEMPLATE.md` — 49 lines; 1339 bytes
 - `docs/M10-M15-plan.md` — 282 lines; 10619 bytes
 - `docs/M13-light-brief.md` — 278 lines; 7298 bytes
@@ -64,13 +64,13 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 
 - `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — 24 lines; 1240 bytes
 - `/home/filip/ObsidianVault/helm/ui/index.html` — 316 lines; 17776 bytes
-- `shared-ui/app.js` — 2688 lines; 126370 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/app.js` — 2708 lines; 128012 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `shared-ui/index.html` — 316 lines; 17776 bytes
-- `shared-ui/styles.css` — 2507 lines; 79781 bytes
+- `shared-ui/styles.css` — 2533 lines; 80677 bytes; notes: large-file: read by symbol/section/chunk, not whole
 - `shared-ui/ui/boot.js` — 786 lines; 36917 bytes; notes: calls API endpoints
 - `shared-ui/ui/chat.js` — 247 lines; 9625 bytes
 - `shared-ui/ui/composer.js` — 149 lines; 6499 bytes; notes: calls API endpoints
-- `shared-ui/ui/console.js` — 475 lines; 22462 bytes
+- `shared-ui/ui/console.js` — 495 lines; 24104 bytes
 - `shared-ui/ui/events.js` — 250 lines; 15023 bytes
 - `shared-ui/ui/everyday.js` — 95 lines; 4704 bytes; notes: calls API endpoints
 - `shared-ui/ui/fileviewer.js` — 99 lines; 4168 bytes

@@ -436,7 +436,27 @@
     const lines = [];
     if (tail) lines.push(tail);
     resultEvents.forEach(e => lines.push(`✓ ${eventTitle(e.type)}`));
+    if (!running) { renderRunCompletionCard(run, box, lines.join('\n')); return; }
     box.textContent = lines.join('\n') || 'Run beží, zatiaľ bez výstupu…';
+  }
+
+  // G3: first-class completion card — status, error, tests, changed files.
+  async function renderRunCompletionCard(run, box, fallbackText) {
+    const runId = run?.id;
+    if (!runId) { box.textContent = fallbackText; return; }
+    const failed = ['failed', 'error', 'cancelled'].includes(String(run.status));
+    let summary = null;
+    try { summary = await apiFetch(`/api/runs/${runId}/summary`); } catch (_) { /* legacy run */ }
+    if (!activeRun || activeRun.id !== runId || !box.isConnected) return;
+    const rows = [];
+    rows.push(`<span class="run-card-status ${failed ? 'is-failed' : 'is-ok'}">${failed ? '✗' : '✓'} ${escapeHtml(String(run.status))}</span>`);
+    if (run.error) rows.push(`<div class="run-card-row"><b>Chyba:</b> ${escapeHtml(String(run.error)).slice(0, 300)}</div>`);
+    if (summary?.tests) rows.push(`<div class="run-card-row"><b>Testy:</b> ${escapeHtml(String(summary.tests)).slice(0, 400)}</div>`);
+    if (summary?.changes) rows.push(`<div class="run-card-row"><b>Zmeny:</b> ${escapeHtml(String(summary.changes)).slice(0, 400)}</div>`);
+    if (summary?.summary) rows.push(`<div class="run-card-row run-card-summary">${escapeHtml(String(summary.summary)).slice(0, 600)}</div>`);
+    rows.push(`<div class="run-card-actions"><button type="button" class="mini-action" data-run-card-diff="${Number(runId)}">Diff ▸</button></div>`);
+    box.innerHTML = `<div class="run-card">${rows.join('')}</div>`;
+    box.querySelector('[data-run-card-diff]')?.addEventListener('click', () => setConsoleActivityTab('diff'));
   }
 
   async function refreshDiffOutput() {

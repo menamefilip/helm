@@ -287,10 +287,13 @@ viewer toolbar as an escape hatch. M2 flips `readOnly` off + save.
 intake is one-way (file → prompt text). *Needs: `PUT` save + dirty-state
 guard. Editing can stay VS Code's job for M1 if G1 ships as read-only.*
 
-**G3. Run results are buried.** `_extract_test_results` runs, but the
-completion surface is prose; exit code / test line / changed files are not
-a first-class card in the chat or console (roadmap #17). *Fix: completion
-card = command, exit code, test line, files touched, diff link.*
+**G3. Run results are buried.** DONE 2026-12-28: the console PROGRESS
+box now renders a first-class completion card for finished runs —
+status chip (✓/✗), error line, tests line, changed-files list, summary
+text and a `Diff ▸` button that opens the diff tab; fed by the existing
+`GET /api/runs/{id}/summary` (no backend change). Roadmap #17 display
+half is covered; the run still does not print the exact test command
+itself.
 
 **G4. No source-tree status.** No git status/branch/HEAD anywhere in the
 UI; modified/staged/untracked indistinguishable (roadmap #9/#10 partially

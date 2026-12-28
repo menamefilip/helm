@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-12-28 06:51:27
+Generated: 2026-12-28 07:31:23
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -22,7 +22,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 - API routes detected: 89
 - Frontend fetch calls detected: 191
 - DB/table hints detected: 29
-- Large files: 4
+- Large files: 5
 
 ## Current Milestone / Routing Notes
 
@@ -66,13 +66,13 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `app/db.py` — data/schema; 461 lines; database-related
 - `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — frontend/ui; 24 lines; no special notes
 - `/home/filip/ObsidianVault/helm/ui/index.html` — frontend/ui; 316 lines; no special notes
-- `shared-ui/app.js` — frontend/ui; 2688 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/app.js` — frontend/ui; 2708 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `shared-ui/index.html` — frontend/ui; 316 lines; no special notes
-- `shared-ui/styles.css` — frontend/ui; 2507 lines; no special notes
+- `shared-ui/styles.css` — frontend/ui; 2533 lines; large-file: read by symbol/section/chunk, not whole
 - `shared-ui/ui/boot.js` — frontend/ui; 786 lines; calls API endpoints
 - `shared-ui/ui/chat.js` — frontend/ui; 247 lines; no special notes
 - `shared-ui/ui/composer.js` — frontend/ui; 149 lines; calls API endpoints
-- `shared-ui/ui/console.js` — frontend/ui; 475 lines; no special notes
+- `shared-ui/ui/console.js` — frontend/ui; 495 lines; no special notes
 - `shared-ui/ui/events.js` — frontend/ui; 250 lines; no special notes
 - `shared-ui/ui/everyday.js` — frontend/ui; 95 lines; calls API endpoints
 - `shared-ui/ui/fileviewer.js` — frontend/ui; 99 lines; no special notes
@@ -131,7 +131,8 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Large / Chunk-Only Files
 
-- `shared-ui/app.js` — 126370 bytes, 2688 lines
+- `shared-ui/app.js` — 128012 bytes, 2708 lines
+- `shared-ui/styles.css` — 80677 bytes, 2533 lines
 - `shared-ui/vendor/monaco/base/worker/workerMain.js` — 376515 bytes, 24 lines
 - `shared-ui/vendor/monaco/editor/editor.main.css` — 131858 bytes, 8 lines
 - `shared-ui/vendor/monaco/editor/editor.main.js` — 3766654 bytes, 71 lines

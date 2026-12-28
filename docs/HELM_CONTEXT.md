@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-12-27 21:30:19
+Generated: 2026-12-28 06:51:27
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -18,11 +18,11 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Detected Shape
 
-- Scanned files: 122
-- API routes detected: 88
-- Frontend fetch calls detected: 188
+- Scanned files: 210
+- API routes detected: 89
+- Frontend fetch calls detected: 191
 - DB/table hints detected: 29
-- Large files: 1
+- Large files: 4
 
 ## Current Milestone / Routing Notes
 
@@ -48,7 +48,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Key Files
 
-- `app/main.py` — backend/api; 491 lines; database-related
+- `app/main.py` — backend/api; 495 lines; database-related
 - `app/routes/__init__.py` — backend/api; 0 lines; no special notes
 - `app/routes/chats.py` — backend/api; 284 lines; defines API routes, calls API endpoints
 - `app/routes/context.py` — backend/api; 71 lines; defines API routes, calls API endpoints
@@ -56,7 +56,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `app/routes/everyday.py` — backend/api; 63 lines; defines API routes, calls API endpoints
 - `app/routes/goals.py` — backend/api; 103 lines; defines API routes, calls API endpoints
 - `app/routes/memory.py` — backend/api; 111 lines; defines API routes, calls API endpoints
-- `app/routes/projects.py` — backend/api; 452 lines; defines API routes, calls API endpoints
+- `app/routes/projects.py` — backend/api; 496 lines; defines API routes, calls API endpoints
 - `app/routes/runs.py` — backend/api; 701 lines; defines API routes, calls API endpoints
 - `app/routes/settings.py` — backend/api; 48 lines; defines API routes, calls API endpoints
 - `app/routes/telegram.py` — backend/api; 219 lines; database-related, defines API routes, calls API endpoints
@@ -65,66 +65,76 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `.github/workflows/ci.yml` — config; 27 lines; no special notes
 - `app/db.py` — data/schema; 461 lines; database-related
 - `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — frontend/ui; 24 lines; no special notes
-- `/home/filip/ObsidianVault/helm/ui/index.html` — frontend/ui; 304 lines; no special notes
-- `shared-ui/app.js` — frontend/ui; 2589 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
-- `shared-ui/index.html` — frontend/ui; 304 lines; no special notes
-- `shared-ui/styles.css` — frontend/ui; 2456 lines; no special notes
+- `/home/filip/ObsidianVault/helm/ui/index.html` — frontend/ui; 316 lines; no special notes
+- `shared-ui/app.js` — frontend/ui; 2688 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/index.html` — frontend/ui; 316 lines; no special notes
+- `shared-ui/styles.css` — frontend/ui; 2507 lines; no special notes
 - `shared-ui/ui/boot.js` — frontend/ui; 786 lines; calls API endpoints
 - `shared-ui/ui/chat.js` — frontend/ui; 247 lines; no special notes
 - `shared-ui/ui/composer.js` — frontend/ui; 149 lines; calls API endpoints
 - `shared-ui/ui/console.js` — frontend/ui; 475 lines; no special notes
 - `shared-ui/ui/events.js` — frontend/ui; 250 lines; no special notes
 - `shared-ui/ui/everyday.js` — frontend/ui; 95 lines; calls API endpoints
+- `shared-ui/ui/fileviewer.js` — frontend/ui; 99 lines; no special notes
 - `shared-ui/ui/projects.js` — frontend/ui; 184 lines; no special notes
 - `shared-ui/ui/settings.js` — frontend/ui; 41 lines; calls API endpoints
 - `shared-ui/ui/state.js` — frontend/ui; 89 lines; no special notes
-- `shared-ui/ui/tree.js` — frontend/ui; 84 lines; no special notes
-- `shared-ui/ui/view.js` — frontend/ui; 86 lines; no special notes
+- `shared-ui/ui/tree.js` — frontend/ui; 83 lines; no special notes
+- `shared-ui/ui/view.js` — frontend/ui; 88 lines; no special notes
 - `shared-ui/ui/workspace.js` — frontend/ui; 114 lines; no special notes
-- `scripts/test.sh` — tests; 7 lines; no special notes
-- `test-diff.txt` — tests; 3 lines; no special notes
-- `tests/conftest.py` — tests; 94 lines; database-related, calls API endpoints
-- `tests/test_api_auto_summary.py` — tests; 169 lines; calls API endpoints
-- `tests/test_api_context_packet.py` — tests; 140 lines; calls API endpoints
-- `tests/test_api_delete_browse.py` — tests; 240 lines; calls API endpoints
-- `tests/test_api_everyday.py` — tests; 80 lines; calls API endpoints
-- `tests/test_api_goals.py` — tests; 159 lines; calls API endpoints
-- `tests/test_api_memory.py` — tests; 90 lines; calls API endpoints
-- `tests/test_api_project_workspace.py` — tests; 120 lines; calls API endpoints
-- `tests/test_api_projects.py` — tests; 374 lines; calls API endpoints
-- `tests/test_api_run_stages.py` — tests; 211 lines; calls API endpoints
-- `tests/test_api_run_summaries.py` — tests; 136 lines; calls API endpoints
-- `tests/test_api_runs_artifacts.py` — tests; 526 lines; calls API endpoints
-- `tests/test_api_runtime_bridge.py` — tests; 267 lines; calls API endpoints
-- `tests/test_api_runtime_telemetry.py` — tests; 277 lines; database-related, calls API endpoints
-- `tests/test_api_source_root_git.py` — tests; 170 lines; calls API endpoints
-- `tests/test_api_state_settings.py` — tests; 83 lines; calls API endpoints
-- `tests/test_api_static_ui.py` — tests; 174 lines; calls API endpoints
-- `tests/test_api_team_spawn.py` — tests; 56 lines; calls API endpoints
-- `tests/test_api_telegram.py` — tests; 207 lines; database-related, calls API endpoints
-- `tests/test_api_workflows.py` — tests; 182 lines; calls API endpoints
-- `tests/test_app_js_fresh.py` — tests; 28 lines; no special notes
-- `tests/test_code_index.py` — tests; 205 lines; no special notes
-- `tests/test_context_tiers.py` — tests; 279 lines; calls API endpoints
-- `tests/test_dev_prod_split.py` — tests; 225 lines; database-related
-- `tests/test_doc_refresh.py` — tests; 263 lines; no special notes
-- `tests/test_helm_snapshot.py` — tests; 22 lines; no special notes
-- `tests/test_run_continuity.py` — tests; 71 lines; calls API endpoints
-- `tests/test_run_lifecycle.py` — tests; 100 lines; calls API endpoints
-- `tests/test_shared_ui_static.py` — tests; 320 lines; calls API endpoints
-- `tests/test_sqlite_backup.py` — tests; 27 lines; database-related
-- `tests/test_sse.py` — tests; 96 lines; no special notes
-- `tests/test_symbol_index.py` — tests; 320 lines; no special notes
-- `tests/test_sync_shared_ui.py` — tests; 71 lines; no special notes
-- `tests/test_terminal_panel.py` — tests; 105 lines; calls API endpoints
-- `tests/test_terminal_sessions.py` — tests; 101 lines; calls API endpoints
-- `tests/test_tool_harvest_fix.py` — tests; 145 lines; database-related, calls API endpoints
-- `tests/test_verify_dev_http.py` — tests; 45 lines; no special notes
-- `tests/test_verify_dev_script.py` — tests; 62 lines; no special notes
+- `shared-ui/vendor/monaco/base/worker/workerMain.js` — frontend/ui; 24 lines; large-file: read by symbol/section/chunk, not whole
+- `shared-ui/vendor/monaco/basic-languages/abap/abap.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/apex/apex.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/azcli/azcli.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/bat/bat.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/bicep/bicep.js` — frontend/ui; 12 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/cameligo/cameligo.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/clojure/clojure.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/coffee/coffee.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/cpp/cpp.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/csharp/csharp.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/csp/csp.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/css/css.js` — frontend/ui; 13 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/cypher/cypher.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/dart/dart.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/dockerfile/dockerfile.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/ecl/ecl.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/elixir/elixir.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/flow9/flow9.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/freemarker2/freemarker2.js` — frontend/ui; 13 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/fsharp/fsharp.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/go/go.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/graphql/graphql.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/handlebars/handlebars.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/hcl/hcl.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/html/html.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/ini/ini.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/java/java.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/javascript/javascript.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/julia/julia.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/kotlin/kotlin.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/less/less.js` — frontend/ui; 12 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/lexon/lexon.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/liquid/liquid.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/lua/lua.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/m3/m3.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/markdown/markdown.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/mdx/mdx.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/mips/mips.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/msdax/msdax.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/mysql/mysql.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/objective-c/objective-c.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/pascal/pascal.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/pascaligo/pascaligo.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/perl/perl.js` — frontend/ui; 11 lines; no special notes
+- `shared-ui/vendor/monaco/basic-languages/pgsql/pgsql.js` — frontend/ui; 11 lines; no special notes
 
 ## Large / Chunk-Only Files
 
-- `shared-ui/app.js` — 122102 bytes, 2589 lines
+- `shared-ui/app.js` — 126370 bytes, 2688 lines
+- `shared-ui/vendor/monaco/base/worker/workerMain.js` — 376515 bytes, 24 lines
+- `shared-ui/vendor/monaco/editor/editor.main.css` — 131858 bytes, 8 lines
+- `shared-ui/vendor/monaco/editor/editor.main.js` — 3766654 bytes, 71 lines
 
 ## Current Verification Standard
 

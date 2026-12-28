@@ -28,11 +28,13 @@
   }
 
   function setWorkspaceView(view = 'chat') {
-    const safeView = ['quest', 'map', 'chat', 'shell'].includes(view) ? view : 'chat';
+    const safeView = ['quest', 'map', 'chat', 'shell', 'file'].includes(view) ? view : 'chat';
     document.querySelectorAll('[data-workspace-tab]').forEach(button => {
       const active = button.dataset.workspaceTab === safeView;
       button.classList.toggle('active', active);
       button.setAttribute('aria-selected', String(active));
+      // FILE tab exists only while a file is opened (peek, not a permanent mode)
+      if (button.dataset.workspaceTab === 'file' && !active && safeView !== 'file') button.hidden = true;
     });
     document.querySelectorAll('[data-view]').forEach(panel => {
       panel.classList.toggle('active', panel.dataset.view === safeView);

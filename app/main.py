@@ -304,6 +304,10 @@ def create_app(
         _normalize_project_roots(conn, app.state.workspace_root)
     if SHARED_UI_ASSETS.exists():
         app.mount("/assets", StaticFiles(directory=SHARED_UI_ASSETS), name="assets")
+    # Vendored third-party browser assets (Monaco editor). Read-only static.
+    _vendor = SHARED_UI_ROOT / "vendor"
+    if _vendor.exists():
+        app.mount("/vendor", StaticFiles(directory=_vendor), name="vendor")
 
     from .routes.settings import router as settings_router
     app.include_router(settings_router)

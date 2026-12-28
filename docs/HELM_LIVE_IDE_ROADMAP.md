@@ -276,12 +276,12 @@ in-app surface — it bounces to VS Code at every step.
 
 ### Gap list — ordered by what blocks "use Helm to program" first
 
-**G1. No file reading.** Clicking a file in the tree opens
-`vscode://vscode-remote/...` (roadmap #7 — cosmetic). There is no endpoint
-that returns file content and no viewer pane. You cannot look at code
-without leaving Helm. *Smallest fix: `GET /api/files?path=` (source-root
-gated, reuse the tree's path-escape check) + read-only <pre> viewer opened
-from the tree.*
+**G1. No file reading.** DONE 2026-12-28: `GET /api/files/content`
+(source-root gated, path-escape + symlink + binary + 1MB caps, 6 tests)
++ Monaco viewer (VS Code editor core, MIT, vendored under
+`shared-ui/vendor/monaco`, AMD loader, no bundler) as the FILE workspace
+tab. Tree file click opens it read-only; VS Code link moved into the
+viewer toolbar as an escape hatch. M2 flips `readOnly` off + save.
 
 **G2. No file editing.** No save endpoint, no editor. The `+` composer
 intake is one-way (file → prompt text). *Needs: `PUT` save + dirty-state

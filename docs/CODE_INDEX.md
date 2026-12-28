@@ -23,18 +23,18 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `get_run_summary` — def, line 445, span 3
 - `list_run_summaries_by_project` — def, line 450, span 11
 
-## `app/main.py` — 490 lines
+## `app/main.py` — 494 lines
 
 - `_runtime_command` — def, line 246, span 29
-- `create_app` — def, line 277, span 72
-- `get_conn` — def, line 333, span 2
-- `_start_token_refresh_monitor` — def, line 337, span 10
-- `_require_chat` — def, line 351, span 5
-- `_normalize_project_roots` — def, line 358, span 16
-- `_token_refresh_monitor` — def, line 376, span 9
-- `_process_token_refresh_waiters` — def, line 387, span 39
-- `_workspace_entries` — def, line 439, span 49
-- `walk` — def, line 444, span 41
+- `create_app` — def, line 277, span 76
+- `get_conn` — def, line 337, span 2
+- `_start_token_refresh_monitor` — def, line 341, span 10
+- `_require_chat` — def, line 355, span 5
+- `_normalize_project_roots` — def, line 362, span 16
+- `_token_refresh_monitor` — def, line 380, span 9
+- `_process_token_refresh_waiters` — def, line 391, span 39
+- `_workspace_entries` — def, line 443, span 49
+- `walk` — def, line 448, span 41
 
 ## `app/runtime_bridge.py` — 1,095 lines
 
@@ -179,7 +179,7 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `append_event` — def, line 1038, span 8
 - `slugify` — def, line 1048, span 5
 
-## `shared-ui/app.js` — 2,588 lines
+## `shared-ui/app.js` — 2,687 lines
 
 - `localIsoDate` — function, line 74, span 15
 - `normalizeMode` — function, line 89, span 4
@@ -279,38 +279,42 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `apiFetch` — function, line 1590, span 6
 - `applyTheme` — function, line 1596, span 11
 - `renderAppearanceSettings` — function, line 1607, span 18
-- `setWorkspaceView` — function, line 1625, span 27
-- `renderStageSteps` — function, line 1652, span 15
-- `startLiveProgressPolling` — function, line 1667, span 6
-- `stopLiveProgressPolling` — function, line 1673, span 10
-- `folderTreeRow` — function, line 1683, span 13
-- `renderFolderTree` — function, line 1696, span 68
-- `setSettingsOpen` — function, line 1764, span 7
-- `refreshSettings` — function, line 1771, span 9
-- `updateTheme` — function, line 1780, span 11
-- `currentApiMode` — function, line 1791, span 4
-- `formatBytes` — function, line 1795, span 5
-- `escapeHtml` — function, line 1800, span 5
-- `hydrateState` — function, line 1805, span 47
-- `selectCreatedChatLocally` — function, line 1852, span 8
-- `createChatForPrompt` — function, line 1860, span 31
-- `createNewChat` — function, line 1891, span 11
-- `openProjectModal` — function, line 1902, span 14
-- `closeProjectModal` — function, line 1916, span 7
-- `createNewProject` — function, line 1923, span 12
-- `showDirectoryBrowser` — function, line 1935, span 9
-- `browseTo` — function, line 1944, span 34
-- `browserGoUp` — function, line 1978, span 10
-- `openSelectedFolder` — function, line 1988, span 19
-- `deleteProject` — function, line 2007, span 9
-- `deleteChat` — function, line 2016, span 9
-- `hydrateWorkspaceTree` — function, line 2025, span 12
-- `setProjectWorkspaceCollapsed` — function, line 2037, span 10
-- `setPanelHidden` — function, line 2047, span 10
-- `setAgentConsoleCollapsed` — function, line 2057, span 22
-- `initLayoutControls` — function, line 2079, span 200
-- `applyEnvBadge` — function, line 2279, span 216
-- `setupNotifications` — function, line 2495, span 11
-- `showBrowserNotification` — function, line 2506, span 7
-- `connectSSE` — function, line 2513, span 76
+- `setWorkspaceView` — function, line 1625, span 29
+- `renderStageSteps` — function, line 1654, span 15
+- `startLiveProgressPolling` — function, line 1669, span 6
+- `stopLiveProgressPolling` — function, line 1675, span 10
+- `folderTreeRow` — function, line 1685, span 13
+- `renderFolderTree` — function, line 1698, span 76
+- `ensureMonacoLoaded` — function, line 1774, span 29
+- `fileViewerContainer` — function, line 1803, span 4
+- `openFileInViewer` — function, line 1807, span 45
+- `monacoLanguageForPath` — function, line 1852, span 11
+- `setSettingsOpen` — function, line 1863, span 7
+- `refreshSettings` — function, line 1870, span 9
+- `updateTheme` — function, line 1879, span 11
+- `currentApiMode` — function, line 1890, span 4
+- `formatBytes` — function, line 1894, span 5
+- `escapeHtml` — function, line 1899, span 5
+- `hydrateState` — function, line 1904, span 47
+- `selectCreatedChatLocally` — function, line 1951, span 8
+- `createChatForPrompt` — function, line 1959, span 31
+- `createNewChat` — function, line 1990, span 11
+- `openProjectModal` — function, line 2001, span 14
+- `closeProjectModal` — function, line 2015, span 7
+- `createNewProject` — function, line 2022, span 12
+- `showDirectoryBrowser` — function, line 2034, span 9
+- `browseTo` — function, line 2043, span 34
+- `browserGoUp` — function, line 2077, span 10
+- `openSelectedFolder` — function, line 2087, span 19
+- `deleteProject` — function, line 2106, span 9
+- `deleteChat` — function, line 2115, span 9
+- `hydrateWorkspaceTree` — function, line 2124, span 12
+- `setProjectWorkspaceCollapsed` — function, line 2136, span 10
+- `setPanelHidden` — function, line 2146, span 10
+- `setAgentConsoleCollapsed` — function, line 2156, span 22
+- `initLayoutControls` — function, line 2178, span 200
+- `applyEnvBadge` — function, line 2378, span 216
+- `setupNotifications` — function, line 2594, span 11
+- `showBrowserNotification` — function, line 2605, span 7
+- `connectSSE` — function, line 2612, span 76
 

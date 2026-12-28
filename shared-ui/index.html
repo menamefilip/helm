@@ -91,6 +91,7 @@
         <button class="workspace-tab" data-workspace-tab="map" type="button">MAP</button>
         <button class="workspace-tab active" data-workspace-tab="chat" type="button">CHAT</button>
         <button class="workspace-tab" data-workspace-tab="shell" type="button">SHELL</button>
+        <button class="workspace-tab" data-workspace-tab="file" type="button" hidden>FILE</button>
       </div>
 
       <button class="mobile-menu-btn" data-mobile-console-toggle type="button" aria-label="Toggle Agent Console">☰</button>
@@ -162,6 +163,17 @@
         </div>
         <div class="chat-head" data-chat-head hidden><strong>CHAT</strong><span>BOB ONLINE</span></div>
         <div class="chat-thread" data-chat-thread hidden></div>
+      </div>
+
+      <div class="stage-view" data-view="file">
+        <div class="file-viewer" data-file-viewer>
+          <div class="file-viewer-head">
+            <span class="file-viewer-name" data-file-viewer-name>—</span>
+            <span class="file-viewer-badge">read-only</span>
+            <button class="mini-action" data-file-viewer-vscode type="button" title="Otvoriť tento súbor vo VS Code">⇧ VS Code</button>
+          </div>
+          <div class="file-viewer-mount" data-file-viewer-mount></div>
+        </div>
       </div>
 
       <div class="stage-view" data-view="shell">

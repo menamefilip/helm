@@ -379,6 +379,50 @@ def create_project_note(project_id: int, body: ProjectNoteCreate, request: Reque
         )
         return row_to_dict(conn.execute("SELECT * FROM project_notes WHERE id = ?", (cur.lastrowid,)).fetchone())
 
+@router.get("/api/files/content")
+def read_file_content(project_id: int, path: str, request: Request = None):
+    # Read a text file inside the project root (source_root when set).
+    # Fail-closed like /api/workspace/tree: absolute paths, ".." and symlink
+    # escapes rejected; binaries and files over 1 MB refused.
+    with _conn(request) as conn:
+        project = _require_project(conn, project_id)
+        source_root = str(project.get("source_root") or "").strip()
+        if source_root:
+            root = _validate_source_root(source_root, request.app.state.allowed_source_roots)
+        elif project.get("root_path"):
+            root = Path(project["root_path"]).expanduser().resolve()
+        else:
+            root = Path(request.app.state.workspace_root).resolve()
+    if not path.strip():
+        raise HTTPException(status_code=400, detail="Missing path")
+    relative_path = Path(path.strip())
+    if relative_path.is_absolute() or ".." in relative_path.parts:
+        raise HTTPException(status_code=400, detail="Path escapes workspace root")
+    candidate = (root / relative_path).resolve()
+    try:
+        candidate.relative_to(root)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Path escapes workspace root")
+    if not candidate.exists() or not candidate.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+    MAX_BYTES = 1_000_000
+    if candidate.stat().st_size > MAX_BYTES:
+        raise HTTPException(status_code=413, detail="File larger than 1 MB - open it in VS Code instead")
+    raw = candidate.read_bytes()
+    if b"\x00" in raw:
+        raise HTTPException(status_code=415, detail="Binary file - not viewable")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=415, detail="File is not valid UTF-8 text")
+    return {
+        "path": str(relative_path),
+        "root": str(root),
+        "size": candidate.stat().st_size,
+        "content": text,
+    }
+
+
 @router.post("/api/projects/{project_id}/files", status_code=201)
 def create_project_file(project_id: int, body: ProjectFileCreate, request: Request = None):
     with _conn(request) as conn:

@@ -32,6 +32,7 @@ UI_MODULE_ORDER = [
     "composer",
     "view",
     "tree",
+    "fileviewer",
     "settings",
     "boot",
 ]

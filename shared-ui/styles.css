@@ -1146,6 +1146,57 @@
       border-radius: 50%; animation: send-spin .7s linear infinite; }
     @keyframes send-spin { to { transform: rotate(360deg); } }
 
+    /* ── File viewer (M-P1 G1) — Monaco inside a stage-view ────────── */
+    .file-viewer {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+      gap: 8px;
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 16px;
+      background: rgba(255,255,255,.028);
+      overflow: hidden;
+    }
+    .file-viewer-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      font-size: 12px;
+      flex: 0 0 auto;
+    }
+    .file-viewer-name {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--blue);
+    }
+    .file-viewer-badge {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--muted);
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 999px;
+      padding: 3px 8px;
+    }
+    .file-viewer-mount {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+      display: flex;
+      align-items: stretch;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--muted);
+      padding: 12px;
+    }
+    .file-viewer-mount .monaco-editor { width: 100%; height: 100%; }
+
     /* Interactive terminal session (P1.8) — karta v ľavom paneli */
     .terminal-live {
       display: flex;

@@ -1,6 +1,6 @@
 # FILE_INDEX
 
-Generated: 2026-12-27 21:30:19
+Generated: 2026-12-28 06:51:27
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -13,7 +13,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 
 ## backend/api
 
-- `app/main.py` — 491 lines; 17685 bytes; symbols: def _runtime_command, def create_app, def _require_chat, def _normalize_project_roots, def _token_refresh_monitor, def _process_token_refresh_waiters, def _workspace_entries; notes: database-related
+- `app/main.py` — 495 lines; 17903 bytes; symbols: def _runtime_command, def create_app, def _require_chat, def _normalize_project_roots, def _token_refresh_monitor, def _process_token_refresh_waiters, def _workspace_entries; notes: database-related
 - `app/routes/__init__.py` — 0 lines; 0 bytes
 - `app/routes/chats.py` — 284 lines; 11726 bytes; symbols: def _recent_chat_transcript, def _create_run_for_chat, def list_messages, def create_message, def create_run, def create_chat_run_loop, def latest_run; routes: GET /api/chats/{chat_id}/messages, POST /api/chats/{chat_id}/messages, POST /api/chats/{chat_id}/runs, POST /api/chats/{chat_id}/run-loop, GET /api/chats/{chat_id}/runs/latest; notes: defines API routes, calls API endpoints
 - `app/routes/context.py` — 71 lines; 2465 bytes; symbols: def classify_context, def context_tier_stats; routes: POST /api/context/classify, GET /api/context/tier-stats; notes: defines API routes, calls API endpoints
@@ -21,7 +21,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `app/routes/everyday.py` — 63 lines; 2814 bytes; symbols: def everyday_workspace, def create_everyday_item, def update_everyday_item; routes: GET /api/everyday, POST /api/everyday/items, PATCH /api/everyday/items/{item_id}; notes: defines API routes, calls API endpoints
 - `app/routes/goals.py` — 103 lines; 4996 bytes; symbols: def list_goal_visions, def create_goal_vision, def update_goal_vision, def get_daily_plan, def upsert_daily_plan, def create_daily_plan_item, def update_daily_plan_item; routes: GET /api/goals/visions, POST /api/goals/visions, PATCH /api/goals/visions/{vision_id}, GET /api/daily-plan/{date}, PUT /api/daily-plan/{date}, POST /api/daily-plan/{date}/items, PATCH /api/daily-plan/items/{item_id}; notes: defines API routes, calls API endpoints
 - `app/routes/memory.py` — 111 lines; 4962 bytes; symbols: def list_memory, def create_memory_item, def update_memory_item, def _require_memory_item, def _validate_memory_links; routes: GET /api/memory, POST /api/memory, PATCH /api/memory/{memory_id}; notes: defines API routes, calls API endpoints
-- `app/routes/projects.py` — 452 lines; 21882 bytes; symbols: def _require_chat, def _conn, def _require_project, def _unique_project_slug, def _require_run_with_artifacts, def _validated_stage, def _workspace_entries, def create_project, def update_project_source_root, def create_chat, def delete_chat, def delete_project; routes: POST /api/projects, PUT /api/projects/{project_id}/source-root, POST /api/projects/{project_id}/chats, DELETE /api/projects/{project_id}/chats/{chat_id}, DELETE /api/projects/{project_id}, POST /api/projects/open, GET /api/projects/{project_id}/workspace, PUT /api/projects/{project_id}/context, POST /api/projects/{project_id}/goals, PATCH /api/projects/{project_id}/goals/{goal_id}, POST /api/projects/{project_id}/tasks, PATCH /api/projects/{project_id}/tasks/{task_id}; notes: defines API routes, calls API endpoints
+- `app/routes/projects.py` — 496 lines; 23899 bytes; symbols: def _require_chat, def _conn, def _require_project, def _unique_project_slug, def _require_run_with_artifacts, def _validated_stage, def _workspace_entries, def create_project, def update_project_source_root, def create_chat, def delete_chat, def delete_project; routes: POST /api/projects, PUT /api/projects/{project_id}/source-root, POST /api/projects/{project_id}/chats, DELETE /api/projects/{project_id}/chats/{chat_id}, DELETE /api/projects/{project_id}, POST /api/projects/open, GET /api/projects/{project_id}/workspace, PUT /api/projects/{project_id}/context, POST /api/projects/{project_id}/goals, PATCH /api/projects/{project_id}/goals/{goal_id}, POST /api/projects/{project_id}/tasks, PATCH /api/projects/{project_id}/tasks/{task_id}; notes: defines API routes, calls API endpoints
 - `app/routes/runs.py` — 701 lines; 31788 bytes; symbols: def _build_run_telegram_report, def _read_stdout_tail, def _safe_artifact_path, def _safe_artifact_version_path, def _stage_progress, def create_run_team_workflow_template, def get_run_live_progress, def get_run_diff, def undo_run_changes, def list_run_events, def create_run_telegram_report, def get_run_stages; routes: POST /api/runs/{run_id}/team-workflow-template, GET /api/runs/{run_id}/live, GET /api/runs/{run_id}/diff, POST /api/runs/{run_id}/undo, GET /api/runs/{run_id}/events, POST /api/runs/{run_id}/telegram-report, GET /api/runs/{run_id}/stages, GET /api/runs/needs-attention, GET /api/runs/{run_id}/terminal, POST /api/runs/{run_id}/advance-stage, POST /api/runs/{run_id}/summary, GET /api/runs/{run_id}/summary; notes: defines API routes, calls API endpoints
 - `app/routes/settings.py` — 48 lines; 1641 bytes; symbols: def health, def get_settings, def update_settings; routes: GET /health, GET /api/settings, PATCH /api/settings; notes: defines API routes, calls API endpoints
 - `app/routes/telegram.py` — 219 lines; 10537 bytes; symbols: def telegram_sync_snapshot, def update_telegram_sync_settings, def list_telegram_inbox, def create_telegram_inbox_item, def update_telegram_inbox_item, def capture_telegram_inbox_item, def list_telegram_outbox, def create_telegram_outbox_draft, def update_telegram_outbox_draft, def _require_telegram_inbox, def _require_telegram_outbox; routes: GET /api/telegram/sync, PATCH /api/telegram/sync/settings, GET /api/telegram/inbox, POST /api/telegram/inbox, PATCH /api/telegram/inbox/{inbox_id}, POST /api/telegram/inbox/{inbox_id}/capture, GET /api/telegram/outbox, POST /api/telegram/outbox, PATCH /api/telegram/outbox/{outbox_id}; notes: database-related, defines API routes, calls API endpoints
@@ -42,11 +42,11 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `HELM_ROADMAP.md` — 12 lines; 595 bytes
 - `README.md` — 69 lines; 3000 bytes; notes: database-related
 - `docs/ARCHITECTURE.md` — 37 lines; 1679 bytes; notes: database-related
-- `docs/CODE_INDEX.md` — 317 lines; 15566 bytes
+- `docs/CODE_INDEX.md` — 321 lines; 15791 bytes
 - `docs/DEV_LIVE_SPLIT.md` — 67 lines; 3612 bytes; notes: database-related
 - `docs/DEV_VERIFICATION_WORKFLOW.md` — 54 lines; 3166 bytes
 - `docs/HELM_GLOSSARY.md` — 37 lines; 3449 bytes; notes: database-related
-- `docs/HELM_LIVE_IDE_ROADMAP.md` — 337 lines; 28515 bytes; notes: database-related
+- `docs/HELM_LIVE_IDE_ROADMAP.md` — 337 lines; 28551 bytes; notes: database-related
 - `docs/HELM_TASK_LEDGER_TEMPLATE.md` — 49 lines; 1339 bytes
 - `docs/M10-M15-plan.md` — 282 lines; 10619 bytes
 - `docs/M13-light-brief.md` — 278 lines; 7298 bytes
@@ -63,22 +63,108 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 ## frontend/ui
 
 - `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — 24 lines; 1240 bytes
-- `/home/filip/ObsidianVault/helm/ui/index.html` — 304 lines; 17143 bytes
-- `shared-ui/app.js` — 2589 lines; 122102 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
-- `shared-ui/index.html` — 304 lines; 17143 bytes
-- `shared-ui/styles.css` — 2456 lines; 78367 bytes
+- `/home/filip/ObsidianVault/helm/ui/index.html` — 316 lines; 17776 bytes
+- `shared-ui/app.js` — 2688 lines; 126370 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/index.html` — 316 lines; 17776 bytes
+- `shared-ui/styles.css` — 2507 lines; 79781 bytes
 - `shared-ui/ui/boot.js` — 786 lines; 36917 bytes; notes: calls API endpoints
 - `shared-ui/ui/chat.js` — 247 lines; 9625 bytes
 - `shared-ui/ui/composer.js` — 149 lines; 6499 bytes; notes: calls API endpoints
 - `shared-ui/ui/console.js` — 475 lines; 22462 bytes
 - `shared-ui/ui/events.js` — 250 lines; 15023 bytes
 - `shared-ui/ui/everyday.js` — 95 lines; 4704 bytes; notes: calls API endpoints
+- `shared-ui/ui/fileviewer.js` — 99 lines; 4168 bytes
 - `shared-ui/ui/projects.js` — 184 lines; 8162 bytes
 - `shared-ui/ui/settings.js` — 41 lines; 1354 bytes; notes: calls API endpoints
 - `shared-ui/ui/state.js` — 89 lines; 4840 bytes
-- `shared-ui/ui/tree.js` — 84 lines; 3540 bytes
-- `shared-ui/ui/view.js` — 86 lines; 3646 bytes
+- `shared-ui/ui/tree.js` — 83 lines; 3444 bytes
+- `shared-ui/ui/view.js` — 88 lines; 3842 bytes
 - `shared-ui/ui/workspace.js` — 114 lines; 5330 bytes
+- `shared-ui/vendor/monaco/base/worker/workerMain.js` — 24 lines; 376515 bytes; notes: large-file: read by symbol/section/chunk, not whole
+- `shared-ui/vendor/monaco/basic-languages/abap/abap.js` — 11 lines; 14986 bytes
+- `shared-ui/vendor/monaco/basic-languages/apex/apex.js` — 11 lines; 4775 bytes
+- `shared-ui/vendor/monaco/basic-languages/azcli/azcli.js` — 11 lines; 1673 bytes
+- `shared-ui/vendor/monaco/basic-languages/bat/bat.js` — 11 lines; 2666 bytes
+- `shared-ui/vendor/monaco/basic-languages/bicep/bicep.js` — 12 lines; 3361 bytes
+- `shared-ui/vendor/monaco/basic-languages/cameligo/cameligo.js` — 11 lines; 3016 bytes
+- `shared-ui/vendor/monaco/basic-languages/clojure/clojure.js` — 11 lines; 10472 bytes
+- `shared-ui/vendor/monaco/basic-languages/coffee/coffee.js` — 11 lines; 4417 bytes
+- `shared-ui/vendor/monaco/basic-languages/cpp/cpp.js` — 11 lines; 6121 bytes
+- `shared-ui/vendor/monaco/basic-languages/csharp/csharp.js` — 11 lines; 5351 bytes
+- `shared-ui/vendor/monaco/basic-languages/csp/csp.js` — 11 lines; 2240 bytes
+- `shared-ui/vendor/monaco/basic-languages/css/css.js` — 13 lines; 5331 bytes
+- `shared-ui/vendor/monaco/basic-languages/cypher/cypher.js` — 11 lines; 4212 bytes
+- `shared-ui/vendor/monaco/basic-languages/dart/dart.js` — 11 lines; 5073 bytes
+- `shared-ui/vendor/monaco/basic-languages/dockerfile/dockerfile.js` — 11 lines; 2704 bytes
+- `shared-ui/vendor/monaco/basic-languages/ecl/ecl.js` — 11 lines; 6163 bytes
+- `shared-ui/vendor/monaco/basic-languages/elixir/elixir.js` — 11 lines; 11084 bytes
+- `shared-ui/vendor/monaco/basic-languages/flow9/flow9.js` — 11 lines; 2635 bytes
+- `shared-ui/vendor/monaco/basic-languages/freemarker2/freemarker2.js` — 13 lines; 17149 bytes
+- `shared-ui/vendor/monaco/basic-languages/fsharp/fsharp.js` — 11 lines; 3810 bytes
+- `shared-ui/vendor/monaco/basic-languages/go/go.js` — 11 lines; 3476 bytes
+- `shared-ui/vendor/monaco/basic-languages/graphql/graphql.js` — 11 lines; 3089 bytes
+- `shared-ui/vendor/monaco/basic-languages/handlebars/handlebars.js` — 11 lines; 7827 bytes
+- `shared-ui/vendor/monaco/basic-languages/hcl/hcl.js` — 11 lines; 4411 bytes
+- `shared-ui/vendor/monaco/basic-languages/html/html.js` — 11 lines; 6055 bytes
+- `shared-ui/vendor/monaco/basic-languages/ini/ini.js` — 11 lines; 1922 bytes
+- `shared-ui/vendor/monaco/basic-languages/java/java.js` — 11 lines; 4044 bytes
+- `shared-ui/vendor/monaco/basic-languages/javascript/javascript.js` — 11 lines; 7137 bytes
+- `shared-ui/vendor/monaco/basic-languages/julia/julia.js` — 11 lines; 8052 bytes
+- `shared-ui/vendor/monaco/basic-languages/kotlin/kotlin.js` — 11 lines; 4266 bytes
+- `shared-ui/vendor/monaco/basic-languages/less/less.js` — 12 lines; 4721 bytes
+- `shared-ui/vendor/monaco/basic-languages/lexon/lexon.js` — 11 lines; 3262 bytes
+- `shared-ui/vendor/monaco/basic-languages/liquid/liquid.js` — 11 lines; 5005 bytes
+- `shared-ui/vendor/monaco/basic-languages/lua/lua.js` — 11 lines; 2944 bytes
+- `shared-ui/vendor/monaco/basic-languages/m3/m3.js` — 11 lines; 3636 bytes
+- `shared-ui/vendor/monaco/basic-languages/markdown/markdown.js` — 11 lines; 4619 bytes
+- `shared-ui/vendor/monaco/basic-languages/mdx/mdx.js` — 11 lines; 5916 bytes
+- `shared-ui/vendor/monaco/basic-languages/mips/mips.js` — 11 lines; 3402 bytes
+- `shared-ui/vendor/monaco/basic-languages/msdax/msdax.js` — 11 lines; 5737 bytes
+- `shared-ui/vendor/monaco/basic-languages/mysql/mysql.js` — 11 lines; 12099 bytes
+- `shared-ui/vendor/monaco/basic-languages/objective-c/objective-c.js` — 11 lines; 3239 bytes
+- `shared-ui/vendor/monaco/basic-languages/pascal/pascal.js` — 11 lines; 3822 bytes
+- `shared-ui/vendor/monaco/basic-languages/pascaligo/pascaligo.js` — 11 lines; 2833 bytes
+- `shared-ui/vendor/monaco/basic-languages/perl/perl.js` — 11 lines; 9078 bytes
+- `shared-ui/vendor/monaco/basic-languages/pgsql/pgsql.js` — 11 lines; 14289 bytes
+- `shared-ui/vendor/monaco/basic-languages/php/php.js` — 11 lines; 8848 bytes
+- `shared-ui/vendor/monaco/basic-languages/pla/pla.js` — 11 lines; 2504 bytes
+- `shared-ui/vendor/monaco/basic-languages/postiats/postiats.js` — 11 lines; 8687 bytes
+- `shared-ui/vendor/monaco/basic-languages/powerquery/powerquery.js` — 11 lines; 17774 bytes
+- `shared-ui/vendor/monaco/basic-languages/powershell/powershell.js` — 11 lines; 4104 bytes
+- `shared-ui/vendor/monaco/basic-languages/protobuf/protobuf.js` — 12 lines; 9877 bytes
+- `shared-ui/vendor/monaco/basic-languages/pug/pug.js` — 11 lines; 5649 bytes
+- `shared-ui/vendor/monaco/basic-languages/python/python.js` — 11 lines; 5239 bytes
+- `shared-ui/vendor/monaco/basic-languages/qsharp/qsharp.js` — 11 lines; 4016 bytes
+- `shared-ui/vendor/monaco/basic-languages/r/r.js` — 11 lines; 3948 bytes
+- `shared-ui/vendor/monaco/basic-languages/razor/razor.js` — 11 lines; 9821 bytes
+- `shared-ui/vendor/monaco/basic-languages/redis/redis.js` — 11 lines; 4381 bytes
+- `shared-ui/vendor/monaco/basic-languages/redshift/redshift.js` — 11 lines; 12631 bytes
+- `shared-ui/vendor/monaco/basic-languages/restructuredtext/restructuredtext.js` — 11 lines; 4740 bytes
+- `shared-ui/vendor/monaco/basic-languages/ruby/ruby.js` — 11 lines; 9327 bytes
+- `shared-ui/vendor/monaco/basic-languages/rust/rust.js` — 11 lines; 4983 bytes
+- `shared-ui/vendor/monaco/basic-languages/sb/sb.js` — 11 lines; 2648 bytes
+- `shared-ui/vendor/monaco/basic-languages/scala/scala.js` — 11 lines; 8143 bytes
+- `shared-ui/vendor/monaco/basic-languages/scheme/scheme.js` — 11 lines; 2594 bytes
+- `shared-ui/vendor/monaco/basic-languages/scss/scss.js` — 13 lines; 7232 bytes
+- `shared-ui/vendor/monaco/basic-languages/shell/shell.js` — 11 lines; 3898 bytes
+- `shared-ui/vendor/monaco/basic-languages/solidity/solidity.js` — 11 lines; 19428 bytes
+- `shared-ui/vendor/monaco/basic-languages/sophia/sophia.js` — 11 lines; 3591 bytes
+- `shared-ui/vendor/monaco/basic-languages/sparql/sparql.js` — 11 lines; 3379 bytes
+- `shared-ui/vendor/monaco/basic-languages/sql/sql.js` — 11 lines; 11118 bytes
+- `shared-ui/vendor/monaco/basic-languages/st/st.js` — 11 lines; 8222 bytes
+- `shared-ui/vendor/monaco/basic-languages/swift/swift.js` — 14 lines; 5997 bytes
+- `shared-ui/vendor/monaco/basic-languages/systemverilog/systemverilog.js` — 11 lines; 8444 bytes
+- `shared-ui/vendor/monaco/basic-languages/tcl/tcl.js` — 11 lines; 4392 bytes
+- `shared-ui/vendor/monaco/basic-languages/twig/twig.js` — 11 lines; 6796 bytes
+- `shared-ui/vendor/monaco/basic-languages/typescript/typescript.js` — 11 lines; 6460 bytes
+- `shared-ui/vendor/monaco/basic-languages/typespec/typespec.js` — 11 lines; 3627 bytes
+- `shared-ui/vendor/monaco/basic-languages/vb/vb.js` — 11 lines; 6610 bytes
+- `shared-ui/vendor/monaco/basic-languages/wgsl/wgsl.js` — 308 lines; 8146 bytes
+- `shared-ui/vendor/monaco/basic-languages/xml/xml.js` — 11 lines; 3452 bytes
+- `shared-ui/vendor/monaco/basic-languages/yaml/yaml.js` — 11 lines; 5056 bytes
+- `shared-ui/vendor/monaco/editor/editor.main.css` — 8 lines; 131858 bytes; notes: large-file: read by symbol/section/chunk, not whole
+- `shared-ui/vendor/monaco/editor/editor.main.js` — 71 lines; 3766654 bytes; notes: large-file: read by symbol/section/chunk, not whole
+- `shared-ui/vendor/monaco/loader.js` — 11 lines; 30051 bytes
 
 ## other
 
@@ -87,6 +173,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `scripts/deploy_live.sh` — 97 lines; 3191 bytes; notes: database-related
 - `scripts/install_hooks.sh` — 18 lines; 552 bytes
 - `scripts/verify_dev.sh` — 167 lines; 5555 bytes
+- `shared-ui/vendor/monaco/LICENSE.monaco.txt` — 22 lines; 1098 bytes
 
 ## python/module
 
@@ -102,7 +189,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `app/workspace.py` — 1053 lines; 48225 bytes; symbols: def bootstrap_workspace, def ensure_file, def workspace_tree, def create_project_workspace, def render_recent_run_summaries, def render_chat_history, def _trim_to_budget, def create_run_artifacts, def _stem_hits, def _normalise_words, def classify_context_tier, def project_docs_fallback_root
 - `scripts/backfill_tool_harvest.py` — 165 lines; 5989 bytes; symbols: def _tool_count, def _has_summary, def _stdout_for, def main
 - `scripts/backup_sqlite_db.py` — 67 lines; 2128 bytes; symbols: def backup_database, def main; notes: database-related
-- `scripts/build_app_js.py` — 67 lines; 2105 bytes; symbols: def concatenated_text, def main
+- `scripts/build_app_js.py` — 68 lines; 2123 bytes; symbols: def concatenated_text, def main
 - `scripts/demo_symbol_index_savings.py` — 116 lines; 3958 bytes; symbols: def main; notes: database-related
 - `scripts/diagnose_symbol_index.py` — 138 lines; 4889 bytes; symbols: def main; notes: database-related
 - `scripts/generate_code_index.py` — 171 lines; 6531 bytes; symbols: def js_symbol_name, def python_symbols, def js_symbols, def collect, def render, def main
@@ -143,6 +230,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `tests/test_context_tiers.py` — 279 lines; 12716 bytes; symbols: class TestTierClassification, class TestTierBudgets, class TestAdaptiveInputRendering, class TestTierApiAndLogging, class TestSlovakInflectionAndFalsePositives, class TestAutoSummarySecretHygiene, class TestTunedAgainstRealPromptHistory; notes: calls API endpoints
 - `tests/test_dev_prod_split.py` — 225 lines; 9017 bytes; symbols: def _env, def _directive, def test_shared_ui_root_is_configurable, def test_shared_ui_root_env_override_is_honoured, def test_live_unit_does_not_serve_the_development_repo, def test_live_database_lives_outside_every_git_checkout, def test_dev_and_live_do_not_share_state, def test_deploy_script_exists_and_is_not_a_plain_file_copy, def test_deploy_script_refuses_a_dirty_tree_and_backs_up_the_db, def test_deploy_script_uses_expanded_home_paths, def test_deploy_script_fetches_current_dev_and_refuses_dirty_live, def test_health_reports_which_environment_it_is; notes: database-related
 - `tests/test_doc_refresh.py` — 263 lines; 10669 bytes; symbols: def run_script, def make_refresh_fixture, def test_dry_run_does_not_modify_files, def test_dry_run_reports_drift_without_writing, def test_dry_run_ignores_generated_timestamp_only, def test_normalized_content_hash_ignores_json_generated_at, def test_apply_does_not_rewrite_timestamp_only_indexes, def test_apply_regenerates_only_fixture_docs_and_mirrors, def test_roadmap_staleness_detection, def test_roadmap_sync_replaces_every_state_marker, def test_apply_propagates_code_index_generator_failure, def test_all_doc_outputs_exist
+- `tests/test_file_viewer.py` — 94 lines; 3196 bytes; symbols: def _project, def test_reads_text_file_from_source_root, def test_rejects_parent_traversal, def test_rejects_absolute_path, def test_rejects_symlink_escape, def test_rejects_binary_and_missing, def test_rejects_file_over_one_mb; notes: calls API endpoints
 - `tests/test_helm_snapshot.py` — 22 lines; 728 bytes; symbols: def test_snapshot_includes_roadmap_scripts_and_tracked_ui_source, def test_snapshot_manifest_labels_use_current_helm_roots
 - `tests/test_run_continuity.py` — 71 lines; 2893 bytes; symbols: def test_followup_run_input_includes_bounded_chat_transcript, def test_transcript_is_dropped_from_xs_tier, def test_first_turn_has_no_transcript_section; notes: calls API endpoints
 - `tests/test_run_lifecycle.py` — 100 lines; 4785 bytes; symbols: def _run_to_completion, class TestGreenRunsSelfComplete, class TestSafetyGate, class TestStuckRunRecovery; notes: calls API endpoints

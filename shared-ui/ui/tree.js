@@ -69,11 +69,10 @@
 
       box.querySelectorAll('[data-folder-type="file"]').forEach(row => {
         row.style.cursor = 'pointer';
-        row.title = 'Otvoriť súbor vo VS Code';
+        row.title = 'Otvoriť súbor v Helm viewery';
         row.addEventListener('click', () => {
           const root = pathLabel?.dataset?.fullPath || '';
-          const filePath = root ? `${root}/${row.dataset.folderEntry}` : row.dataset.folderEntry;
-          window.open(`vscode://vscode-remote/ssh-remote+home-server${filePath}`, '_blank');
+          openFileInViewer(row.dataset.folderEntry, projectId ?? activeProject?.id, root);
         });
       });
     } catch (error) {

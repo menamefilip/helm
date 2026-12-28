@@ -295,10 +295,12 @@ text and a `Diff ▸` button that opens the diff tab; fed by the existing
 half is covered; the run still does not print the exact test command
 itself.
 
-**G4. No source-tree status.** No git status/branch/HEAD anywhere in the
-UI; modified/staged/untracked indistinguishable (roadmap #9/#10 partially
-done backend-side). *Fix: branch + dirty count chip on the tree root,
-fed by an existing-or-thin `git status --porcelain` endpoint.*
+**G4. No source-tree status.** DONE 2026-12-28: `GET
+/api/files/git-status` (branch + modified/staged/untracked counts via
+`git status --porcelain`, fail-soft `available:false` outside a work
+tree; 3 tests) renders a chip under the tree root — `⑂ main · ~7`
+green when clean, yellow when dirty, full counts in tooltip. Roadmap
+#9/#10 display side now has a home in the UI.
 
 **G5. No search.** No workspace-wide search/grep surface. Agent can grep
 via shell; the human cannot. *Fix: reuse shell/`rg` behind

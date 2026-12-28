@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-12-28 07:31:23
+Generated: 2026-12-28 07:37:07
 Project: HELM
 
 ## Backend Routes Detected
@@ -49,6 +49,7 @@ Project: HELM
 - `POST /api/projects/{project_id}/team-workflows` — defined in `app/routes/projects.py`
 - `POST /api/projects/{project_id}/notes` — defined in `app/routes/projects.py`
 - `GET /api/files/content` — defined in `app/routes/projects.py`
+- `GET /api/files/git-status` — defined in `app/routes/projects.py`
 - `POST /api/projects/{project_id}/files` — defined in `app/routes/projects.py`
 - `PUT /api/projects/{project_id}/stage-defaults/{stage}` — defined in `app/routes/projects.py`
 - `GET /api/workspace/tree` — defined in `app/routes/projects.py`
@@ -119,6 +120,7 @@ Project: HELM
 - `/api/memory` — called from `app/routes/memory.py`
 - `/api/memory/{memory_id}` — called from `app/routes/memory.py`
 - `/api/files/content` — called from `app/routes/projects.py`
+- `/api/files/git-status` — called from `app/routes/projects.py`
 - `/api/projects` — called from `app/routes/projects.py`
 - `/api/projects/open` — called from `app/routes/projects.py`
 - `/api/projects/{project_id}` — called from `app/routes/projects.py`
@@ -277,6 +279,8 @@ Project: HELM
 - `/api/context/tier-stats` — called from `tests/test_context_tiers.py`
 - `/api/files/content` — called from `tests/test_file_viewer.py`
 - `/api/state` — called from `tests/test_file_viewer.py`
+- `/api/files/git-status` — called from `tests/test_git_status_chip.py`
+- `/api/state` — called from `tests/test_git_status_chip.py`
 - `/api/state` — called from `tests/test_run_continuity.py`
 - `/api/chats/{chat_id}/runs` — called from `tests/test_run_lifecycle.py`
 - `/api/runs/needs-attention` — called from `tests/test_run_lifecycle.py`

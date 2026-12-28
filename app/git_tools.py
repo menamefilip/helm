@@ -28,6 +28,52 @@ def _git_head_commit(repo: Path | None = None) -> str:
     return ""
 
 
+def _git_status_summary(repo: Path) -> dict[str, object]:
+    """Branch + dirty-file counts for `repo` (M-P1 G4).
+
+    Best-effort: returns available=False when the directory is not a git
+    work tree; never raises (the chip just hides itself).
+    """
+    try:
+        inside = subprocess.run(
+            ["git", "-C", str(repo), "rev-parse", "--is-inside-work-tree"],
+            capture_output=True, text=True, timeout=10, check=False,
+        )
+        if inside.returncode != 0 or inside.stdout.strip() != "true":
+            return {"available": False}
+        branch = subprocess.run(
+            ["git", "-C", str(repo), "rev-parse", "--abbrev-ref", "HEAD"],
+            capture_output=True, text=True, timeout=10, check=False,
+        )
+        status = subprocess.run(
+            ["git", "-C", str(repo), "status", "--porcelain"],
+            capture_output=True, text=True, timeout=15, check=False,
+        )
+        if status.returncode != 0:
+            return {"available": False}
+        modified = staged = untracked = 0
+        for line in status.stdout.splitlines():
+            if len(line) < 3:
+                continue
+            x, y = line[0], line[1]
+            if x == "?" and y == "?":
+                untracked += 1
+            elif x != " ":
+                staged += 1
+            else:
+                modified += 1
+        return {
+            "available": True,
+            "branch": branch.stdout.strip() if branch.returncode == 0 else "",
+            "modified": modified,
+            "staged": staged,
+            "untracked": untracked,
+            "dirty": bool(modified or staged or untracked),
+        }
+    except Exception:  # pragma: no cover - git is best-effort context
+        return {"available": False}
+
+
 def _run_scoped_changed_files(base_commit: str | None, repo: Path | None = None) -> list[str] | None:
     """Files changed since `base_commit`, or None when it cannot be determined.
 

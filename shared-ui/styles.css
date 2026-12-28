@@ -204,6 +204,21 @@
       padding: 2px 6px;
       margin-bottom: 4px;
     }
+    .git-chip {
+      display: inline-block;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font: 600 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--green);
+      border: 1px solid rgba(120,230,150,.35);
+      border-radius: 999px;
+      padding: 3px 8px;
+      width: fit-content;
+    }
+    .git-chip.is-dirty { color: #f4d35e; border-color: rgba(244,211,94,.45); }
+    .git-chip[hidden] { display: none; }
     .folder-path:hover {
       text-decoration: underline;
       background: rgba(94,194,255,.08);

@@ -42,7 +42,9 @@ from ..schemas import (
     TeamWorkflowCreate,
 )
 from ..runtime_bridge import _record_run_event
+from ..git_tools import _git_status_summary
 from ..source_sandbox import _validate_source_root
+
 from ..workspace import create_project_workspace, workspace_tree
 from ..workspace import slugify
 
@@ -421,6 +423,21 @@ def read_file_content(project_id: int, path: str, request: Request = None):
         "size": candidate.stat().st_size,
         "content": text,
     }
+
+
+@router.get("/api/files/git-status")
+def project_git_status(project_id: int, request: Request = None):
+    # M-P1 G4: branch + dirty counts for the tree-root chip (G4).
+    with _conn(request) as conn:
+        project = _require_project(conn, project_id)
+        source_root = str(project.get("source_root") or "").strip()
+        if source_root:
+            root = _validate_source_root(source_root, request.app.state.allowed_source_roots)
+        elif project.get("root_path"):
+            root = Path(project["root_path"]).expanduser().resolve()
+        else:
+            root = Path(request.app.state.workspace_root).resolve()
+    return _git_status_summary(root)
 
 
 @router.post("/api/projects/{project_id}/files", status_code=201)

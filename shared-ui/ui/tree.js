@@ -13,6 +13,30 @@
     </div>`;
   }
 
+  let gitChipRequestId = 0;
+
+  // M-P1 G4: branch + dirty counts chip under the tree root path.
+  async function refreshGitChip(projectId) {
+    const chip = document.querySelector('[data-git-chip]');
+    if (!chip) return;
+    if (!projectId) { chip.hidden = true; return; }
+    const requestId = ++gitChipRequestId;
+    try {
+      const data = await apiFetch(`/api/files/git-status?project_id=${encodeURIComponent(projectId)}`);
+      if (requestId !== gitChipRequestId) return;
+      if (!data || data.available !== true) { chip.hidden = true; return; }
+      const dirty = Number(data.modified) + Number(data.staged) + Number(data.untracked);
+      chip.hidden = false;
+      chip.classList.toggle('is-dirty', Boolean(data.dirty));
+      chip.textContent = dirty
+        ? `⑂ ${data.branch} · ~${dirty}`
+        : `⑂ ${data.branch} · clean`;
+      chip.title = `branch ${data.branch} · modified ${data.modified} · staged ${data.staged} · untracked ${data.untracked}`;
+    } catch (_) {
+      if (requestId === gitChipRequestId) chip.hidden = true;
+    }
+  }
+
   async function renderFolderTree(selectPath = null, projectId = null) {
     const box = document.querySelector('[data-folder-tree]');
     const pathLabel = document.querySelector('[data-folder-path]');
@@ -52,6 +76,8 @@
           if (at >= 0) entries.splice(at + 1, 0, ...children);
         } catch (_) { /* a folder that vanished should not break the tree */ }
       }
+
+      refreshGitChip(projectId);
 
       if (!entries.length) {
         box.innerHTML = '<div class="folder-tree-empty">Prázdny workspace.</div>';

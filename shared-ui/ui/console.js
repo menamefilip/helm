@@ -406,8 +406,6 @@
   }
 
   function renderHeaderStatus(events, run) {
-    const teamChip = document.querySelector('[data-status-team]');
-    if (teamChip) teamChip.textContent = run ? `TEAM ${run.mode || 'idle'}` : 'TEAM idle';
     const tools = events.filter(isToolCallEvent).length;
     const actions = events.filter(isActionishEvent).length;
     const status = normalizedRunStatus(run, events);
@@ -417,7 +415,7 @@
     const subline = document.querySelector('[data-console-subline]');
     if (subline) {
       const runtimePart = runtimePollRunId === run?.id ? ` · ${formatElapsed(Date.now() - runtimePollStartedAt)}` : '';
-      subline.textContent = `${status.label}${runtimePart} · ${run?.mode || currentApiMode() || 'SOLO'} · ${tools} tools · ${actions} actions`;
+      subline.textContent = `${status.label}${runtimePart} · ${tools} tools · ${actions} actions`;
     }
     const stopBtn = document.querySelector('[data-stop-run]');
     if (stopBtn) stopBtn.classList.toggle('is-hidden', !running);

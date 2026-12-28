@@ -17,14 +17,6 @@
     const outboxCount = data?.counts?.outbox_draft || 0;
     if (status) status.textContent = data ? `Auto-read · inbox new ${inboxCount} · outbox drafts ${outboxCount}` : 'Auto-read preview · API nedostupné';
     if (inline) inline.textContent = 'Practical Autonomy: Telegram read/sync beží, auto-send je stále blokovaný.';
-    const tgChip = document.querySelector('[data-status-telegram]');
-    if (tgChip) {
-      const enabled = data?.auto_sync?.enabled;
-      const last = data?.auto_sync?.last_sync_status || 'idle';
-      tgChip.textContent = data ? `TG ${enabled ? 'auto' : 'off'} · ${last} · ${inboxCount} new` : 'TG sync —';
-    }
-    const memChip = document.querySelector('[data-status-memory]');
-    if (memChip) memChip.textContent = 'MEM persistent';
     renderTelegramList('[data-telegram-inbox]', data?.inbox || [], item => ({
       title: item.content || 'Telegram item',
       chip: item.status || 'new',

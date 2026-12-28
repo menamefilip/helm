@@ -1706,8 +1706,7 @@
     }
     .right.is-collapsed .console-body,
     .right.is-collapsed .live-badge,
-    .right.is-collapsed .console-head h3,
-    .right.is-collapsed .mini-status-strip {
+    .right.is-collapsed .console-head h3 {
       display: none;
     }
     .right.is-collapsed .console-head {

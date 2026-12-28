@@ -288,14 +288,6 @@
     const outboxCount = data?.counts?.outbox_draft || 0;
     if (status) status.textContent = data ? `Auto-read · inbox new ${inboxCount} · outbox drafts ${outboxCount}` : 'Auto-read preview · API nedostupné';
     if (inline) inline.textContent = 'Practical Autonomy: Telegram read/sync beží, auto-send je stále blokovaný.';
-    const tgChip = document.querySelector('[data-status-telegram]');
-    if (tgChip) {
-      const enabled = data?.auto_sync?.enabled;
-      const last = data?.auto_sync?.last_sync_status || 'idle';
-      tgChip.textContent = data ? `TG ${enabled ? 'auto' : 'off'} · ${last} · ${inboxCount} new` : 'TG sync —';
-    }
-    const memChip = document.querySelector('[data-status-memory]');
-    if (memChip) memChip.textContent = 'MEM persistent';
     renderTelegramList('[data-telegram-inbox]', data?.inbox || [], item => ({
       title: item.content || 'Telegram item',
       chip: item.status || 'new',
@@ -1130,8 +1122,6 @@
   }
 
   function renderHeaderStatus(events, run) {
-    const teamChip = document.querySelector('[data-status-team]');
-    if (teamChip) teamChip.textContent = run ? `TEAM ${run.mode || 'idle'}` : 'TEAM idle';
     const tools = events.filter(isToolCallEvent).length;
     const actions = events.filter(isActionishEvent).length;
     const status = normalizedRunStatus(run, events);
@@ -1141,7 +1131,7 @@
     const subline = document.querySelector('[data-console-subline]');
     if (subline) {
       const runtimePart = runtimePollRunId === run?.id ? ` · ${formatElapsed(Date.now() - runtimePollStartedAt)}` : '';
-      subline.textContent = `${status.label}${runtimePart} · ${run?.mode || currentApiMode() || 'SOLO'} · ${tools} tools · ${actions} actions`;
+      subline.textContent = `${status.label}${runtimePart} · ${tools} tools · ${actions} actions`;
     }
     const stopBtn = document.querySelector('[data-stop-run]');
     if (stopBtn) stopBtn.classList.toggle('is-hidden', !running);

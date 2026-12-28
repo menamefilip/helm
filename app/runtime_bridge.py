@@ -82,7 +82,15 @@ def _unregister_active_process(run_id: int) -> None:
 
 def _kill_process_group(proc: subprocess.Popen, sig: int) -> bool:
     try:
-        os.killpg(os.getpgid(proc.pid), sig)
+        pgid = os.getpgid(proc.pid)
+        if pgid == os.getpgid(os.getpid()):
+            # NEVER kill our own process group: without start_new_session the
+            # child inherits the server's group and killpg would SIGTERM the
+            # whole Helm service (field bug 2026-12-28: stopping a run killed
+            # uvicorn itself — page froze for 90s).
+            os.kill(proc.pid, sig)
+            return True
+        os.killpg(pgid, sig)
         return True
     except (ProcessLookupError, PermissionError, OSError):
         try:
@@ -116,8 +124,19 @@ def stop_run_process(run_id: int) -> bool:
             return False
         with _active_processes_lock:
             _cancel_requested.add(int(run_id))
+        pgid = os.getpgid(pid)
+        own_pgid = os.getpgid(os.getpid())
+        if pgid == own_pgid:
+            # pidfile fallback when the server reloaded: if the target shares
+            # OUR group, killpg would take the service down with it — kill only
+            # the process itself.
+            def _signal_target(sig: int) -> None:
+                os.kill(pid, sig)
+        else:
+            def _signal_target(sig: int) -> None:
+                os.killpg(pgid, sig)
         try:
-            os.killpg(os.getpgid(pid), _signal.SIGTERM)
+            _signal_target(_signal.SIGTERM)
         except OSError:
             return False
         for _ in range(10):
@@ -125,9 +144,9 @@ def stop_run_process(run_id: int) -> bool:
                 return True
             time.sleep(0.5)
         try:
-            os.killpg(os.getpgid(pid), _signal.SIGKILL)
+            _signal_target(_signal.SIGKILL)
         except OSError:
-            return True
+            pass
         return True
     if proc.poll() is not None:
         return False
@@ -567,6 +586,10 @@ def _execute_runtime_process(
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             bufsize=1,
+            # Own session/process group: killing the runtime's group at stop
+            # must never reach the uvicorn service (it inherited the server's
+            # group before and stop killed Helm itself — page freeze 20:19).
+            start_new_session=True,
         )
     except OSError as exc:
         return {"exit_code": None, "stdout": "", "stderr": str(exc), "timed_out": False, "cancelled": False}

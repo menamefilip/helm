@@ -130,7 +130,7 @@ def test_team_workflow_rejects_invalid_role_status_and_cross_project_links(tmp_p
     assert invalid_status.status_code == 422
 
 
-def test_helm_ui_removes_today_workspace_and_keeps_agent_status_strip():
+def test_helm_ui_removes_today_workspace_and_agent_status_strip():
     html_path = Path(__file__).resolve().parents[1] / "shared-ui" / "index.html"
     text = html_path.read_text(encoding="utf-8")
 
@@ -146,10 +146,11 @@ def test_helm_ui_removes_today_workspace_and_keeps_agent_status_strip():
     for selector in removed_today_selectors:
         assert selector not in text
 
-    assert "data-agent-status-strip" in text
-    assert "data-status-telegram" in text
-    assert "data-status-memory" in text
-    assert "data-status-team" in text
+    assert "data-console-subline" in text
+    assert "data-status-telegram" not in text
+    assert "data-status-memory" not in text
+    assert "data-status-team" not in text
+    assert "mini-status-strip" not in text
     # M26 intentionally removes the standalone TEAM workflow console panel.
     assert "data-team-workflow-panel" not in text
     assert "data-team-workflow-body" not in text

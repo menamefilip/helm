@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-12-28 13:55:01
+Generated: 2026-12-28 17:27:40
 Project: HELM
 
 ## Backend Routes Detected
@@ -49,6 +49,7 @@ Project: HELM
 - `POST /api/projects/{project_id}/team-workflows` — defined in `app/routes/projects.py`
 - `POST /api/projects/{project_id}/notes` — defined in `app/routes/projects.py`
 - `GET /api/files/content` — defined in `app/routes/projects.py`
+- `POST /api/files/ops` — defined in `app/routes/projects.py`
 - `GET /api/files/git-status` — defined in `app/routes/projects.py`
 - `GET /api/files/search` — defined in `app/routes/projects.py`
 - `PUT /api/files/content` — defined in `app/routes/projects.py`
@@ -127,6 +128,7 @@ Project: HELM
 - `/api/files/content` — called from `app/routes/projects.py`
 - `/api/files/git-action` — called from `app/routes/projects.py`
 - `/api/files/git-status` — called from `app/routes/projects.py`
+- `/api/files/ops` — called from `app/routes/projects.py`
 - `/api/files/search` — called from `app/routes/projects.py`
 - `/api/projects` — called from `app/routes/projects.py`
 - `/api/projects/open` — called from `app/routes/projects.py`
@@ -186,6 +188,7 @@ Project: HELM
 - `/api/events/stream` — called from `shared-ui/app.js`
 - `/api/files/content` — called from `shared-ui/app.js`
 - `/api/files/git-action` — called from `shared-ui/app.js`
+- `/api/files/ops` — called from `shared-ui/app.js`
 - `/api/projects` — called from `shared-ui/app.js`
 - `/api/projects/open` — called from `shared-ui/app.js`
 - `/api/runtime/model` — called from `shared-ui/app.js`
@@ -206,6 +209,7 @@ Project: HELM
 - `/api/files/content` — called from `shared-ui/ui/fileviewer.js`
 - `/api/settings` — called from `shared-ui/ui/settings.js`
 - `/api/files/git-action` — called from `shared-ui/ui/tree.js`
+- `/api/files/ops` — called from `shared-ui/ui/tree.js`
 - `/api/projects` — called from `tests/conftest.py`
 - `/api/runs/{run_id}/stages` — called from `tests/conftest.py`
 - `/api/state` — called from `tests/conftest.py`
@@ -296,6 +300,8 @@ Project: HELM
 - `/api/state` — called from `tests/test_file_save.py`
 - `/api/files/search` — called from `tests/test_file_search.py`
 - `/api/state` — called from `tests/test_file_search.py`
+- `/api/files/ops` — called from `tests/test_file_tree_ops.py`
+- `/api/state` — called from `tests/test_file_tree_ops.py`
 - `/api/files/content` — called from `tests/test_file_viewer.py`
 - `/api/state` — called from `tests/test_file_viewer.py`
 - `/api/files/git-action` — called from `tests/test_git_actions.py`

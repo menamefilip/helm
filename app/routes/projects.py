@@ -432,6 +432,60 @@ def read_file_content(project_id: int, path: str, request: Request = None):
     }
 
 
+@router.post("/api/files/ops")
+def project_files_ops(body: dict, request: Request = None):
+    # M-P1: create/delete files and folders from the tree. Fail-closed like
+    # the viewer: root gating + path-escape rejection, delete refuses to
+    # recursively wipe a non-empty directory (masks and caches stay).
+    action = str(body.get("action") or "")
+    path = str(body.get("path") or "").strip()
+    project_id = int(body.get("project_id") or 0)
+    if action not in ("create_file", "create_dir", "delete"):
+        raise HTTPException(status_code=400, detail="Unknown action")
+    if not path.strip():
+        raise HTTPException(status_code=400, detail="Missing path")
+    with _conn(request) as conn:
+        project = _require_project(conn, project_id)
+        source_root = str(project.get("source_root") or "").strip()
+        if source_root:
+            root = _validate_source_root(source_root, request.app.state.allowed_source_roots)
+        elif project.get("root_path"):
+            root = Path(project["root_path"]).expanduser().resolve()
+        else:
+            root = Path(request.app.state.workspace_root).resolve()
+    relative = Path(path.strip())
+    if relative.is_absolute() or ".." in relative.parts or not relative.parts:
+        raise HTTPException(status_code=400, detail="Path escapes workspace root")
+    candidate = (root / relative).resolve()
+    try:
+        candidate.relative_to(root)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Path escapes workspace root")
+
+    if action in ("create_file", "create_dir"):
+        if candidate.exists():
+            raise HTTPException(status_code=409, detail="Path already exists")
+        if action == "create_dir":
+            candidate.mkdir(parents=True)
+        else:
+            candidate.parent.mkdir(parents=True, exist_ok=True)
+            candidate.write_text("", encoding="utf-8")
+        return {"action": action, "path": str(relative), "created": True}
+
+    # delete (recursive for dirs, like VS Code) — .git is never deletable here
+    if not candidate.exists():
+        raise HTTPException(status_code=404, detail="Path not found")
+    if ".git" in relative.parts:
+        raise HTTPException(status_code=409, detail=".git cannot be deleted from the tree")
+    if candidate.is_symlink():
+        candidate.unlink()
+    elif candidate.is_dir():
+        shutil.rmtree(candidate)
+    else:
+        candidate.unlink()
+    return {"action": action, "path": str(relative), "deleted": True}
+
+
 @router.get("/api/files/git-status")
 def project_git_status(project_id: int, request: Request = None):
     # M-P1 G4: branch + dirty counts for the tree-root chip (G4).

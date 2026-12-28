@@ -44,6 +44,10 @@
         <button class="mini-action" data-git-revert type="button" title="Vrátiť tracked súbory na stav HEAD (untracked ostávajú)">↺ Revert</button>
         <span class="git-action-status" data-git-action-status hidden></span>
       </div>
+      <div class="tree-toolbar">
+        <button class="mini-action" data-tree-new-file type="button" title="Nový súbor (môžeš zadať cestu, napr. app/modul.py)">+ súbor</button>
+        <button class="mini-action" data-tree-new-dir type="button" title="Nový priečinok (môžeš zadať cestu, napr. app/paket)">+ priečinok</button>
+      </div>
       <input class="tree-search" data-tree-search type="search" placeholder="Hľadať v súbore… (Enter)" aria-label="Hľadať v projekte" autocomplete="off">
       <div class="tree-search-results" data-tree-search-results hidden></div>
       <div class="folder-tree" data-folder-tree>
@@ -98,7 +102,7 @@
         <button class="workspace-tab" data-workspace-tab="quest" type="button">QUEST</button>
         <button class="workspace-tab" data-workspace-tab="map" type="button">MAP</button>
         <button class="workspace-tab active" data-workspace-tab="chat" type="button">CHAT</button>
-        <button class="workspace-tab" data-workspace-tab="shell" type="button">SHELL</button>
+        <button class="workspace-tab" data-shell-toggle type="button" aria-pressed="false" title="Otvoriť/zavrieť terminál dole (VS Code panel style)">SHELL</button>
         <button class="workspace-tab" data-workspace-tab="file" type="button" hidden>FILE</button>
       </div>
 
@@ -185,10 +189,18 @@
         </div>
       </div>
 
-      <div class="stage-view" data-view="shell">
+    </section>
+
+    <!-- Bottom panel (VS Code style): terminál, otvorí/zavrie sa SHELL tlačidlom -->
+    <div class="bottom-panel" data-bottom-panel hidden>
+      <div class="bottom-panel-head">
+        <span class="bottom-panel-title">TERMINÁL — sandbox, network off, /workspace = source root</span>
+        <button class="mini-action" data-shell-close type="button" title="Zavrieť panel (shell beží ďalej)">✕</button>
+      </div>
+      <div class="bottom-panel-body" data-bottom-panel-body>
         <div class="terminal-live" data-terminal-live>
           <div class="terminal-live-head">
-            <span class="terminal-live-label">SHELL — sandbox, network off, /workspace = source root</span>
+            <span class="terminal-live-label">SHELL</span>
             <button class="terminal-start" data-terminal-start type="button" title="Otvorí bash v sandbox kontajneri (source root = /workspace)"><span aria-hidden="true">&gt;_</span> Spustiť shell</button>
             <button class="terminal-stop is-hidden" data-terminal-stop type="button" title="Zabije shell aj kontajner">■ Stop</button>
           </div>
@@ -199,7 +211,7 @@
           </form>
         </div>
       </div>
-    </section>
+    </div>
 
     <!-- Input bar dole -->
     <div class="composer">

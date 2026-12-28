@@ -1668,7 +1668,7 @@
   }
 
   function setWorkspaceView(view = 'chat') {
-    const safeView = ['quest', 'map', 'chat', 'shell', 'file'].includes(view) ? view : 'chat';
+    const safeView = ['quest', 'map', 'chat', 'file'].includes(view) ? view : 'chat';
     document.querySelectorAll('[data-workspace-tab]').forEach(button => {
       const active = button.dataset.workspaceTab === safeView;
       button.classList.toggle('active', active);
@@ -1745,12 +1745,54 @@
       data-folder-type="${entry.type}">
       <span class="folder-tree-icon">${icon}</span>
       <span class="folder-tree-name">${escapeHtml(entry.name)}</span>
+      <button class="folder-tree-del" type="button" data-delete-entry="${escapeHtml(entry.path || '')}"
+        data-delete-type="${entry.type}" title="Zmazať ${escapeHtml(entry.name)}" aria-label="Zmazať ${escapeHtml(entry.name)}">✕</button>
     </div>`;
   }
 
   let gitChipRequestId = 0;
 
   // M-P1 G4: branch + dirty counts chip under the tree root path.
+  // ── Bottom terminal panel (VS Code style): SHELL toggle topbar ──────────
+  function initShellPanel() {
+    const panel = document.querySelector('[data-bottom-panel]');
+    const toggle = document.querySelector('[data-shell-toggle]');
+    const closeBtn = document.querySelector('[data-shell-close]');
+    if (!panel || !toggle || toggle.dataset.wired) return;
+    toggle.dataset.wired = '1';
+
+    function setShellPanel(open) {
+      panel.hidden = !open;
+      toggle.classList.toggle('active', open);
+      toggle.setAttribute('aria-pressed', String(open));
+      try { localStorage.setItem('helm.shellPanelOpen', open ? '1' : '0'); } catch (_) {}
+      // Wire terminal handlers only now that the DOM is visible (boot ran
+      // while hidden — the launcher state text needs a refresh on open).
+      if (open) {
+        attachTerminalSessionEvents();
+        const input = document.querySelector('[data-terminal-session-input]');
+        if (input && !input.disabled) requestAnimationFrame(() => input.focus());
+      }
+    }
+
+    toggle.addEventListener('click', () => setShellPanel(panel.hidden));
+    closeBtn?.addEventListener('click', () => setShellPanel(false));
+    document.addEventListener('keydown', event => {
+      // VS Code parity: Ctrl+` toggles the bottom panel
+      if (event.key === '`' && event.ctrlKey && !event.shiftKey) {
+        const tag = (event.target && event.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        event.preventDefault();
+        setShellPanel(panel.hidden);
+      }
+    });
+
+    // Restore last state (default: closed, panel costs space only on demand)
+    let stored = '0';
+    try { stored = localStorage.getItem('helm.shellPanelOpen') || '0'; } catch (_) {}
+    if (stored === '1') setShellPanel(true);
+  }
+
   async function refreshGitChip(projectId) {
     const chip = document.querySelector('[data-git-chip]');
     if (!chip) return;
@@ -1898,6 +1940,81 @@
       clearTimeout(searchDebounce);
       searchDebounce = setTimeout(() => runTreeSearch(activeProject?.id, input.value), 350);
     });
+  }
+
+  // ── Tree file ops: create file/dir, delete (M-P1) ──────────────────────
+  function treeOpStatus(text, kind) {
+    const el = document.querySelector('[data-git-action-status]');
+    if (!el) return;
+    el.hidden = !text;
+    el.textContent = text;
+    el.classList.toggle('is-ok', kind === 'ok');
+    el.classList.toggle('is-error', kind === 'error');
+  }
+
+  async function treeFileOp(action, path) {
+    if (!activeProject) { treeOpStatus('najprv vyber projekt', 'error'); return null; }
+    try {
+      const data = await apiFetch('/api/files/ops', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ project_id: activeProject.id, action, path }),
+      });
+      treeOpStatus(`${action === 'delete' ? 'zmazané' : 'vytvorené'}: ${path}`, 'ok');
+      return data;
+    } catch (error) {
+      treeOpStatus(`${action} zlyhal: ${error.message || 'error'}`, 'error');
+      return null;
+    }
+  }
+
+  function initTreeFileOps() {
+    const newFileBtn = document.querySelector('[data-tree-new-file]');
+    const newDirBtn = document.querySelector('[data-tree-new-dir]');
+    if (newFileBtn && !newFileBtn.dataset.wired) {
+      newFileBtn.dataset.wired = '1';
+      newFileBtn.addEventListener('click', async () => {
+        const path = window.prompt('Nový súbor (cesta v rámci projektu):', 'novy_subor.py');
+        if (!path || !path.trim()) return;
+        const data = await treeFileOp('create_file', path.trim());
+        if (data) {
+          renderFolderTree(null, activeProject?.id).catch(() => {});
+          refreshGitChip(activeProject?.id);
+          openFileInViewer(data.path, activeProject?.id);
+        }
+      });
+    }
+    if (newDirBtn && !newDirBtn.dataset.wired) {
+      newDirBtn.dataset.wired = '1';
+      newDirBtn.addEventListener('click', async () => {
+        const path = window.prompt('Nový priečinok (cesta v rámci projektu):', 'novy_priečinok');
+        if (!path || !path.trim()) return;
+        const data = await treeFileOp('create_dir', path.trim());
+        if (data) renderFolderTree(null, activeProject?.id).catch(() => {});
+      });
+    }
+    // Delete: inline ✕ on hover per row (dir rows too)
+    const tree = document.querySelector('[data-folder-tree]');
+    if (tree && !tree.dataset.deleteWired) {
+      tree.dataset.deleteWired = '1';
+      tree.addEventListener('click', async event => {
+        const del = event.target.closest('[data-delete-entry]');
+        if (!del) return;
+        event.stopPropagation();
+        const path = del.dataset.deleteEntry;
+        const isDir = del.dataset.deleteType === 'dir';
+        const ok = window.confirm(`Naozaj zmazať ${isDir ? 'priečinok' : 'súbor'} „${path}“?\n${isDir ? 'Priečinok sa maže REKURZÍVNE.' : ''}`);
+        if (!ok) return;
+        const data = await treeFileOp('delete', path);
+        if (data) {
+          if (typeof fileViewerState !== 'undefined' && fileViewerState.path === path) {
+            setWorkspaceView('chat');
+          }
+          renderFolderTree(null, activeProject?.id).catch(() => {});
+          refreshGitChip(activeProject?.id);
+        }
+      });
+    }
   }
 
   async function renderFolderTree(selectPath = null, projectId = null) {
@@ -2879,6 +2996,8 @@ function monacoLanguageForPath(path) {
     attachTerminalSessionEvents();
     initTreeSearch();
     initGitActions();
+    initTreeFileOps();
+    initShellPanel();
     document.querySelector('[data-file-viewer-save]')?.addEventListener('click', saveOpenFile);
 
     // Nastav default a skus hydrataciu cez API. Pri file:// zostane staticky fallback.

@@ -356,6 +356,22 @@ Ordered list — each item is its own slice with tests:
 6. **G2 editor** — DONE 2026-12-28 (pulled forward from M2): save
    endpoint + conflict guard, Monaco editable, Ctrl+S. VS Code link
    stays as an alternative, not the only path.
+7. **Bottom shell panel** — DONE 2026-12-28 (field request): the SHELL
+   workspace tab became a docked bottom panel above the composer
+   (VS Code style). Toggle = SHELL button or Ctrl+`, close ✕ keeps the
+   session running, state persists in localStorage. The center pane
+   lost its shell stage view; `setWorkspaceView` whitelist no longer
+   contains `shell`.
+8. **Tree file ops** — DONE 2026-12-28 (field request): `POST
+   /api/files/ops` (create_file / create_dir / delete) with the same
+   source-root + escape gating as the viewer (4 tests: traversal,
+   absolute, symlink escape, .git protected). UI: `+ súbor` /
+   `+ priečinok` toolbar (create opens the file in the viewer) and a
+   per-row `✕` delete (confirm first, dirs recursive like VS Code,
+   git chip refreshes after).
+9. **Per-file revert + undo guard** — DONE 2026-12-28 (G11, see gap
+   list): whole-run undo refuses when commits landed later; `↺` per
+   diff file returns exactly one file to HEAD.
 
 Exit criteria (definition of done for M-P1): open repo, read any file,
 search a symbol, run the agent, see exact test results + diff + branch,

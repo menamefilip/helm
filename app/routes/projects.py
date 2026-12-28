@@ -558,6 +558,71 @@ def write_file_content(body: dict, request: Request = None):
     return {"path": str(relative_path), "size": stat.st_size, "mtime_ns": str(stat.st_mtime_ns)}
 
 
+@router.post("/api/files/git-action")
+def project_git_action(body: dict, request: Request = None):
+    # M-P1: commit+push the working tree, or restore tracked files to HEAD.
+    # Both confirm in the UI first; restore never touches untracked files.
+    project_id = int(body.get("project_id") or 0)
+    action = str(body.get("action") or "")
+    message = str(body.get("message") or "").strip()
+    with _conn(request) as conn:
+        project = _require_project(conn, project_id)
+        source_root = str(project.get("source_root") or "").strip()
+        if source_root:
+            root = _validate_source_root(source_root, request.app.state.allowed_source_roots)
+        elif project.get("root_path"):
+            root = Path(project["root_path"]).expanduser().resolve()
+        else:
+            root = Path(request.app.state.workspace_root).resolve()
+
+    def git(*args: str, timeout: int = 30) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["git", "-C", str(root), *args],
+            capture_output=True, text=True, timeout=timeout, check=False,
+        )
+
+    if action == "commit_push":
+        if not message:
+            raise HTTPException(status_code=400, detail="Missing commit message")
+        status = git("status", "--porcelain")
+        if status.returncode != 0:
+            raise HTTPException(status_code=409, detail="Not a git repository")
+        if not status.stdout.strip():
+            raise HTTPException(status_code=409, detail="Nothing to commit — working tree is clean")
+        added = git("add", "-A")
+        if added.returncode != 0:
+            raise HTTPException(status_code=500, detail=f"git add failed: {added.stderr[:200]}")
+        commit = git("-c", "user.email=helm@local", "-c", "user.name=Helm",
+                     "commit", "-m", message[:200])
+        if commit.returncode != 0:
+            raise HTTPException(status_code=500, detail=f"git commit failed: {commit.stderr[:200]}")
+        push = git("push", "origin", "HEAD", timeout=60)
+        if push.returncode != 0:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Committed locally but push failed: {(push.stderr or push.stdout)[:300]}",
+            )
+        head = git("rev-parse", "--short", "HEAD")
+        return {"action": action, "committed": True, "pushed": True,
+                "sha": head.stdout.strip(), "summary": commit.stdout.strip()[-300:]}
+
+    if action == "restore":
+        status = git("status", "--porcelain")
+        if status.returncode != 0:
+            raise HTTPException(status_code=409, detail="Not a git repository")
+        if not status.stdout.strip():
+            raise HTTPException(status_code=409, detail="Nothing to revert — working tree is clean")
+        restore = git("checkout", "--", ".")
+        if restore.returncode != 0:
+            raise HTTPException(status_code=500, detail=f"git restore failed: {restore.stderr[:200]}")
+        after = git("status", "--porcelain")
+        remaining = [ln for ln in (after.stdout or "").splitlines() if ln.strip()]
+        return {"action": action, "reverted": True,
+                "untracked_remaining": len(remaining)}
+
+    raise HTTPException(status_code=400, detail="Unknown action")
+
+
 @router.post("/api/projects/{project_id}/files", status_code=201)
 def create_project_file(project_id: int, body: ProjectFileCreate, request: Request = None):
     with _conn(request) as conn:

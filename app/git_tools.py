@@ -202,8 +202,11 @@ def _undo_run_patch(source_root: Path, base_commit: str) -> dict[str, object]:
     """Reverse-apply (in `source_root`) the diff from base_commit to the
     current working tree. Returns git apply result; never raises."""
     try:
+        # --binary --full-index: without them git emits abbreviated index
+        # lines and git apply -R fails with "cannot apply binary patch"
+        # whenever the range touches a vendored binary (Monaco assets).
         diff = subprocess.run(
-            ["git", "-C", str(source_root), "diff", base_commit],
+            ["git", "-C", str(source_root), "diff", "--binary", "--full-index", base_commit],
             capture_output=True,
             text=True,
             timeout=20,

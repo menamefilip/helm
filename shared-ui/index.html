@@ -39,6 +39,11 @@
       <div class="section-title-row"><div class="section-title">Open folder</div><div class="section-title-actions"><button class="mini-action" data-open-vscode type="button">⇧ VS Code</button><button class="mini-action" data-edit-source-root type="button" title="Nastaviť source root tohto projektu (repo, na ktorom runy pracujú)">⌂ Source root</button><button class="mini-action" data-rescan-map type="button">rescan</button></div></div>
       <div class="folder-path" data-folder-path>~/bob-workspace</div>
       <div class="git-chip" data-git-chip hidden title="Git stav source rootu">—</div>
+      <div class="git-actions" data-git-actions hidden>
+        <button class="mini-action" data-git-push type="button" title="Commit + push všetkých zmien na origin">↑ Push</button>
+        <button class="mini-action" data-git-revert type="button" title="Vrátiť tracked súbory na stav HEAD (untracked ostávajú)">↺ Revert</button>
+        <span class="git-action-status" data-git-action-status hidden></span>
+      </div>
       <input class="tree-search" data-tree-search type="search" placeholder="Hľadať v súbore… (Enter)" aria-label="Hľadať v projekte" autocomplete="off">
       <div class="tree-search-results" data-tree-search-results hidden></div>
       <div class="folder-tree" data-folder-tree>

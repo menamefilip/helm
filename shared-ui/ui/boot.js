@@ -683,6 +683,7 @@
     initComposerAttachments();
     attachTerminalSessionEvents();
     initTreeSearch();
+    initGitActions();
     document.querySelector('[data-file-viewer-save]')?.addEventListener('click', saveOpenFile);
 
     // Nastav default a skus hydrataciu cez API. Pri file:// zostane staticky fallback.

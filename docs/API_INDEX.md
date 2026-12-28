@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-12-28 09:57:35
+Generated: 2026-12-28 12:52:17
 Project: HELM
 
 ## Backend Routes Detected
@@ -52,6 +52,7 @@ Project: HELM
 - `GET /api/files/git-status` — defined in `app/routes/projects.py`
 - `GET /api/files/search` — defined in `app/routes/projects.py`
 - `PUT /api/files/content` — defined in `app/routes/projects.py`
+- `POST /api/files/git-action` — defined in `app/routes/projects.py`
 - `POST /api/projects/{project_id}/files` — defined in `app/routes/projects.py`
 - `PUT /api/projects/{project_id}/stage-defaults/{stage}` — defined in `app/routes/projects.py`
 - `GET /api/workspace/tree` — defined in `app/routes/projects.py`
@@ -123,6 +124,7 @@ Project: HELM
 - `/api/memory` — called from `app/routes/memory.py`
 - `/api/memory/{memory_id}` — called from `app/routes/memory.py`
 - `/api/files/content` — called from `app/routes/projects.py`
+- `/api/files/git-action` — called from `app/routes/projects.py`
 - `/api/files/git-status` — called from `app/routes/projects.py`
 - `/api/files/search` — called from `app/routes/projects.py`
 - `/api/projects` — called from `app/routes/projects.py`
@@ -181,6 +183,7 @@ Project: HELM
 - `/api/context/classify` — called from `shared-ui/app.js`
 - `/api/events/stream` — called from `shared-ui/app.js`
 - `/api/files/content` — called from `shared-ui/app.js`
+- `/api/files/git-action` — called from `shared-ui/app.js`
 - `/api/projects` — called from `shared-ui/app.js`
 - `/api/projects/open` — called from `shared-ui/app.js`
 - `/api/runtime/model` — called from `shared-ui/app.js`
@@ -200,6 +203,7 @@ Project: HELM
 - `/api/telegram/sync` — called from `shared-ui/ui/everyday.js`
 - `/api/files/content` — called from `shared-ui/ui/fileviewer.js`
 - `/api/settings` — called from `shared-ui/ui/settings.js`
+- `/api/files/git-action` — called from `shared-ui/ui/tree.js`
 - `/api/projects` — called from `tests/conftest.py`
 - `/api/runs/{run_id}/stages` — called from `tests/conftest.py`
 - `/api/state` — called from `tests/conftest.py`
@@ -292,6 +296,8 @@ Project: HELM
 - `/api/state` — called from `tests/test_file_search.py`
 - `/api/files/content` — called from `tests/test_file_viewer.py`
 - `/api/state` — called from `tests/test_file_viewer.py`
+- `/api/files/git-action` — called from `tests/test_git_actions.py`
+- `/api/state` — called from `tests/test_git_actions.py`
 - `/api/files/git-status` — called from `tests/test_git_status_chip.py`
 - `/api/state` — called from `tests/test_git_status_chip.py`
 - `/api/state` — called from `tests/test_run_continuity.py`

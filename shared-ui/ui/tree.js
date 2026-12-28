@@ -1,7 +1,15 @@
   const expandedFolders = new Set();
+  const showAllFolders = new Set();
+  const FOLDER_PAGE = 60;
 
   function folderTreeRow(entry, isExpanded) {
     const indent = Math.max(0, (Number(entry.depth) || 1) - 1) * 12;
+    if (entry.type === 'more') {
+      return `<div class="folder-tree-row folder-tree-more" style="padding-left:${indent}px"
+        data-folder-more="${escapeHtml(entry.path || '')}" role="button">
+        ⋯ ${escapeHtml(entry.name)}
+      </div>`;
+    }
     const isDir = entry.type === 'dir';
     const icon = isDir ? (isExpanded ? '▾' : '▸') : '·';
     return `<div class="folder-tree-row ${entry.type}${isExpanded ? ' is-expanded' : ''}"
@@ -24,7 +32,7 @@
     try {
       const data = await apiFetch(`/api/files/git-status?project_id=${encodeURIComponent(projectId)}`);
       if (requestId !== gitChipRequestId) return;
-      if (!data || data.available !== true) { chip.hidden = true; return; }
+      if (!data || data.available !== true) { chip.hidden = true; hideGitActions(); return; }
       const dirty = Number(data.modified) + Number(data.staged) + Number(data.untracked);
       chip.hidden = false;
       chip.classList.toggle('is-dirty', Boolean(data.dirty));
@@ -32,8 +40,77 @@
         ? `⑂ ${data.branch} · ~${dirty}`
         : `⑂ ${data.branch} · clean`;
       chip.title = `branch ${data.branch} · modified ${data.modified} · staged ${data.staged} · untracked ${data.untracked}`;
+      // Push/Revert only matter while there is something to act on.
+      const actions = document.querySelector('[data-git-actions]');
+      if (actions) actions.hidden = !dirty;
     } catch (_) {
       if (requestId === gitChipRequestId) chip.hidden = true;
+    }
+  }
+
+  function hideGitActions() {
+    const actions = document.querySelector('[data-git-actions]');
+    if (actions) actions.hidden = true;
+  }
+
+  function gitActionStatus(text, kind) {
+    const el = document.querySelector('[data-git-action-status]');
+    if (!el) return;
+    el.hidden = !text;
+    el.textContent = text;
+    el.classList.toggle('is-ok', kind === 'ok');
+    el.classList.toggle('is-error', kind === 'error');
+  }
+
+  async function runGitAction(action) {
+    const projectId = activeProject?.id;
+    if (!projectId) return;
+    const status = document.querySelector('[data-git-action-status]');
+    if (action === 'commit_push') {
+      const message = window.prompt('Správa commitu:', 'update via Helm');
+      if (!message || !message.trim()) return;
+      gitActionStatus('commitujem + push…');
+      try {
+        const data = await apiFetch('/api/files/git-action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ project_id: projectId, action, message }),
+        });
+        gitActionStatus(`pushnuté ${data.sha || ''}`, 'ok');
+      } catch (error) {
+        gitActionStatus(`push zlyhal: ${error.message || 'error'}`, 'error');
+      }
+      refreshGitChip(projectId);
+      return;
+    }
+    if (action === 'restore') {
+      const ok = window.confirm('Vrátiť všetky TRACKED súbory na stav HEAD?\nNeuložené úpravy sa stratia. Untracked súbory ostanú.');
+      if (!ok) return;
+      gitActionStatus('vraciam…');
+      try {
+        const data = await apiFetch('/api/files/git-action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ project_id: projectId, action }),
+        });
+        gitActionStatus(`vrátené (${data.untracked_remaining} untracked ostalo)`, 'ok');
+      } catch (error) {
+        gitActionStatus(`revert zlyhal: ${error.message || 'error'}`, 'error');
+      }
+      refreshGitChip(projectId);
+    }
+  }
+
+  function initGitActions() {
+    const pushBtn = document.querySelector('[data-git-push]');
+    const revertBtn = document.querySelector('[data-git-revert]');
+    if (pushBtn && !pushBtn.dataset.wired) {
+      pushBtn.dataset.wired = '1';
+      pushBtn.addEventListener('click', () => runGitAction('commit_push'));
+    }
+    if (revertBtn && !revertBtn.dataset.wired) {
+      revertBtn.dataset.wired = '1';
+      revertBtn.addEventListener('click', () => runGitAction('restore'));
     }
   }
 
@@ -122,15 +199,23 @@
       let entries = Array.isArray(data.entries) ? data.entries : [];
 
       // Fetch children for each expanded folder and splice them in beneath it.
+      // Each folder pages at FOLDER_PAGE rows — a dense dir (app/, tests/) used
+      // to flood the panel and push everything below out of view.
       for (const path of Array.from(expandedFolders)) {
         try {
           const subParams = new URLSearchParams({ path, depth: '1' });
           if (projectId) subParams.set('project_id', String(projectId));
           const sub = await apiFetch(`/api/workspace/tree?${subParams}`);
-          const children = (Array.isArray(sub.entries) ? sub.entries : []).map(child => ({
+          let children = (Array.isArray(sub.entries) ? sub.entries : []).map(child => ({
             ...child,
             depth: (Number(child.depth) || 1) + path.split('/').length
           }));
+          const showAll = showAllFolders.has(path);
+          if (!showAll && children.length > FOLDER_PAGE) {
+            const hidden = children.length - FOLDER_PAGE;
+            children = children.slice(0, FOLDER_PAGE);
+            children.push({ type: 'more', path, name: `+${hidden} viac…`, depth: 0 });
+          }
           const at = entries.findIndex(e => e.path === path);
           if (at >= 0) entries.splice(at + 1, 0, ...children);
         } catch (_) { /* a folder that vanished should not break the tree */ }
@@ -143,10 +228,21 @@
         return;
       }
 
+      // Re-rendering innerHTML resets scroll — keep the reader where they were.
+      const keepScroll = box.scrollTop;
       box.innerHTML = entries
-        .slice(0, 300)
+        .slice(0, 600)
         .map(entry => folderTreeRow(entry, expandedFolders.has(entry.path)))
         .join('');
+      box.scrollTop = keepScroll;
+
+      box.querySelectorAll('[data-folder-more]').forEach(row => {
+        row.addEventListener('click', event => {
+          event.stopPropagation();
+          showAllFolders.add(row.dataset.folderMore);
+          renderFolderTree(null, projectId);
+        });
+      });
 
       box.querySelectorAll('[data-folder-type="dir"]').forEach(row => {
         row.addEventListener('click', () => renderFolderTree(row.dataset.folderEntry, projectId));

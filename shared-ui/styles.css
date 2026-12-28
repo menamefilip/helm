@@ -78,6 +78,8 @@
       display: flex;
       flex-direction: column;
       gap: 18px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
 
     /* --- Logo a názov aplikácie --- */
@@ -245,6 +247,11 @@
     .search-hit .hit-path { color: var(--blue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .search-hit .hit-line { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .search-empty { color: var(--muted); font-size: 11px; padding: 6px; }
+    .git-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .git-actions[hidden] { display: none; }
+    .git-action-status { font-size: 10px; color: var(--muted); overflow-wrap: anywhere; }
+    .git-action-status.is-ok { color: var(--green); }
+    .git-action-status.is-error { color: #ff8b94; }
     .git-chip {
       display: inline-block;
       max-width: 100%;
@@ -278,7 +285,15 @@
     }
     .folder-tree span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     /* M21: live tree rows (replaces the duplicated MAP-tab file tree) */
-    .folder-tree { max-height: 220px; overflow-y: auto; }
+    .folder-tree { max-height: min(52vh, 560px); overflow-y: auto; }
+    .folder-tree-more {
+      color: var(--blue);
+      font-style: normal;
+      cursor: pointer;
+      padding: 2px 4px 2px 18px;
+      border-radius: 8px;
+    }
+    .folder-tree-more:hover { background: rgba(94,194,255,.12); }
     .folder-tree-empty { color: var(--muted); font-size: 11px; }
     .folder-tree-row {
       display: flex;

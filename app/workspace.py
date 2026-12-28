@@ -648,7 +648,7 @@ SYMBOL_INDEX_PATHS = [
 
 # Discovery rules, kept identical to scripts/generate_code_index.py so the
 # runtime and the generated doc can never disagree about what is worth indexing.
-SYMBOL_INDEX_GLOBS = ["app/*.py", "scripts/*.py", "shared-ui/*.js"]
+SYMBOL_INDEX_GLOBS = ["app/*.py", "scripts/*.py", "shared-ui/*.js", "shared-ui/ui/*.js"]
 SYMBOL_INDEX_MIN_LINES = 400
 
 

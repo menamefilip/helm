@@ -37,7 +37,7 @@ OUT = REPO / "docs" / "CODE_INDEX.md"
 MIN_LINES = 400
 
 PY_GLOBS = ["app/*.py", "scripts/*.py"]
-JS_GLOBS = ["shared-ui/*.js"]
+JS_GLOBS = ["shared-ui/*.js", "shared-ui/ui/*.js"]
 
 # JS: module-level declarations only. Indentation is the discriminator, and the
 # limit is derived from the real file, not guessed: in shared-ui/app.js (an IIFE,

@@ -337,3 +337,56 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `showBrowserNotification` — function, line 3049, span 7
 - `connectSSE` — function, line 3056, span 76
 
+## `shared-ui/ui/boot.js` — 809 lines
+
+- `hydrateState` — function, line 2, span 47
+- `selectCreatedChatLocally` — function, line 49, span 8
+- `createChatForPrompt` — function, line 57, span 31
+- `createNewChat` — function, line 88, span 11
+- `openProjectModal` — function, line 99, span 14
+- `closeProjectModal` — function, line 113, span 7
+- `createNewProject` — function, line 120, span 12
+- `showDirectoryBrowser` — function, line 132, span 9
+- `browseTo` — function, line 141, span 34
+- `browserGoUp` — function, line 175, span 10
+- `openSelectedFolder` — function, line 185, span 19
+- `deleteProject` — function, line 204, span 9
+- `deleteChat` — function, line 213, span 9
+- `hydrateWorkspaceTree` — function, line 222, span 12
+- `setProjectWorkspaceCollapsed` — function, line 234, span 10
+- `setPanelHidden` — function, line 244, span 10
+- `setAgentConsoleCollapsed` — function, line 254, span 22
+- `initLayoutControls` — function, line 276, span 200
+- `refreshModelChip` — function, line 476, span 18
+- `applyEnvBadge` — function, line 494, span 222
+- `setupNotifications` — function, line 716, span 11
+- `showBrowserNotification` — function, line 727, span 7
+- `connectSSE` — function, line 734, span 76
+
+## `shared-ui/ui/console.js` — 517 lines
+
+- `refreshLatestRun` — function, line 1, span 28
+- `renderRunEvents` — function, line 29, span 13
+- `applyConsoleMode` — function, line 42, span 19
+- `normalizeActivityTab` — function, line 61, span 4
+- `applyConsoleActivityTab` — function, line 65, span 56
+- `setConsoleActivityTab` — function, line 121, span 12
+- `renderTerminalOutput` — function, line 133, span 49
+- `setupTerminalScrollTracking` — function, line 182, span 10
+- `refreshTerminalOutput` — function, line 192, span 13
+- `syncTerminalPolling` — function, line 205, span 21
+- `terminalSessionOut` — function, line 226, span 7
+- `writeTerminalSessionLine` — function, line 233, span 7
+- `setTerminalSessionRunning` — function, line 240, span 12
+- `closeTerminalSocket` — function, line 252, span 7
+- `attachTerminalSessionEvents` — function, line 259, span 40
+- `startTerminalSession` — function, line 299, span 36
+- `stopTerminalSession` — function, line 335, span 10
+- `closeActivityDetail` — function, line 345, span 5
+- `setConsoleMode` — function, line 350, span 7
+- `renderToolbox` — function, line 357, span 51
+- `renderHeaderStatus` — function, line 408, span 19
+- `renderProgressPanel` — function, line 427, span 39
+- `renderRunCompletionCard` — function, line 466, span 18
+- `refreshDiffOutput` — function, line 484, span 34
+

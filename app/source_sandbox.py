@@ -215,9 +215,14 @@ def _source_root_sandbox_environment(
         except (OSError, RuntimeError, ValueError):
             continue
         if resolved.is_dir():
+            # .git must be WRITABLE: the field runs (27, 30) both ended with
+            # "commit neprešiel — .git read-only", forcing a manual commit by
+            # the parent session for every run. The source root itself is rw,
+            # so hiding .git rw gains nothing — it only breaks `git commit`.
+            mode = "ro" if relative == "data" else "rw"
             volumes.extend([
-                f"{resolved}:{SOURCE_ROOT_CONTAINER_PATH}/{container_relative}:ro",
-                f"{resolved}:{source_root / relative}:ro",
+                f"{resolved}:{SOURCE_ROOT_CONTAINER_PATH}/{container_relative}:{mode}",
+                f"{resolved}:{source_root / relative}:{mode}",
             ])
     volumes.extend([
         f"{artifact_root}:{SOURCE_ROOT_ARTIFACT_CONTAINER_PATH}:rw",

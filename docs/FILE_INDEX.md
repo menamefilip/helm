@@ -1,6 +1,6 @@
 # FILE_INDEX
 
-Generated: 2026-12-28 21:12:00
+Generated: 2026-12-28 21:30:01
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -42,7 +42,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `HELM_ROADMAP.md` — 12 lines; 595 bytes
 - `README.md` — 69 lines; 3000 bytes; notes: database-related
 - `docs/ARCHITECTURE.md` — 37 lines; 1679 bytes; notes: database-related
-- `docs/CODE_INDEX.md` — 340 lines; 16762 bytes
+- `docs/CODE_INDEX.md` — 393 lines; 19420 bytes
 - `docs/DEV_LIVE_SPLIT.md` — 67 lines; 3612 bytes; notes: database-related
 - `docs/DEV_VERIFICATION_WORKFLOW.md` — 54 lines; 3166 bytes
 - `docs/HELM_GLOSSARY.md` — 37 lines; 3449 bytes; notes: database-related
@@ -52,7 +52,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `docs/M13-light-brief.md` — 278 lines; 7298 bytes
 - `docs/SECURITY.md` — 22 lines; 1523 bytes
 - `docs/TOKEN_USAGE_OPTIMIZATION.md` — 67 lines; 3533 bytes
-- `docs/UI_INDEX.md` — 103 lines; 4736 bytes
+- `docs/UI_INDEX.md` — 66 lines; 3251 bytes
 - `docs/agent-console-basic-expert-plan.md` — 24 lines; 1363 bytes
 - `docs/helm-live-operations-manual.md` — 242 lines; 9132 bytes; notes: database-related
 - `docs/plans/2026-06-03-backend-mvp.md` — 41 lines; 1342 bytes; notes: database-related
@@ -183,16 +183,16 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `app/payloads.py` — 325 lines; 13434 bytes; symbols: def _metadata_dict, def _everyday_item_to_dict, def _project_goal_to_dict, def _daily_plan_item_to_dict, def _daily_plan_payload, def _everyday_payload, def _telegram_inbox_to_dict, def _telegram_outbox_to_dict, def _telegram_sync_payload, def _memory_item_to_dict, def _team_workflow_step_to_dict, def _team_workflow_to_dict
 - `app/runtime_bridge.py` — 1181 lines; 46349 bytes; symbols: def _register_active_process, def runtime_process_pid, def _pid_alive, def _unregister_active_process, def _kill_process_group, def stop_run_process, def _record_run_event, def _seconds_from_now_iso, def _matched_token_pattern, def _is_token_exhaustion_error, def _run_source_root, def _get_token_refresh_seconds; notes: database-related
 - `app/schemas.py` — 435 lines; 15375 bytes; symbols: def _not_blank, class MessageCreate, class ChatCreate, class ProjectCreate, class ProjectOpen, class ProjectSourceRootUpdate, class ProjectContextUpdate, class GoalVisionCreate, class GoalVisionUpdate, class SettingsUpdate, class ProjectGoalCreate, class ProjectGoalUpdate
-- `app/source_sandbox.py` — 260 lines; 11440 bytes; symbols: def _validate_source_root, def _source_root_runtime_command, def _source_root_profile_config_path, def _set_profile_terminal_config_values, def _restore_profile_config, def heal_source_root_sandbox_profile, def sandbox_ready_with_heal, def _source_root_terminal_config, def _source_root_sandbox_is_ready, def _validate_run_artifact_root, def _source_root_sandbox_environment
+- `app/source_sandbox.py` — 265 lines; 11819 bytes; symbols: def _validate_source_root, def _source_root_runtime_command, def _source_root_profile_config_path, def _set_profile_terminal_config_values, def _restore_profile_config, def heal_source_root_sandbox_profile, def sandbox_ready_with_heal, def _source_root_terminal_config, def _source_root_sandbox_is_ready, def _validate_run_artifact_root, def _source_root_sandbox_environment
 - `app/sse.py` — 97 lines; 3286 bytes; symbols: class SSEBroadcaster
 - `app/terminal_session.py` — 280 lines; 9827 bytes; symbols: class TerminalSession, class TerminalSessionManager
-- `app/workspace.py` — 1069 lines; 49151 bytes; symbols: def bootstrap_workspace, def ensure_file, def workspace_tree, def create_project_workspace, def render_recent_run_summaries, def render_chat_history, def _trim_to_budget, def create_run_artifacts, def _stem_hits, def _normalise_words, def classify_context_tier, def project_docs_fallback_root
+- `app/workspace.py` — 1069 lines; 49172 bytes; symbols: def bootstrap_workspace, def ensure_file, def workspace_tree, def create_project_workspace, def render_recent_run_summaries, def render_chat_history, def _trim_to_budget, def create_run_artifacts, def _stem_hits, def _normalise_words, def classify_context_tier, def project_docs_fallback_root
 - `scripts/backfill_tool_harvest.py` — 165 lines; 5989 bytes; symbols: def _tool_count, def _has_summary, def _stdout_for, def main
 - `scripts/backup_sqlite_db.py` — 67 lines; 2128 bytes; symbols: def backup_database, def main; notes: database-related
 - `scripts/build_app_js.py` — 68 lines; 2123 bytes; symbols: def concatenated_text, def main
 - `scripts/demo_symbol_index_savings.py` — 116 lines; 3958 bytes; symbols: def main; notes: database-related
 - `scripts/diagnose_symbol_index.py` — 138 lines; 4889 bytes; symbols: def main; notes: database-related
-- `scripts/generate_code_index.py` — 171 lines; 6531 bytes; symbols: def js_symbol_name, def python_symbols, def js_symbols, def collect, def render, def main
+- `scripts/generate_code_index.py` — 171 lines; 6552 bytes; symbols: def js_symbol_name, def python_symbols, def js_symbols, def collect, def render, def main
 - `scripts/helm_doc_refresh.py` — 274 lines; 10630 bytes; symbols: def file_hash, def normalized_content_hash, def run, def regenerate_code_index, def regenerate_project_index, def sync_bob_share, def sync_roadmap_state, def check_roadmap_staleness, def main
 - `scripts/helm_snapshot.py` — 123 lines; 4487 bytes; symbols: def safe_label, def sha256, def should_skip, def copy_path, def source_relative, def create_snapshot, def main
 - `scripts/measure_symbol_index.py` — 156 lines; 5256 bytes; symbols: def chars, def main; notes: database-related
@@ -252,6 +252,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `tests/test_terminal_panel.py` — 105 lines; 4889 bytes; symbols: def _run, class TestTerminalEndpoint, class TestTerminalUiWiring; notes: calls API endpoints
 - `tests/test_terminal_sessions.py` — 101 lines; 3752 bytes; symbols: def _project_with_source_root, def test_terminal_is_blocked_without_source_root, def test_terminal_is_blocked_until_sandbox_verified, def test_session_runs_commands_and_snapshots_output, def test_stop_unknown_session_is_404, def test_manager_ring_buffer_drops_oldest_bytes; notes: calls API endpoints
 - `tests/test_tool_harvest_fix.py` — 145 lines; 7275 bytes; symbols: def _make_realistic_state_db, def _tool_events, class TestRoleToolRowsAreHarvested, class TestBackfillDryRunSafety; tables: messages, sessions; notes: database-related, calls API endpoints
+- `tests/test_ui_index_truth.py` — 62 lines; 2622 bytes; symbols: def _ui_sources, def test_ui_index_exists, def test_ui_index_function_symbols_exist, def test_ui_index_does_not_point_at_generated_bundle, def test_ui_index_module_map_covers_every_ui_file
 - `tests/test_undo_binary.py` — 56 lines; 1930 bytes; symbols: def _git, def _init_repo, def test_undo_reverts_binary_and_text_changes, def test_undo_without_changes_reports_failure_not_crash
 - `tests/test_undo_safety_guard.py` — 45 lines; 2096 bytes; symbols: def test_undo_refused_when_commits_landed_after_run; notes: calls API endpoints
 - `tests/test_verify_dev_http.py` — 45 lines; 1331 bytes; symbols: def test_http_get_rejects_redirect_without_contacting_target, def test_smoke_base_url_rejects_non_dev_origin

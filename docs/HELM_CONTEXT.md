@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-12-28 21:12:00
+Generated: 2026-12-28 21:30:01
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -18,7 +18,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Detected Shape
 
-- Scanned files: 222
+- Scanned files: 223
 - API routes detected: 96
 - Frontend fetch calls detected: 221
 - DB/table hints detected: 29

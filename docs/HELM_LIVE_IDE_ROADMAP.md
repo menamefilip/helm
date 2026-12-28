@@ -375,6 +375,29 @@ run-loop 201 with runtime started, stop → 202 cancelled, profile stays
 ready. The same "killed worker skips its finally" class applies to any
 restore-on-exit logic — prefer a self-healing check at the gate.
 
+**G14. Run-30 field audit (2026-12-28 20:35) — FIXED 2026-12-28.**
+Second field run: "vymaz všetky modré nápisy pod Agent Console". Finished
+clean in 3m39s (5.5x faster than run 27's 19m48s after G12). Audit found:
+1. **stop killed the SERVICE** — `Popen` without `start_new_session` put
+ the runtime in uvicorn's process group; stop's `killpg` SIGTERMed the
+ group, uvicorn died at 20:19:00 (1s after the stop click), shutdown
+ hung 90s on open connections, systemd restarted at 20:20:35 — that is
+ why Filip's page froze and needed a reload. Fixed: own session at
+ spawn + own-group guard in both kill paths (`b7f615e`).
+2. **UI_INDEX.md lied** — pointed at the generated `app.js` and 6
+ functions deleted in M26; the run spent 26 list-directory calls
+ hunting dead owners. Rewritten as a true `ui/*.js` module map;
+ `test_ui_index_truth.py` pins symbol existence (`5d5d6df`).
+3. **`.git` mounted ro** — both field runs ended "commit neprešiel" and
+ needed a manual parent commit. Now mounted rw.
+4. **`--reload` watched the whole repo** — agent test edits bounced the
+ dev server twice mid-session (20:38, 20:49). Unit narrowed to
+ `--reload-dir <repo>/app`.
+Still open: the agent's commit attempt fails AFTER tests pass if its own
+prompt says so — consider auto-commit in the run contract (Filip's
+approval needed); `ui/*.js` below 400 lines stay out of the symbol
+index (only boot.js/console.js qualify).
+
 ### Milestone: "Skutočné používanie" (M-P1)
 
 Goal: a full human coding session happens inside Helm without opening VS

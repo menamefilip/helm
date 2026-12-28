@@ -283,9 +283,14 @@ in-app surface — it bounces to VS Code at every step.
 tab. Tree file click opens it read-only; VS Code link moved into the
 viewer toolbar as an escape hatch. M2 flips `readOnly` off + save.
 
-**G2. No file editing.** No save endpoint, no editor. The `+` composer
-intake is one-way (file → prompt text). *Needs: `PUT` save + dirty-state
-guard. Editing can stay VS Code's job for M1 if G1 ships as read-only.*
+**G2. No file editing.** DONE 2026-12-28: `PUT /api/files/content`
+saves with the same gate as the read endpoint plus a mtime conflict
+_guard_ — 409 + no overwrite when the file changed on disk since it
+was opened (atomic tmp-file replace, 5 tests). Monaco flips editable:
+Ctrl+S or the Save button, dirty/saved/error badge states, git chip
+refreshes after save. Note: mtime travels as a STRING because nanosec
+mtimes exceed JS JSON.parse int64 precision — returning an int makes
+every save silently 409.
 
 **G3. Run results are buried.** DONE 2026-12-28: the console PROGRESS
 box now renders a first-class completion card for finished runs —
@@ -338,7 +343,8 @@ Ordered list — each item is its own slice with tests:
 3. **G4 git chip** — branch + dirty state on tree root.
 4. **G5 search** — rg-backed endpoint + results → viewer.
 5. **G6 model chip** — provider/model in console subline.
-6. **G2 editor (M2)** — save endpoint + minimal editor; VS Code link
+6. **G2 editor** — DONE 2026-12-28 (pulled forward from M2): save
+   endpoint + conflict guard, Monaco editable, Ctrl+S. VS Code link
    stays as an alternative, not the only path.
 
 Exit criteria (definition of done for M-P1): open repo, read any file,

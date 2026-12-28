@@ -5,7 +5,58 @@
 const MONACO_VENDOR_BASE = '/vendor/monaco';
 let monacoLoaderPromise = null;
 let fileViewerEditor = null;
-let fileViewerState = { path: null, root: null, dirty: false };
+let fileViewerState = { projectId: null, path: null, root: null, mtime: null, dirty: false };
+let fileViewerSaveHandler = null;
+
+function fileViewerSetStatus(text, kind) {
+  const badge = document.querySelector('[data-file-viewer-badge]');
+  if (!badge) return;
+  badge.textContent = text;
+  badge.classList.toggle('is-dirty', kind === 'dirty');
+  badge.classList.toggle('is-saved', kind === 'saved');
+  badge.classList.toggle('is-error', kind === 'error');
+}
+
+// M-P1 G2: Ctrl+S / save button. Conflict guard: base_mtime from the open.
+async function saveOpenFile() {
+  const state = fileViewerState;
+  if (!state.path || !state.projectId || !fileViewerEditor) return;
+  const saveBtn = document.querySelector('[data-file-viewer-save]');
+  if (saveBtn) saveBtn.disabled = true;
+  fileViewerSetStatus('ukladám…', 'dirty');
+  try {
+    const resp = await fetch('/api/files/content', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        project_id: state.projectId,
+        path: state.path,
+        content: fileViewerEditor.getValue(),
+        base_mtime: state.mtime,
+      }),
+    });
+    if (resp.status === 409) {
+      fileViewerSetStatus('zmenené na disku! (načítať znova)', 'error');
+      return;
+    }
+    if (!resp.ok) {
+      const detail = await resp.json().catch(() => ({}));
+      fileViewerSetStatus(`chyba ${resp.status}`, 'error');
+      console.error('save failed', detail);
+      return;
+    }
+    const body = await resp.json();
+    state.mtime = body.mtime_ns;
+    state.dirty = false;
+    fileViewerSetStatus('uložené', 'saved');
+    setTimeout(() => { if (!fileViewerState.dirty) fileViewerSetStatus('read-write', ''); }, 2500);
+    refreshGitChip(state.projectId);
+  } catch (error) {
+    fileViewerSetStatus('chyba siete', 'error');
+  } finally {
+    if (saveBtn) saveBtn.disabled = false;
+  }
+}
 
 function ensureMonacoLoaded() {
   if (monacoLoaderPromise) return monacoLoaderPromise;
@@ -64,7 +115,7 @@ function openFileInViewer(relativePath, projectId, rootPath) {
           fileViewerEditor = monaco.editor.create(mount, {
             value: data.content,
             language: monacoLanguageForPath(relativePath),
-            readOnly: true,             // M2: flip to editable + save
+            readOnly: false,            // M2/G2: editable with Ctrl+S save
             automaticLayout: true,
             minimap: { enabled: false },
             fontSize: 13,
@@ -74,7 +125,23 @@ function openFileInViewer(relativePath, projectId, rootPath) {
             wordWrap: 'off',
             padding: { top: 8, bottom: 8 },
           });
-          fileViewerState = { path: relativePath, root: data.root, dirty: false };
+          fileViewerState = {
+            projectId: projectId,
+            path: relativePath,
+            root: data.root,
+            mtime: data.mtime_ns,
+            dirty: false,
+          };
+          fileViewerSetStatus('read-write', '');
+          if (fileViewerSaveHandler) fileViewerSaveHandler.dispose();
+          fileViewerSaveHandler = fileViewerEditor.onDidChangeModelContent(() => {
+            fileViewerState.dirty = true;
+            fileViewerSetStatus('neuložené zmeny', 'dirty');
+          });
+          // Ctrl+S / Cmd+S saves the open file
+          fileViewerEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
+            saveOpenFile();
+          });
         })
         .catch(error => {
           mount.textContent = `Editor sa nenačítal: ${error.message || error}`;

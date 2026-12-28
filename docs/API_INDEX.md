@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-12-28 07:49:46
+Generated: 2026-12-28 09:57:35
 Project: HELM
 
 ## Backend Routes Detected
@@ -51,6 +51,7 @@ Project: HELM
 - `GET /api/files/content` — defined in `app/routes/projects.py`
 - `GET /api/files/git-status` — defined in `app/routes/projects.py`
 - `GET /api/files/search` — defined in `app/routes/projects.py`
+- `PUT /api/files/content` — defined in `app/routes/projects.py`
 - `POST /api/projects/{project_id}/files` — defined in `app/routes/projects.py`
 - `PUT /api/projects/{project_id}/stage-defaults/{stage}` — defined in `app/routes/projects.py`
 - `GET /api/workspace/tree` — defined in `app/routes/projects.py`
@@ -179,6 +180,7 @@ Project: HELM
 - `/api/team-workflows/{workflow_id}/steps/{step_id}/spawn` — called from `app/routes/workflows.py`
 - `/api/context/classify` — called from `shared-ui/app.js`
 - `/api/events/stream` — called from `shared-ui/app.js`
+- `/api/files/content` — called from `shared-ui/app.js`
 - `/api/projects` — called from `shared-ui/app.js`
 - `/api/projects/open` — called from `shared-ui/app.js`
 - `/api/runtime/model` — called from `shared-ui/app.js`
@@ -196,6 +198,7 @@ Project: HELM
 - `/api/context/classify` — called from `shared-ui/ui/composer.js`
 - `/api/telegram/inbox` — called from `shared-ui/ui/everyday.js`
 - `/api/telegram/sync` — called from `shared-ui/ui/everyday.js`
+- `/api/files/content` — called from `shared-ui/ui/fileviewer.js`
 - `/api/settings` — called from `shared-ui/ui/settings.js`
 - `/api/projects` — called from `tests/conftest.py`
 - `/api/runs/{run_id}/stages` — called from `tests/conftest.py`
@@ -283,6 +286,8 @@ Project: HELM
 - `/api/chats/{chat_id}/runs` — called from `tests/test_context_tiers.py`
 - `/api/context/classify` — called from `tests/test_context_tiers.py`
 - `/api/context/tier-stats` — called from `tests/test_context_tiers.py`
+- `/api/files/content` — called from `tests/test_file_save.py`
+- `/api/state` — called from `tests/test_file_save.py`
 - `/api/files/search` — called from `tests/test_file_search.py`
 - `/api/state` — called from `tests/test_file_search.py`
 - `/api/files/content` — called from `tests/test_file_viewer.py`

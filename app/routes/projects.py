@@ -420,10 +420,14 @@ def read_file_content(project_id: int, path: str, request: Request = None):
         text = raw.decode("utf-8")
     except UnicodeDecodeError:
         raise HTTPException(status_code=415, detail="File is not valid UTF-8 text")
+    stat = candidate.stat()
     return {
         "path": str(relative_path),
         "root": str(root),
-        "size": candidate.stat().st_size,
+        "size": stat.st_size,
+        # string: nanosecond mtime exceeds JS Number precision (2^53),
+        # JSON.parse would silently round it and every save would 409.
+        "mtime_ns": str(stat.st_mtime_ns),
         "content": text,
     }
 
@@ -496,6 +500,62 @@ def search_files(project_id: int, q: str, limit: int = 50, request: Request = No
             break
     return {"root": str(root), "query": q, "results": results,
             "truncated": len(results) >= limit}
+
+
+@router.put("/api/files/content")
+def write_file_content(body: dict, request: Request = None):
+    # M-P1 G2: save an edited file. Same gating as the read endpoint, plus a
+    # mtime conflict guard: if the file changed since the reader loaded it
+    # (409 + current mtime), we never silently overwrite foreign edits.
+    project_id = int(body.get("project_id") or 0)
+    path = str(body.get("path") or "")
+    content = body.get("content")
+    if not isinstance(content, str):
+        raise HTTPException(status_code=400, detail="Missing content")
+    with _conn(request) as conn:
+        project = _require_project(conn, project_id)
+        source_root = str(project.get("source_root") or "").strip()
+        if source_root:
+            root = _validate_source_root(source_root, request.app.state.allowed_source_roots)
+        elif project.get("root_path"):
+            root = Path(project["root_path"]).expanduser().resolve()
+        else:
+            root = Path(request.app.state.workspace_root).resolve()
+    if not path.strip():
+        raise HTTPException(status_code=400, detail="Missing path")
+    relative_path = Path(path.strip())
+    if relative_path.is_absolute() or ".." in relative_path.parts:
+        raise HTTPException(status_code=400, detail="Path escapes workspace root")
+    candidate = (root / relative_path).resolve()
+    try:
+        candidate.relative_to(root)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Path escapes workspace root")
+    if not candidate.exists() or not candidate.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+    if len(content.encode("utf-8")) > 1_000_000:
+        raise HTTPException(status_code=413, detail="Content larger than 1 MB")
+    base_mtime = body.get("base_mtime")
+    if base_mtime is not None:
+        current = candidate.stat().st_mtime_ns
+        try:
+            base_mtime = int(base_mtime)
+        except (TypeError, ValueError):
+            base_mtime = None
+        if base_mtime is not None and base_mtime != current:
+            raise HTTPException(
+                status_code=409,
+                detail="File changed on disk since it was opened",
+            )
+    tmp = candidate.with_name(candidate.name + ".helm-tmp")
+    try:
+        tmp.write_text(content, encoding="utf-8")
+        tmp.replace(candidate)
+    except OSError as exc:
+        tmp.unlink(missing_ok=True)
+        raise HTTPException(status_code=500, detail=f"Write failed: {exc}")
+    stat = candidate.stat()
+    return {"path": str(relative_path), "size": stat.st_size, "mtime_ns": str(stat.st_mtime_ns)}
 
 
 @router.post("/api/projects/{project_id}/files", status_code=201)

@@ -1267,6 +1267,9 @@
       border-radius: 999px;
       padding: 3px 8px;
     }
+    .file-viewer-badge.is-dirty { color: #f4d35e; border-color: rgba(244,211,94,.5); }
+    .file-viewer-badge.is-saved { color: var(--green); border-color: rgba(120,230,150,.5); }
+    .file-viewer-badge.is-error { color: #ff8b94; border-color: rgba(255,139,148,.55); }
     .file-viewer-mount {
       flex: 1 1 auto;
       min-height: 0;

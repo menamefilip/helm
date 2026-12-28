@@ -474,16 +474,20 @@
   }
 
   async function refreshModelChip() {
-    const chip = document.querySelector('[data-status-model]');
-    if (!chip) return;
+    // Chip lives in the console strip AND the full-width status bar.
+    const chips = document.querySelectorAll('[data-status-model]');
+    if (!chips.length) return;
     try {
       const data = await apiFetch('/api/runtime/model');
-      if (!data || data.available !== true) { chip.hidden = true; return; }
-      chip.hidden = false;
-      chip.textContent = `${data.model}`.slice(0, 40);
-      chip.title = `Model: ${data.model} · Provider: ${data.provider}`;
+      const ok = data && data.available === true;
+      chips.forEach(chip => {
+        if (!ok) { chip.hidden = true; return; }
+        chip.hidden = false;
+        chip.textContent = `${data.model}`.slice(0, 40);
+        chip.title = `Model: ${data.model} · Provider: ${data.provider}`;
+      });
     } catch (_) {
-      chip.hidden = true;
+      chips.forEach(chip => { chip.hidden = true; });
     }
   }
 

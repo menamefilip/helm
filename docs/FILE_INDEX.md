@@ -1,6 +1,6 @@
 # FILE_INDEX
 
-Generated: 2026-12-28 17:27:40
+Generated: 2026-12-28 18:35:26
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -46,7 +46,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `docs/DEV_LIVE_SPLIT.md` — 67 lines; 3612 bytes; notes: database-related
 - `docs/DEV_VERIFICATION_WORKFLOW.md` — 54 lines; 3166 bytes
 - `docs/HELM_GLOSSARY.md` — 37 lines; 3449 bytes; notes: database-related
-- `docs/HELM_LIVE_IDE_ROADMAP.md` — 383 lines; 31367 bytes; notes: database-related
+- `docs/HELM_LIVE_IDE_ROADMAP.md` — 390 lines; 31891 bytes; notes: database-related
 - `docs/HELM_TASK_LEDGER_TEMPLATE.md` — 49 lines; 1339 bytes
 - `docs/M10-M15-plan.md` — 282 lines; 10619 bytes
 - `docs/M13-light-brief.md` — 278 lines; 7298 bytes
@@ -63,11 +63,11 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 ## frontend/ui
 
 - `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — 24 lines; 1240 bytes
-- `/home/filip/ObsidianVault/helm/ui/index.html` — 337 lines; 19617 bytes
-- `shared-ui/app.js` — 3118 lines; 144935 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
-- `shared-ui/index.html` — 337 lines; 19617 bytes
-- `shared-ui/styles.css` — 2680 lines; 85909 bytes; notes: large-file: read by symbol/section/chunk, not whole
-- `shared-ui/ui/boot.js` — 806 lines; 37622 bytes; notes: calls API endpoints
+- `/home/filip/ObsidianVault/helm/ui/index.html` — 355 lines; 20575 bytes
+- `shared-ui/app.js` — 3136 lines; 145702 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/index.html` — 355 lines; 20575 bytes
+- `shared-ui/styles.css` — 2751 lines; 88421 bytes; notes: large-file: read by symbol/section/chunk, not whole
+- `shared-ui/ui/boot.js` — 810 lines; 37801 bytes; notes: calls API endpoints
 - `shared-ui/ui/chat.js` — 247 lines; 9625 bytes
 - `shared-ui/ui/composer.js` — 149 lines; 6499 bytes; notes: calls API endpoints
 - `shared-ui/ui/console.js` — 520 lines; 25208 bytes
@@ -77,7 +77,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `shared-ui/ui/projects.js` — 184 lines; 8162 bytes
 - `shared-ui/ui/settings.js` — 41 lines; 1354 bytes; notes: calls API endpoints
 - `shared-ui/ui/state.js` — 89 lines; 4840 bytes
-- `shared-ui/ui/tree.js` — 381 lines; 16117 bytes; notes: calls API endpoints
+- `shared-ui/ui/tree.js` — 395 lines; 16705 bytes; notes: calls API endpoints
 - `shared-ui/ui/view.js` — 88 lines; 3833 bytes
 - `shared-ui/ui/workspace.js` — 114 lines; 5330 bytes
 - `shared-ui/vendor/monaco/base/worker/workerMain.js` — 24 lines; 376515 bytes; notes: large-file: read by symbol/section/chunk, not whole
@@ -203,8 +203,9 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 
 ## tests
 
+- `moje testy/testdiff.py` — 1 lines; 5 bytes
 - `scripts/test.sh` — 7 lines; 173 bytes
-- `test-diff.txt` — 1 lines; 21 bytes
+- `test-diff.txt` — 1 lines; 30 bytes
 - `tests/conftest.py` — 94 lines; 3658 bytes; symbols: def make_client, def wait_for_run_status, def _any_project, def _make_runtime_state_db; tables: messages, sessions; notes: database-related, calls API endpoints
 - `tests/test_api_auto_summary.py` — 169 lines; 7869 bytes; symbols: def test_summary_generated_automatically_on_runtime_success, def test_auto_summary_is_idempotent_and_does_not_clobber_manual, def test_no_auto_summary_on_failed_run, def test_no_auto_summary_when_runtime_never_started, def test_auto_summary_changes_omits_files_without_a_run_baseline, def test_auto_summary_extracts_test_results; notes: calls API endpoints
 - `tests/test_api_context_packet.py` — 140 lines; 6296 bytes; symbols: def test_context_packet_minimal_chat_has_deterministic_sections, def test_context_packet_includes_goal_hierarchy_and_daily_focus, def test_context_packet_includes_recent_messages_runs_and_excludes_artifact_contents, def test_context_packet_respects_max_chars_and_invalid_chat_returns_404, def test_context_packet_include_flags_and_invalid_date; notes: calls API endpoints

@@ -361,7 +361,14 @@ Ordered list — each item is its own slice with tests:
    (VS Code style). Toggle = SHELL button or Ctrl+`, close ✕ keeps the
    session running, state persists in localStorage. The center pane
    lost its shell stage view; `setWorkspaceView` whitelist no longer
-   contains `shell`.
+   contains `shell`. Follow-up (same day): composer moved INSIDE the
+   CHAT view (not permanently below), and a full-width status bar
+   spans all three panels at the very bottom (Shell/Chat/Map icons +
+   model chip + branch). The shell panel docks between the composer
+   and the status bar. Narrow-center pitfall: fixed-height input row +
+   hardcoded 132px context pill squeezed the textarea to 84px, wrapped
+   the placeholder and overflowed — fixed with flex-wrap bar,
+   `flex-basis 180px` textarea, shrinkable pill, `min-height` row.
 8. **Tree file ops** — DONE 2026-12-28 (field request): `POST
    /api/files/ops` (create_file / create_dir / delete) with the same
    source-root + escape gating as the viewer (4 tests: traversal,

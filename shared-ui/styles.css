@@ -48,9 +48,63 @@
         minmax(500px, 1fr) /* ← stredný panel (hlavný chat) */
         8px            /* ← VS Code resize handle */
         var(--right-panel-width); /* ← nastaviteľný PRAVÝ panel */
+      grid-template-rows: minmax(0, 1fr) auto; /* panely + spodný status bar */
       gap: 12px;
       padding: 14px;
     }
+
+    /* --- Spodný status bar: plná šírka aplikácie (cez padding .app) --- */
+    .status-bar {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 30px;
+      margin: 0 -14px -14px; /* full-bleed naprieč všetkými panelmi */
+      padding: 0 12px;
+      border-top: 1px solid rgba(255,255,255,.07);
+      background: rgba(7,11,18,.72);
+      font-size: 11px;
+      color: var(--muted);
+      z-index: 3;
+    }
+    .status-bar-left, .status-bar-right { display: flex; align-items: center; gap: 4px; min-width: 0; }
+    .status-bar-right { gap: 8px; }
+    .status-icon {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 24px;
+      padding: 0 9px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 999px;
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .status-icon:hover { color: var(--text); background: rgba(255,255,255,.07); }
+    .status-icon:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+    .status-icon.active {
+      color: var(--blue);
+      border-color: rgba(94,194,255,.45);
+      background: rgba(94,194,255,.12);
+    }
+    .status-bar-chip {
+      padding: 2px 8px;
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 999px;
+      font-size: 10px;
+      color: var(--dim);
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .status-bar-chip[hidden] { display: none; }
     .app.console-collapsed {
       grid-template-columns: var(--left-panel-width) 8px minmax(500px, 1fr) 8px 0;
     }
@@ -356,7 +410,7 @@
     .main {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto minmax(0, 1fr) auto auto;
+      grid-template-rows: auto minmax(0, 1fr) auto;
       min-width: 0;
       min-height: 0;
     }
@@ -1127,10 +1181,16 @@
       position: relative;
       z-index: 2;
     }
+    /* Composer je vnútri .stage (má vlastný padding) — inak sa bar zdvojí
+       a textarea sa scvrkne na min-content (21px) a wrapne cez okno. */
+    .stage-view[data-view="chat"] .composer {
+      margin: auto -24px -18px;
+      width: auto;
+    }
     .input-bar {
       width: 100%;
       min-width: 0;
-      height: 56px;
+      min-height: 56px;
       border-radius: 10px;
       border: 1px solid rgba(255,255,255,.18);
       border-left: 3px solid var(--blue);
@@ -1138,7 +1198,11 @@
       display: flex;
       align-items: center;
       gap: 12px;
-      padding: 0 12px 0 14px;
+      row-gap: 8px;
+      /* na úzkom strede sa riadok zlomí skôr, ako sa input stlačí na 80px
+         a placeholder wrapne cez fixnú výšku baru */
+      flex-wrap: wrap;
+      padding: 6px 12px 6px 14px;
       box-shadow: none;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
@@ -1418,7 +1482,8 @@
       border: 0;
       outline: 0;
       background: transparent;
-      min-width: 0;
+      flex: 1 1 180px;
+      min-width: 180px;
       color: var(--text);
       resize: none;
       overflow-y: auto;
@@ -1429,12 +1494,15 @@
       padding: 8px 0;
     }
     textarea.placeholder::placeholder { color: #708099; }
+    /* keď sa riadok zlomí (úzky stred), tier+send ostávaju vpravo */
+    .input-bar .tier-badge { margin-left: auto; }
     .chat-row.active { background: rgba(94,194,255,.10); color: var(--text); }
     .context-inline {
       display: flex;
       align-items: center;
       gap: 8px;
-      min-width: 132px;
+      min-width: 0;
+      flex-shrink: 1;
       color: #c9d5e8;
       font-size: 11px;
       font-weight: 800;
@@ -2307,6 +2375,7 @@
       }
       .left { grid-area: left; }
       .main { grid-area: main; min-width: 0; }
+      .status-bar { grid-row: 3; grid-column: 1 / -1; }
       .console-resizer, .left-resizer { display: none; }
       .right { grid-area: right; min-height: 420px; }
       .timeline { max-height: 360px; }
@@ -2335,9 +2404,11 @@
       .everyday-grid { grid-template-columns: 1fr; }
       .workspace-grid { grid-template-columns: 1fr; }
       .stage { padding: 18px 14px; }
+      .stage-view[data-view="chat"] .composer { margin: auto -14px -18px; }
       .avatar { width: min(260px, 74vw); height: min(260px, 74vw); }
       .run-panel { width: 100%; max-height: none; }
       .composer { padding: 12px; }
+      .status-bar { margin: 0 -8px -8px; }
       .input-bar { height: auto; min-height: 58px; flex-wrap: wrap; padding: 10px; }
       input.placeholder { flex-basis: 100%; order: -1; }
       .timeline { max-height: none; overflow: visible; }

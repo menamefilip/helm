@@ -1801,7 +1801,15 @@
     try {
       const data = await apiFetch(`/api/files/git-status?project_id=${encodeURIComponent(projectId)}`);
       if (requestId !== gitChipRequestId) return;
-      if (!data || data.available !== true) { chip.hidden = true; hideGitActions(); return; }
+      if (!data || data.available !== true) {
+        chip.hidden = true;
+        hideGitActions();
+        const barBranchOff = document.querySelector('[data-status-branch]');
+        if (barBranchOff) barBranchOff.hidden = true;
+        return;
+      }
+      const barBranchOn = document.querySelector('[data-status-branch]');
+      if (barBranchOn) barBranchOn.hidden = false;
       const dirty = Number(data.modified) + Number(data.staged) + Number(data.untracked);
       chip.hidden = false;
       chip.classList.toggle('is-dirty', Boolean(data.dirty));
@@ -1809,6 +1817,12 @@
         ? `⑂ ${data.branch} · ~${dirty}`
         : `⑂ ${data.branch} · clean`;
       chip.title = `branch ${data.branch} · modified ${data.modified} · staged ${data.staged} · untracked ${data.untracked}`;
+      // status bar branch chip mirrors the same live data (single source)
+      const barBranch = document.querySelector('[data-status-branch]');
+      if (barBranch) {
+        barBranch.textContent = `⎇ ${data.branch}`;
+        barBranch.title = `branch ${data.branch} · ~${dirty} zmien`;
+      }
       // Push/Revert only matter while there is something to act on.
       const actions = document.querySelector('[data-git-actions]');
       if (actions) actions.hidden = !dirty;
@@ -2786,16 +2800,20 @@ function monacoLanguageForPath(path) {
   }
 
   async function refreshModelChip() {
-    const chip = document.querySelector('[data-status-model]');
-    if (!chip) return;
+    // Chip lives in the console strip AND the full-width status bar.
+    const chips = document.querySelectorAll('[data-status-model]');
+    if (!chips.length) return;
     try {
       const data = await apiFetch('/api/runtime/model');
-      if (!data || data.available !== true) { chip.hidden = true; return; }
-      chip.hidden = false;
-      chip.textContent = `${data.model}`.slice(0, 40);
-      chip.title = `Model: ${data.model} · Provider: ${data.provider}`;
+      const ok = data && data.available === true;
+      chips.forEach(chip => {
+        if (!ok) { chip.hidden = true; return; }
+        chip.hidden = false;
+        chip.textContent = `${data.model}`.slice(0, 40);
+        chip.title = `Model: ${data.model} · Provider: ${data.provider}`;
+      });
     } catch (_) {
-      chip.hidden = true;
+      chips.forEach(chip => { chip.hidden = true; });
     }
   }
 

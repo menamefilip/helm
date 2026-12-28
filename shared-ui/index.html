@@ -102,7 +102,6 @@
         <button class="workspace-tab" data-workspace-tab="quest" type="button">QUEST</button>
         <button class="workspace-tab" data-workspace-tab="map" type="button">MAP</button>
         <button class="workspace-tab active" data-workspace-tab="chat" type="button">CHAT</button>
-        <button class="workspace-tab" data-shell-toggle type="button" aria-pressed="false" title="Otvoriť/zavrieť terminál dole (VS Code panel style)">SHELL</button>
         <button class="workspace-tab" data-workspace-tab="file" type="button" hidden>FILE</button>
       </div>
 
@@ -175,6 +174,23 @@
         </div>
         <div class="chat-head" data-chat-head hidden><strong>CHAT</strong><span>BOB ONLINE</span></div>
         <div class="chat-thread" data-chat-thread hidden></div>
+
+        <!-- Input je SÚČASŤOU chatu (nie permanentne dole) -->
+        <div class="composer">
+          <div class="input-bar">
+            <button class="btn-plus" data-composer-plus type="button" title="Vložiť súbor ako text do správy" aria-label="Vložiť súbor">+</button>
+            <textarea class="placeholder" data-prompt-input placeholder="Napíš správu pre Helm..." aria-label="Napíš správu pre Helm" autocomplete="off" rows="1" disabled></textarea>
+            <span class="context-inline" data-context-inline title="Reálny context usage">
+              <span data-context-label>Context 0%</span>
+              <span class="meter"><span data-context-meter style="width:0%"></span></span>
+            </span>
+            <button class="tier-badge" data-tier-badge title="Context tier — klikni pre manuálne prepnutie">M</button>
+            <button class="btn-send" data-send-run disabled title="Odoslať správu" aria-label="Odoslať správu">
+              <svg class="send-icon send-arrow" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 19V5M12 5l-6 6M12 5l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span class="send-icon send-spinner" aria-hidden="true"></span>
+            </button>
+          </div>
+        </div>
       </div>
 
       <div class="stage-view" data-view="file">
@@ -210,23 +226,6 @@
             <input data-terminal-session-input type="text" autocomplete="off" spellcheck="false" placeholder="napíš príkaz a Enter" aria-label="Príkaz pre sandbox shell">
           </form>
         </div>
-      </div>
-    </div>
-
-    <!-- Input bar dole -->
-    <div class="composer">
-      <div class="input-bar">
-        <button class="btn-plus" data-composer-plus type="button" title="Vložiť súbor ako text do správy" aria-label="Vložiť súbor">+</button>
-        <textarea class="placeholder" data-prompt-input placeholder="Napíš správu pre Helm..." aria-label="Napíš správu pre Helm" autocomplete="off" rows="1" disabled></textarea>
-        <span class="context-inline" data-context-inline title="Reálny context usage">
-          <span data-context-label>Context 0%</span>
-          <span class="meter"><span data-context-meter style="width:0%"></span></span>
-        </span>
-        <button class="tier-badge" data-tier-badge title="Context tier — klikni pre manuálne prepnutie">M</button>
-        <button class="btn-send" data-send-run disabled title="Odoslať správu" aria-label="Odoslať správu">
-          <svg class="send-icon send-arrow" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M12 19V5M12 5l-6 6M12 5l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span class="send-icon send-spinner" aria-hidden="true"></span>
-        </button>
       </div>
     </div>
 
@@ -283,6 +282,25 @@
     </div>
 
   </aside>
+
+  <!-- Spodný status bar — plná šírka aplikácie, ikony cez všetky panely -->
+  <footer class="status-bar" data-status-bar>
+    <div class="status-bar-left">
+      <button class="status-icon" data-shell-toggle type="button" aria-pressed="false" title="Otvoriť/zavrieť terminál pod inputom (Ctrl+\`)">
+        <span aria-hidden="true">❯_</span><span class="status-icon-label">Shell</span>
+      </button>
+      <button class="status-icon" data-workspace-tab="chat" type="button" title="Chat">
+        <span aria-hidden="true">💬</span><span class="status-icon-label">Chat</span>
+      </button>
+      <button class="status-icon" data-workspace-tab="map" type="button" title="Map">
+        <span aria-hidden="true">🗺</span><span class="status-icon-label">Map</span>
+      </button>
+    </div>
+    <div class="status-bar-right">
+      <span class="status-bar-chip" data-status-model hidden>—</span>
+      <span class="status-bar-chip" data-status-branch title="Git vetva">⎇ main</span>
+    </div>
+  </footer>
 
 </div>
 

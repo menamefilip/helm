@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-12-28 17:27:40
+Generated: 2026-12-28 18:35:26
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -18,7 +18,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Detected Shape
 
-- Scanned files: 219
+- Scanned files: 220
 - API routes detected: 96
 - Frontend fetch calls detected: 219
 - DB/table hints detected: 29
@@ -65,11 +65,11 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `.github/workflows/ci.yml` — config; 27 lines; no special notes
 - `app/db.py` — data/schema; 461 lines; database-related
 - `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — frontend/ui; 24 lines; no special notes
-- `/home/filip/ObsidianVault/helm/ui/index.html` — frontend/ui; 337 lines; no special notes
-- `shared-ui/app.js` — frontend/ui; 3118 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
-- `shared-ui/index.html` — frontend/ui; 337 lines; no special notes
-- `shared-ui/styles.css` — frontend/ui; 2680 lines; large-file: read by symbol/section/chunk, not whole
-- `shared-ui/ui/boot.js` — frontend/ui; 806 lines; calls API endpoints
+- `/home/filip/ObsidianVault/helm/ui/index.html` — frontend/ui; 355 lines; no special notes
+- `shared-ui/app.js` — frontend/ui; 3136 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/index.html` — frontend/ui; 355 lines; no special notes
+- `shared-ui/styles.css` — frontend/ui; 2751 lines; large-file: read by symbol/section/chunk, not whole
+- `shared-ui/ui/boot.js` — frontend/ui; 810 lines; calls API endpoints
 - `shared-ui/ui/chat.js` — frontend/ui; 247 lines; no special notes
 - `shared-ui/ui/composer.js` — frontend/ui; 149 lines; calls API endpoints
 - `shared-ui/ui/console.js` — frontend/ui; 520 lines; no special notes
@@ -79,7 +79,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `shared-ui/ui/projects.js` — frontend/ui; 184 lines; no special notes
 - `shared-ui/ui/settings.js` — frontend/ui; 41 lines; calls API endpoints
 - `shared-ui/ui/state.js` — frontend/ui; 89 lines; no special notes
-- `shared-ui/ui/tree.js` — frontend/ui; 381 lines; calls API endpoints
+- `shared-ui/ui/tree.js` — frontend/ui; 395 lines; calls API endpoints
 - `shared-ui/ui/view.js` — frontend/ui; 88 lines; no special notes
 - `shared-ui/ui/workspace.js` — frontend/ui; 114 lines; no special notes
 - `shared-ui/vendor/monaco/base/worker/workerMain.js` — frontend/ui; 24 lines; large-file: read by symbol/section/chunk, not whole
@@ -131,8 +131,8 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Large / Chunk-Only Files
 
-- `shared-ui/app.js` — 144935 bytes, 3118 lines
-- `shared-ui/styles.css` — 85909 bytes, 2680 lines
+- `shared-ui/app.js` — 145702 bytes, 3136 lines
+- `shared-ui/styles.css` — 88421 bytes, 2751 lines
 - `shared-ui/vendor/monaco/base/worker/workerMain.js` — 376515 bytes, 24 lines
 - `shared-ui/vendor/monaco/editor/editor.main.css` — 131858 bytes, 8 lines
 - `shared-ui/vendor/monaco/editor/editor.main.js` — 3766654 bytes, 71 lines

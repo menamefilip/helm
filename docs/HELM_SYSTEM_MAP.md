@@ -1,6 +1,6 @@
 # HELM_SYSTEM_MAP
 
-Generated: 2026-12-28 12:52:17
+Generated: 2026-12-28 13:17:42
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 

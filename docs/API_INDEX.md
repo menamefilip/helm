@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-12-28 12:52:17
+Generated: 2026-12-28 13:17:42
 Project: HELM
 
 ## Backend Routes Detected
@@ -312,6 +312,7 @@ Project: HELM
 - `/api/terminal/sessions/nope/stop` — called from `tests/test_terminal_sessions.py`
 - `/api/chats/{chat_id}/runs` — called from `tests/test_tool_harvest_fix.py`
 - `/api/runs/{run_id}/events` — called from `tests/test_tool_harvest_fix.py`
+- `/api/state` — called from `tests/test_undo_safety_guard.py`
 
 ## Database / Table Hints
 

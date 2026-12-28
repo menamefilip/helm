@@ -2,10 +2,10 @@
   "project": "HELM",
   "root": "/home/filip/ObsidianVault/helm/dev",
   "docs_dir": "/home/filip/ObsidianVault/helm/dev/docs",
-  "generated_at": "2026-12-28 12:52:17",
-  "files_scanned": 216,
+  "generated_at": "2026-12-28 13:17:42",
+  "files_scanned": 217,
   "routes_detected": 94,
-  "fetches_detected": 210,
+  "fetches_detected": 211,
   "tables_detected": 29,
   "large_files": 5,
   "outputs": [

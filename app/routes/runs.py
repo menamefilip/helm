@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
@@ -277,6 +278,25 @@ def undo_run_changes(run_id: int, request: Request = None):
     base_commit = str(run.get("base_commit") or "").strip()
     if not base_commit or not re.fullmatch(r"[0-9a-fA-F]{7,64}", base_commit):
         raise HTTPException(status_code=409, detail="Run has no recorded base_commit; undo is unavailable")
+    # Safety: reversing `git diff base..worktree` would also revert every
+    # COMMIT made after the run (field bug 2026-12-28: ten commits were
+    # wiped from the working tree). Undo is only sound while HEAD is still
+    # the run's base — otherwise the caller should use Push/Revert instead.
+    head_check = subprocess.run(
+        ["git", "-C", str(source_root), "rev-list", "--count", f"{base_commit}..HEAD"],
+        capture_output=True, text=True, timeout=15, check=False,
+    )
+    if head_check.returncode == 0:
+        try:
+            commits_since = int((head_check.stdout or "0").strip())
+        except ValueError:
+            commits_since = 0
+        if commits_since > 0:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Undo refused: {commits_since} commit(s) were made after this run — "
+                       "reverse-apply would revert them too. Use Revert/Push instead.",
+            )
     result = _undo_run_patch(source_root, base_commit)
     if result["exit_code"] != 0:
         raise HTTPException(status_code=409, detail=f"Undo failed: {result['stderr'][:300]}")

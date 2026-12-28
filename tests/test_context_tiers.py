@@ -8,7 +8,7 @@ from app.workspace import classify_context_tier, TIER_XS, TIER_S, TIER_M, TIER_L
 
 
 class TestTierClassification:
-    @pytest.mark.parametrize("prompt", ["/clear", "/help", "/quest", "  /clear  ", "/theme dark"])
+    @pytest.mark.parametrize("prompt", ["/clear", "/help", "/tasks", "  /clear  ", "/theme dark"])
     def test_slash_commands_are_xs(self, prompt):
         assert classify_context_tier(prompt)["tier"] == TIER_XS
 

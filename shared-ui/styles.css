@@ -440,31 +440,6 @@
       direction: rtl;
       text-align: left;
     }
-    .workspace-tabs {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 6px;
-      border-radius: 16px;
-      border: 1px solid rgba(255,255,255,.08);
-      background: rgba(255,255,255,.04);
-    }
-    .workspace-tab {
-      border: 0;
-      border-radius: 12px;
-      background: transparent;
-      color: var(--muted);
-      padding: 9px 16px;
-      font-weight: 900;
-      font-size: 12px;
-      letter-spacing: .08em;
-      cursor: pointer;
-    }
-    .workspace-tab.active {
-      background: linear-gradient(135deg, var(--blue), var(--purple));
-      color: #07111e;
-    }
     .settings-gear {
       width: 44px;
       height: 44px;
@@ -577,7 +552,7 @@
       flex-direction: column;
       gap: 14px;
     }
-    .stage-view[data-view="quest"].active { overflow: auto; }
+    .stage-view[data-view="tasks"].active { overflow: auto; }
     .map-preview {
       position: relative;
       flex: 1 1 auto;
@@ -2189,13 +2164,11 @@
       background-size: 32px 32px;
     }
     body.theme-helm-rpg .theme-select option { background: #050505; }
-    body.theme-helm-rpg .workspace-tab.active,
     body.theme-helm-rpg .map-node.core {
       background: #f4d35e !important;
       color: #000 !important;
       box-shadow: none !important;
     }
-    body.theme-helm-rpg .workspace-tabs,
     body.theme-helm-rpg .settings-gear,
     body.theme-helm-rpg .folder-card,
     body.theme-helm-rpg .map-preview,
@@ -2359,7 +2332,6 @@
         grid-template-columns: minmax(0, 1fr) auto auto;
         padding: 10px 16px;
       }
-      .workspace-tabs { order: 2; }
       .settings-gear { order: 3; }
     }
 
@@ -2395,9 +2367,7 @@
       }
       .panel { border-radius: 18px; }
       .left, .right { padding: 14px; }
-      .topbar { grid-template-columns: 1fr auto; gap: 10px; }
-      .workspace-tabs { grid-column: 1 / -1; width: 100%; justify-content: space-between; }
-      .workspace-tab { flex: 1; padding: 9px 8px; }
+      .topbar { grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; }
       .modes { width: 100%; justify-content: space-between; }
       .context-pill { display: none; }
       .quick-capture { grid-template-columns: 1fr; }
@@ -2415,10 +2385,10 @@
     }
 
 /* Quest popup/window redesign only — keep Helm shell/sidebar/topbar/Agent Console unchanged. */
-.stage-view[data-view="quest"].active {
+.stage-view[data-view="tasks"].active {
   overflow: auto;
 }
-.stage-view[data-view="quest"] .quest-shell {
+.stage-view[data-view="tasks"] .quest-shell {
   width: min(720px, 100%);
   margin: 0 auto;
   flex: 1 1 auto;
@@ -2433,12 +2403,12 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--quest-accent) 18%, transparent), 0 0 36px color-mix(in srgb, var(--quest-accent) 8%, transparent);
 }
-.stage-view[data-view="quest"] .quest-progress-card {
+.stage-view[data-view="tasks"] .quest-progress-card {
   border: 1px solid var(--quest-border);
   padding: 10px;
   background: color-mix(in srgb, var(--quest-accent) 5%, var(--quest-surface));
 }
-.stage-view[data-view="quest"] .quest-progress-top {
+.stage-view[data-view="tasks"] .quest-progress-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -2447,24 +2417,24 @@
   font-weight: 900;
   margin-bottom: 10px;
 }
-.stage-view[data-view="quest"] .quest-xp-bar {
+.stage-view[data-view="tasks"] .quest-xp-bar {
   height: 14px;
   border: 1px solid var(--quest-border);
   background: var(--quest-surface);
   padding: 1px;
 }
-.stage-view[data-view="quest"] .quest-xp-bar span {
+.stage-view[data-view="tasks"] .quest-xp-bar span {
   display: block;
   height: 100%;
   width: 42%;
   background: var(--quest-accent);
 }
-.stage-view[data-view="quest"] .quest-reward-grid {
+.stage-view[data-view="tasks"] .quest-reward-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
-.stage-view[data-view="quest"] .quest-reward-card {
+.stage-view[data-view="tasks"] .quest-reward-card {
   border: 1px solid color-mix(in srgb, var(--quest-border) 72%, transparent);
   border-radius: 10px;
   background: var(--quest-surface);
@@ -2474,18 +2444,18 @@
   place-content: center;
   cursor: pointer;
 }
-body.theme-helm-rpg .stage-view[data-view="quest"] .quest-reward-card { border-radius: 0; }
-.stage-view[data-view="quest"] .quest-reward-card strong { font-size: 14px; line-height: 1; }
-.stage-view[data-view="quest"] .quest-reward-card span { color: var(--quest-muted); font-size: 12px; margin-top: 3px; }
-.stage-view[data-view="quest"] .quest-board {
+body.theme-helm-rpg .stage-view[data-view="tasks"] .quest-reward-card { border-radius: 0; }
+.stage-view[data-view="tasks"] .quest-reward-card strong { font-size: 14px; line-height: 1; }
+.stage-view[data-view="tasks"] .quest-reward-card span { color: var(--quest-muted); font-size: 12px; margin-top: 3px; }
+.stage-view[data-view="tasks"] .quest-board {
   border: 1px solid var(--quest-border);
   min-height: 0;
   background: var(--quest-surface);
   padding: 12px 10px;
   overflow: auto;
 }
-.stage-view[data-view="quest"] .quest-list { display: grid; gap: 0; }
-.stage-view[data-view="quest"] .quest-row {
+.stage-view[data-view="tasks"] .quest-list { display: grid; gap: 0; }
+.stage-view[data-view="tasks"] .quest-row {
   display: grid;
   grid-template-columns: 20px minmax(0, 1fr) auto;
   align-items: center;
@@ -2496,18 +2466,18 @@ body.theme-helm-rpg .stage-view[data-view="quest"] .quest-reward-card { border-r
   border-bottom: 1px dashed color-mix(in srgb, var(--quest-border) 34%, transparent);
   font-size: 16px;
 }
-.stage-view[data-view="quest"] .quest-check {
+.stage-view[data-view="tasks"] .quest-check {
   width: 16px;
   height: 16px;
   border: 1px solid var(--quest-accent);
   display: inline-block;
 }
-.stage-view[data-view="quest"] .quest-check.filled,
-.stage-view[data-view="quest"] .quest-row.done .quest-check { background: var(--green); border-color: var(--green); }
-.stage-view[data-view="quest"] .quest-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.stage-view[data-view="quest"] .quest-xp { color: var(--quest-accent); font-size: 12px; }
-.stage-view[data-view="quest"] .quest-row.done .quest-title { color: var(--quest-muted); text-decoration: line-through; }
-.stage-view[data-view="quest"] .quest-hidden-workspace { display: none; }
+.stage-view[data-view="tasks"] .quest-check.filled,
+.stage-view[data-view="tasks"] .quest-row.done .quest-check { background: var(--green); border-color: var(--green); }
+.stage-view[data-view="tasks"] .quest-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stage-view[data-view="tasks"] .quest-xp { color: var(--quest-accent); font-size: 12px; }
+.stage-view[data-view="tasks"] .quest-row.done .quest-title { color: var(--quest-muted); text-decoration: line-through; }
+.stage-view[data-view="tasks"] .quest-hidden-workspace { display: none; }
 
 /* ── M17: context tier badge ───────────────────────────────────────── */
 .tier-badge {

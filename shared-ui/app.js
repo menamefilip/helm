@@ -82,7 +82,7 @@
   const CHAT_COMMANDS = [
     '/help — zobrazí tieto lokálne commandy',
     '/clear — vyčistí aktuálny chat view bez mazania server histórie',
-    '/quest · /map · /chat — prepne stredný workspace tab',
+    '/tasks · /map · /chat — prepne stredný workspace tab',
     '/theme default|rpg — prepne appearance theme lokálne aj cez settings API, keď je dostupné'
   ];
 
@@ -635,7 +635,7 @@
       case 'commands':
         reply(`Dostupné lokálne commandy:\n${CHAT_COMMANDS.join('\n')}`);
         return true;
-      case 'quest':
+      case 'tasks':
       case 'map':
       case 'chat':
         setWorkspaceView(command);
@@ -1668,7 +1668,7 @@
   }
 
   function setWorkspaceView(view = 'chat') {
-    const safeView = ['quest', 'map', 'chat', 'file'].includes(view) ? view : 'chat';
+    const safeView = ['tasks', 'map', 'chat', 'file'].includes(view) ? view : 'chat';
     document.querySelectorAll('[data-workspace-tab]').forEach(button => {
       const active = button.dataset.workspaceTab === safeView;
       button.classList.toggle('active', active);

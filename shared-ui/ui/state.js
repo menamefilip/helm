@@ -82,7 +82,7 @@
   const CHAT_COMMANDS = [
     '/help — zobrazí tieto lokálne commandy',
     '/clear — vyčistí aktuálny chat view bez mazania server histórie',
-    '/quest · /map · /chat — prepne stredný workspace tab',
+    '/tasks · /map · /chat — prepne stredný workspace tab',
     '/theme default|rpg — prepne appearance theme lokálne aj cez settings API, keď je dostupné'
   ];
 

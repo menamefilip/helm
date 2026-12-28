@@ -48,7 +48,7 @@ def test_duplicate_map_tab_tree_removed():
 
 def test_quest_tab_uses_theme_variables_for_shell_and_rows():
     css = STYLES.read_text(encoding="utf-8")
-    quest_start = css.index('.stage-view[data-view="quest"] .quest-shell')
+    quest_start = css.index('.stage-view[data-view="tasks"] .quest-shell')
     quest_css = css[quest_start:]
 
     assert "--quest-bg" in css
@@ -68,7 +68,7 @@ def test_chat_slash_commands_are_handled_client_side_before_runtime():
     assert "function handleSlashCommand" in js
     assert "case 'clear':" in js
     assert "case 'help':" in js
-    assert "case 'quest':" in js
+    assert "case 'tasks':" in js
     assert "case 'map':" in js
     assert "case 'chat':" in js
     assert "case 'theme':" in js

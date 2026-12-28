@@ -1,6 +1,6 @@
 # FILE_INDEX
 
-Generated: 2026-12-28 18:35:26
+Generated: 2026-12-28 19:27:19
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -63,10 +63,10 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 ## frontend/ui
 
 - `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — 24 lines; 1240 bytes
-- `/home/filip/ObsidianVault/helm/ui/index.html` — 355 lines; 20575 bytes
+- `/home/filip/ObsidianVault/helm/ui/index.html` — 351 lines; 20293 bytes
 - `shared-ui/app.js` — 3136 lines; 145702 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
-- `shared-ui/index.html` — 355 lines; 20575 bytes
-- `shared-ui/styles.css` — 2751 lines; 88421 bytes; notes: large-file: read by symbol/section/chunk, not whole
+- `shared-ui/index.html` — 351 lines; 20293 bytes
+- `shared-ui/styles.css` — 2721 lines; 87531 bytes; notes: large-file: read by symbol/section/chunk, not whole
 - `shared-ui/ui/boot.js` — 810 lines; 37801 bytes; notes: calls API endpoints
 - `shared-ui/ui/chat.js` — 247 lines; 9625 bytes
 - `shared-ui/ui/composer.js` — 149 lines; 6499 bytes; notes: calls API endpoints
@@ -203,9 +203,8 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 
 ## tests
 
-- `moje testy/testdiff.py` — 1 lines; 5 bytes
 - `scripts/test.sh` — 7 lines; 173 bytes
-- `test-diff.txt` — 1 lines; 30 bytes
+- `test-diff.txt` — 1 lines; 21 bytes
 - `tests/conftest.py` — 94 lines; 3658 bytes; symbols: def make_client, def wait_for_run_status, def _any_project, def _make_runtime_state_db; tables: messages, sessions; notes: database-related, calls API endpoints
 - `tests/test_api_auto_summary.py` — 169 lines; 7869 bytes; symbols: def test_summary_generated_automatically_on_runtime_success, def test_auto_summary_is_idempotent_and_does_not_clobber_manual, def test_no_auto_summary_on_failed_run, def test_no_auto_summary_when_runtime_never_started, def test_auto_summary_changes_omits_files_without_a_run_baseline, def test_auto_summary_extracts_test_results; notes: calls API endpoints
 - `tests/test_api_context_packet.py` — 140 lines; 6296 bytes; symbols: def test_context_packet_minimal_chat_has_deterministic_sections, def test_context_packet_includes_goal_hierarchy_and_daily_focus, def test_context_packet_includes_recent_messages_runs_and_excludes_artifact_contents, def test_context_packet_respects_max_chars_and_invalid_chat_returns_404, def test_context_packet_include_flags_and_invalid_date; notes: calls API endpoints

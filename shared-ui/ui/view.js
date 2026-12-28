@@ -28,7 +28,7 @@
   }
 
   function setWorkspaceView(view = 'chat') {
-    const safeView = ['quest', 'map', 'chat', 'file'].includes(view) ? view : 'chat';
+    const safeView = ['tasks', 'map', 'chat', 'file'].includes(view) ? view : 'chat';
     document.querySelectorAll('[data-workspace-tab]').forEach(button => {
       const active = button.dataset.workspaceTab === safeView;
       button.classList.toggle('active', active);

@@ -157,7 +157,7 @@
       case 'commands':
         reply(`Dostupné lokálne commandy:\n${CHAT_COMMANDS.join('\n')}`);
         return true;
-      case 'quest':
+      case 'tasks':
       case 'map':
       case 'chat':
         setWorkspaceView(command);

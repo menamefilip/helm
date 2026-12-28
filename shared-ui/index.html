@@ -98,13 +98,6 @@
         </div>
       </div>
 
-      <div class="workspace-tabs" role="tablist" aria-label="Workspace layout">
-        <button class="workspace-tab" data-workspace-tab="quest" type="button">QUEST</button>
-        <button class="workspace-tab" data-workspace-tab="map" type="button">MAP</button>
-        <button class="workspace-tab active" data-workspace-tab="chat" type="button">CHAT</button>
-        <button class="workspace-tab" data-workspace-tab="file" type="button" hidden>FILE</button>
-      </div>
-
       <button class="mobile-menu-btn" data-mobile-console-toggle type="button" aria-label="Toggle Agent Console">☰</button>
       <button class="settings-gear" data-settings-open type="button" aria-label="Settings">⚙</button>
 
@@ -112,7 +105,7 @@
 
     <!-- Stredná sekcia — dynamický plain-text chat -->
     <section class="stage">
-      <div class="stage-view" data-view="quest">
+      <div class="stage-view" data-view="tasks">
         <div class="quest-shell" data-project-workspace>
           <section class="quest-progress-card" aria-label="Quest progress">
             <div class="quest-progress-top">
@@ -288,6 +281,9 @@
     <div class="status-bar-left">
       <button class="status-icon" data-shell-toggle type="button" aria-pressed="false" title="Otvoriť/zavrieť terminál pod inputom (Ctrl+\`)">
         <span aria-hidden="true">❯_</span><span class="status-icon-label">Shell</span>
+      </button>
+      <button class="status-icon" data-workspace-tab="tasks" type="button" title="Tasks">
+        <span aria-hidden="true">☑</span><span class="status-icon-label">Tasks</span>
       </button>
       <button class="status-icon" data-workspace-tab="chat" type="button" title="Chat">
         <span aria-hidden="true">💬</span><span class="status-icon-label">Chat</span>

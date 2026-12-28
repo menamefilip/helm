@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-12-28 13:17:42
+Generated: 2026-12-28 13:51:41
 Project: HELM
 
 ## Backend Routes Detected
@@ -61,6 +61,7 @@ Project: HELM
 - `GET /api/runs/{run_id}/live` — defined in `app/routes/runs.py`
 - `GET /api/runs/{run_id}/diff` — defined in `app/routes/runs.py`
 - `POST /api/runs/{run_id}/undo` — defined in `app/routes/runs.py`
+- `POST /api/runs/{run_id}/revert-file` — defined in `app/routes/runs.py`
 - `GET /api/runs/{run_id}/events` — defined in `app/routes/runs.py`
 - `POST /api/runs/{run_id}/telegram-report` — defined in `app/routes/runs.py`
 - `GET /api/runs/{run_id}/stages` — defined in `app/routes/runs.py`
@@ -155,6 +156,7 @@ Project: HELM
 - `/api/runs/{run_id}/events` — called from `app/routes/runs.py`
 - `/api/runs/{run_id}/live` — called from `app/routes/runs.py`
 - `/api/runs/{run_id}/rerun-stage` — called from `app/routes/runs.py`
+- `/api/runs/{run_id}/revert-file` — called from `app/routes/runs.py`
 - `/api/runs/{run_id}/runtime/start` — called from `app/routes/runs.py`
 - `/api/runs/{run_id}/runtime/stop` — called from `app/routes/runs.py`
 - `/api/runs/{run_id}/stages` — called from `app/routes/runs.py`
@@ -300,6 +302,8 @@ Project: HELM
 - `/api/state` — called from `tests/test_git_actions.py`
 - `/api/files/git-status` — called from `tests/test_git_status_chip.py`
 - `/api/state` — called from `tests/test_git_status_chip.py`
+- `/api/runs/{run_id}/revert-file` — called from `tests/test_revert_file.py`
+- `/api/state` — called from `tests/test_revert_file.py`
 - `/api/state` — called from `tests/test_run_continuity.py`
 - `/api/chats/{chat_id}/runs` — called from `tests/test_run_lifecycle.py`
 - `/api/runs/needs-attention` — called from `tests/test_run_lifecycle.py`

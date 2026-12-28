@@ -302,6 +302,52 @@ def undo_run_changes(run_id: int, request: Request = None):
         raise HTTPException(status_code=409, detail=f"Undo failed: {result['stderr'][:300]}")
     return {"run_id": run_id, "undone": True, "source_root": str(source_root), "base_commit": base_commit}
 
+@router.post("/api/runs/{run_id}/revert-file")
+def revert_run_file(run_id: int, body: dict, request: Request = None):
+    """Revert ONE file: git checkout HEAD -- <path>.
+
+    Unlike undo_run_changes (whole base..worktree reverse-apply, refused
+    when commits landed later), this touches exactly the named file —
+    other files and commits are never affected.
+    """
+    path = str(body.get("path") or "").strip()
+    if not path:
+        raise HTTPException(status_code=400, detail="Missing path")
+    if Path(path).is_absolute() or ".." in Path(path).parts:
+        raise HTTPException(status_code=400, detail="Path escapes repository")
+    with _conn(request) as conn:
+        run = _require_run_with_artifacts(conn, run_id)
+        project_row = conn.execute(
+            """
+            SELECT projects.source_root
+            FROM projects JOIN chats ON chats.project_id = projects.id
+            WHERE chats.id = ?
+            """,
+            (run["chat_id"],),
+        ).fetchone()
+    source_root_raw = str(dict(project_row)["source_root"] or "").strip() if project_row else ""
+    if not source_root_raw:
+        raise HTTPException(status_code=409, detail="Revert requires a configured project source_root")
+    source_root = _validate_source_root(source_root_raw, request.app.state.allowed_source_roots)
+
+    # The file must exist in HEAD — reverting an untracked file 409s from
+    # git anyway, but fail early with a clear message.
+    probe = subprocess.run(
+        ["git", "-C", str(source_root), "cat-file", "-e", f"HEAD:{path}"],
+        capture_output=True, text=True, timeout=15, check=False,
+    )
+    if probe.returncode != 0:
+        raise HTTPException(status_code=409, detail=f"'{path}' is not tracked in HEAD — nothing to revert")
+
+    result = subprocess.run(
+        ["git", "-C", str(source_root), "checkout", "HEAD", "--", path],
+        capture_output=True, text=True, timeout=20, check=False,
+    )
+    if result.returncode != 0:
+        raise HTTPException(status_code=500, detail=f"revert failed: {(result.stderr or '')[:300]}")
+    return {"run_id": run_id, "reverted": True, "path": path}
+
+
 @router.get("/api/runs/{run_id}/events")
 def list_run_events(run_id: int, request: Request = None):
     with _conn(request) as conn:

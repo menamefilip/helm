@@ -82,6 +82,30 @@
     syncTerminalPolling();
   }
   document.addEventListener('click', async event => {
+    const revertBtn = event.target.closest('[data-revert-file]');
+    if (revertBtn && activeRun) {
+      const path = revertBtn.dataset.revertFile;
+      if (window.confirm(`Vrátiť IBA súbor ${path} na HEAD?\nOstatné súbory a commity ostanú nedotknuté.`)) {
+        revertBtn.disabled = true;
+        try {
+          const res = await fetch(`/api/runs/${encodeURIComponent(activeRun.id)}/revert-file`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ path }),
+          });
+          if (!res.ok) {
+            const detail = await res.json().catch(() => ({}));
+            window.alert(`Revert zlyhal: ${detail.detail || res.status}`);
+          }
+        } finally {
+          revertBtn.disabled = false;
+          refreshDiffOutput().catch(() => {});
+          renderFolderTree(null, activeProject?.id).catch(() => {});
+        }
+      }
+      return;
+    }
+
     const btn = event.target.closest('[data-run-undo]');
     if (!btn) return;
     const runId = btn.dataset.runUndo;
@@ -485,7 +509,8 @@
           : '';
         return `<div class="diff-file"><div class="diff-row"><span class="diff-path">${escapeHtml(f.path)}</span>` +
           `<span class="diff-added">+${Number(f.added) || 0}</span>` +
-          `<span class="diff-removed">−${Number(f.removed) || 0}</span></div>${body}</div>`;
+          `<span class="diff-removed">−${Number(f.removed) || 0}</span>` +
+          `<button class="diff-file-revert" type="button" data-revert-file="${escapeHtml(f.path)}" title="Vrátiť IBA tento súbor na HEAD">↺</button></div>${body}</div>`;
       }).join('') +
       (activeRun?.id ? `<div class="diff-undo-row"><button class="diff-undo-btn" type="button" data-run-undo="${Number(activeRun.id)}">↩ Undo run</button></div>` : '');
     } catch (error) {

@@ -1408,6 +1408,21 @@
     }
     .diff-added { color: var(--green); font-weight: 800; }
     .diff-removed { color: var(--red); font-weight: 800; }
+    .diff-file-revert {
+      border: 1px solid rgba(255,255,255,.18);
+      background: transparent;
+      color: var(--muted);
+      border-radius: 999px;
+      width: 22px;
+      height: 22px;
+      font-size: 12px;
+      line-height: 1;
+      cursor: pointer;
+      flex: 0 0 auto;
+    }
+    .diff-file-revert:hover { color: var(--green); border-color: rgba(120,230,150,.5); }
+    .diff-file-revert:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+    .diff-file-revert:disabled { opacity: .5; cursor: wait; }
     /* S-tier: per-file inline diff review */
     .diff-file { display: flex; flex-direction: column; gap: 4px; }
     .diff-body { font-size: 10px; }

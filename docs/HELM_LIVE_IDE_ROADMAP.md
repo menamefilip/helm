@@ -323,6 +323,16 @@ actually served a run (runs.model/provider columns exist but are never
 written), so the chip shows the configured route, not the per-run model.
 Closing that needs the runtime to emit it — roadmap #15 remains open.
 
+**G11. Undo reverses unrelated edits (field bug 2026-12-28).** Fixed
+two-part. (1) Whole-run undo now **refuses** (409) when commits landed
+after the run — reversing base..worktree wiped ten commits from the
+working tree in the field (restored from HEAD). (2) Per-file revert
+`POST /api/runs/{id}/revert-file` = `git checkout HEAD -- path`:
+returns ONE file to HEAD, never touches other files or commits
+(path-escape 400, untracked 409; 3 tests). The diff feed renders a
+`↺` button per changed file with confirm; uncommitted edits to that
+file are dropped by design — that is what revert means.
+
 **G7. Verification loop external.** Tests run inside the agent's sandbox
 or the user's shell — fine, but nothing ties "this run" to "these test
 results" visually (G3 covers the display half).

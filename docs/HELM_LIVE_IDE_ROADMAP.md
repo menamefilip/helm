@@ -361,6 +361,20 @@ fixed in the same patch:
 Latency was normal (median 3.4 s/API call); the time went to the grep
 loop. Re-run the same task to measure the improvement.
 
+**G13. 409 after every stop (field bug 2026-12-28 20:01) — FIXED.**
+Stopping run 27 killed the runtime worker before `_restore_profile_config`
+could run, so per-run `docker_volumes`/`docker_env`/`cwd` stayed in
+`~/.hermes/profiles/helmdev-sandbox/config.yaml`; the strict readiness
+gate then 409'd EVERY future run-loop ("Runtime is blocked … Docker
+sandbox is verified"). Fixed in `0141d3d`: `heal_source_root_sandbox_profile`
+removes only run-marked leftovers (volumes with `/runs/`, env with
+`HELM_RUN_ID`, cwd → auto) and `sandbox_ready_with_heal` is used by both
+gates (runtime start + terminal). Also fixed: `core.py` SSE generator
+missing `import asyncio` (NameError on every disconnect). Verified E2E:
+run-loop 201 with runtime started, stop → 202 cancelled, profile stays
+ready. The same "killed worker skips its finally" class applies to any
+restore-on-exit logic — prefer a self-healing check at the gate.
+
 ### Milestone: "Skutočné používanie" (M-P1)
 
 Goal: a full human coding session happens inside Helm without opening VS

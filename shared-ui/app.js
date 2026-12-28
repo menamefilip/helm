@@ -1712,9 +1712,15 @@
   }
 
   function startLiveProgressPolling() {
-    stopLiveProgressPolling();
-    
-
+    // M26 removed this body without a replacement, so the console fetched
+    // events once and then froze while the run kept going. Poll here —
+    // refreshLatestRun re-arms this whenever the run is still active and
+    // stops it when the run reaches a terminal status.
+    if (liveProgressTimer || runtimePollTimer) return;
+    liveProgressTimer = setInterval(async () => {
+      if (runtimePollTimer) { stopLiveProgressPolling(); return; }
+      try { await refreshLatestRun(); } catch (_) {}
+    }, 2500);
   }
 
   function stopLiveProgressPolling() {

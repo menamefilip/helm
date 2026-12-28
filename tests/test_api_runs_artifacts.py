@@ -151,7 +151,8 @@ def test_run_creation_injects_hybrid_retrieved_chunks_and_events(tmp_path):
         "    return agent_console_runtime_event_polling\n",
         encoding="utf-8",
     )
-    (workspace_root / "shared-ui" / "app.js").write_text(
+    (workspace_root / "shared-ui" / "ui").mkdir(parents=True)
+    (workspace_root / "shared-ui" / "ui" / "console.js").write_text(
         "function renderRunEvents(events) {\n"
         "  const agentConsolePolling = 'UNIQUE_UI_AGENT_CONSOLE_BEACON';\n"
         "  return events.map((event) => agentConsolePolling + event.type);\n"
@@ -179,7 +180,8 @@ def test_run_creation_injects_hybrid_retrieved_chunks_and_events(tmp_path):
     assert "def unrelated" not in input_md
     events = client.get(f"/api/runs/{run['id']}/events").json()["events"]
     retrieved_payloads = [json.loads(event["payload_json"]) for event in events if event["type"] == "retrieved_context_chunk"]
-    assert {payload["path"] for payload in retrieved_payloads} >= {"app/main.py", "shared-ui/app.js", "tests/test_api.py"}
+    # 2026-12-28: retrieval serves ui/*.js sources, never the generated bundle
+    assert {payload["path"] for payload in retrieved_payloads} >= {"app/main.py", "shared-ui/ui/console.js", "tests/test_api.py"}
     assert all(payload["score"] > 0 for payload in retrieved_payloads)
     assert all("start_line" in payload and "end_line" in payload for payload in retrieved_payloads)
 

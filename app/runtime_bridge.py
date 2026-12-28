@@ -10,6 +10,7 @@ import os
 import re
 import sqlite3
 import subprocess
+import tempfile
 import threading
 import time
 from collections.abc import Sequence
@@ -37,11 +38,41 @@ logger = logging.getLogger("helm")
 _active_processes: dict[int, subprocess.Popen] = {}
 _active_processes_lock = threading.Lock()
 _cancel_requested: set[int] = set()
+_RUNTIME_PIDFILE = str(Path(tempfile.gettempdir()) / "helm-runtime-{run_id}.pid")
 
 
 def _register_active_process(run_id: int, proc: subprocess.Popen) -> None:
     with _active_processes_lock:
         _active_processes[int(run_id)] = proc
+    # Persist the pid on disk: uvicorn --reload replaces this module (any repo
+    # edit wipes _active_processes), and the stop endpoint must still find and
+    # kill the runtime child afterwards.
+    try:
+        Path(_RUNTIME_PIDFILE.format(run_id=int(run_id))).write_text(str(proc.pid), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def runtime_process_pid(run_id: int) -> int | None:
+    """Pid recorded at spawn; survives a server reload (unlike _active_processes)."""
+    try:
+        raw = Path(_RUNTIME_PIDFILE.format(run_id=int(run_id))).read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    try:
+        return int(raw)
+    except ValueError:
+        return None
+
+
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
 
 
 def _unregister_active_process(run_id: int) -> None:
@@ -67,7 +98,38 @@ def stop_run_process(run_id: int) -> bool:
 
     with _active_processes_lock:
         proc = _active_processes.get(int(run_id))
-    if proc is None or proc.poll() is not None:
+    if proc is None:
+        # The in-memory handle is lost after a uvicorn --reload (any edit under
+        # the repo wipes it). Fall back to the pidfile written at spawn and
+        # verify ownership via cmdline before killing: the pid must belong to
+        # a process whose cmdline references this run's artifact dir
+        # (dirs are named *-{run_id:04d}-*).
+        pid = runtime_process_pid(run_id)
+        if pid is None or not _pid_alive(pid):
+            return False
+        try:
+            cmd = Path(f"/proc/{pid}/cmdline").read_bytes().decode("utf-8", "replace")
+        except OSError:
+            return False
+        if f"-{int(run_id):04d}-" not in cmd:
+            # pid recycled by an unrelated process — never kill it
+            return False
+        with _active_processes_lock:
+            _cancel_requested.add(int(run_id))
+        try:
+            os.killpg(os.getpgid(pid), _signal.SIGTERM)
+        except OSError:
+            return False
+        for _ in range(10):
+            if not _pid_alive(pid):
+                return True
+            time.sleep(0.5)
+        try:
+            os.killpg(os.getpgid(pid), _signal.SIGKILL)
+        except OSError:
+            return True
+        return True
+    if proc.poll() is not None:
         return False
     with _active_processes_lock:
         _cancel_requested.add(int(run_id))

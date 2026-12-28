@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-12-28 19:27:19
+Generated: 2026-12-28 19:51:34
 Project: HELM
 
 ## Backend Routes Detected
@@ -310,6 +310,8 @@ Project: HELM
 - `/api/state` — called from `tests/test_git_status_chip.py`
 - `/api/runs/{run_id}/revert-file` — called from `tests/test_revert_file.py`
 - `/api/state` — called from `tests/test_revert_file.py`
+- `/api/chats/{chat_id}/runs` — called from `tests/test_run27_regressions.py`
+- `/api/state` — called from `tests/test_run27_regressions.py`
 - `/api/state` — called from `tests/test_run_continuity.py`
 - `/api/chats/{chat_id}/runs` — called from `tests/test_run_lifecycle.py`
 - `/api/runs/needs-attention` — called from `tests/test_run_lifecycle.py`

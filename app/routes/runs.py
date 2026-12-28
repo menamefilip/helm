@@ -685,7 +685,12 @@ def start_runtime(run_id: int, body: RuntimeStartRequest, request: Request = Non
 
 @router.post("/api/runs/{run_id}/runtime/stop")
 def stop_runtime(run_id: int, request: Request = None):
-    """Stop a running run: kill its subprocess, mark it cancelled."""
+    """Stop a running run: kill its subprocess, mark it cancelled.
+
+    Always finalises the row: after a uvicorn --reload the in-memory Popen
+    handle and its worker thread are gone, so nothing else would ever move
+    the run out of status='running'. The endpoint owns that transition.
+    """
     with _conn(request) as conn:
         run = _require_run_with_artifacts(conn, run_id)
         status = str(run.get("status") or "").lower()
@@ -701,6 +706,12 @@ def stop_runtime(run_id: int, request: Request = None):
             "runtime_stop_requested",
             {"process_stopped": stopped},
             run["artifact_path"],
+        )
+        # Idempotent with the worker's own cancelled transition (same values);
+        # the only way the row ever leaves 'running' when the worker died.
+        conn.execute(
+            "UPDATE runs SET status = ?, current_stage = ?, stage_status = ?, finished_at = COALESCE(finished_at, CURRENT_TIMESTAMP) WHERE id = ?",
+            ("cancelled", "execute", "done", run_id),
         )
         conn.commit()
         row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()

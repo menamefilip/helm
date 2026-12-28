@@ -457,7 +457,9 @@ HYBRID_RETRIEVAL_PATHS = [
     "app/workspace.py",
     "app/db.py",
     "app/schemas.py",
-    "shared-ui/app.js",
+    # sources of truth the agent actually edits — NOT the generated app.js
+    # bundle (its line numbers correspond to no file on disk)
+    "shared-ui/ui/*.js",
     "shared-ui/index.html",
     "shared-ui/styles.css",
     "tests/test_api.py",
@@ -838,25 +840,39 @@ def load_retrieved_context_chunks(
     resolved_paths: set[str] = set()
     for rel in HYBRID_RETRIEVAL_PATHS:
         for base in _retrieval_roots(root):
-            path = base / rel
-            if not path.exists() or not path.is_file():
-                continue
-            path_key = str(path.resolve())
-            if path_key in resolved_paths:
-                break
-            resolved_paths.add(path_key)
-            for chunk in _file_chunks(path, rel):
-                score = _score_chunk(chunk, terms)
-                if score <= 0:
+            # Globs (e.g. shared-ui/ui/*.js) feed the SOURCES the agent edits.
+            # The generated shared-ui/app.js bundle was the retrieval magnet
+            # before: 7 of 8 chunks pointed at a 145 kB concatenation whose
+            # line numbers match no file on disk, so the agent grepped instead.
+            if any(ch in rel for ch in "*?["):
+                paths = sorted((p for p in base.glob(rel) if p.is_file()), key=str)
+            else:
+                single = base / rel
+                paths = [single] if single.is_file() else []
+            base_hit = False
+            for path in paths:
+                path_key = str(path.resolve())
+                if path_key in resolved_paths:
                     continue
-                content = str(chunk["content"])
-                truncated = False
-                if len(content) > max_chars_per_chunk:
-                    content = content[:max_chars_per_chunk].rstrip() + "\n[chunk truncated — read bounded source lines if needed]"
-                    truncated = True
-                chunk = {**chunk, "content": content, "score": score, "truncated": truncated}
-                candidates.append(chunk)
-            break
+                resolved_paths.add(path_key)
+                base_hit = True
+                try:
+                    real_rel = str(path.relative_to(base))
+                except ValueError:
+                    real_rel = rel
+                for chunk in _file_chunks(path, real_rel):
+                    score = _score_chunk(chunk, terms)
+                    if score <= 0:
+                        continue
+                    content = str(chunk["content"])
+                    truncated = False
+                    if len(content) > max_chars_per_chunk:
+                        content = content[:max_chars_per_chunk].rstrip() + "\n[chunk truncated — read bounded source lines if needed]"
+                        truncated = True
+                    chunk = {**chunk, "content": content, "score": score, "truncated": truncated}
+                    candidates.append(chunk)
+            if base_hit:
+                break
     candidates.sort(key=lambda item: (-int(str(item["score"])), str(item["path"]), int(str(item["start_line"]))))
     return candidates[:max_chunks]
 

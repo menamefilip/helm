@@ -337,6 +337,30 @@ file are dropped by design — that is what revert means.
 or the user's shell — fine, but nothing ties "this run" to "these test
 results" visually (G3 covers the display half).
 
+**G12. First field coding run (run 27, 2026-12-28) — FIXED 2026-12-28.**
+Filip ran a real UI task ("premenovať quest na tasks, presunúť dole") in
+the runtime to test Helm as an IDE. The agent DID finish the task (rename
+complete, 84 tests pass, committed as `82dae66`) but the run LOOKED
+stuck: 19.8 min, 733 API calls, 41 search_files. Three root causes, all
+fixed in the same patch:
+1. Console frozen — `startLiveProgressPolling()` shipped as an empty stub
+   since M26 (`cf0b600`), so events were fetched once and never again.
+   Body restored (2.5 s interval, guards against stacking with the
+   runtime poll). Regression test pins `setInterval` in the body.
+2. Stop left the run `running` forever — `stop_run_process` relies on the
+   in-memory `_active_processes` dict, which uvicorn `--reload` wipes on
+   ANY repo edit (including the agent's own edits). Fix: pidfile written
+   at spawn (`/tmp/helm-runtime-{id}.pid`, cmdline-verified before kill),
+   and the stop endpoint itself always finalises status='cancelled'.
+   Run 27's row repaired by hand.
+3. Retrieval fed the agent the GENERATED `shared-ui/app.js` bundle —
+   7 of 8 chunks pointed at a 145 kB concatenation whose line numbers
+   match no file on disk, which is why it grepped instead of editing.
+   `HYBRID_RETRIEVAL_PATHS` now globs `shared-ui/ui/*.js`; the bundle is
+   excluded. Verified: 0 bundle chunks in retrieval.
+Latency was normal (median 3.4 s/API call); the time went to the grep
+loop. Re-run the same task to measure the improvement.
+
 ### Milestone: "Skutočné používanie" (M-P1)
 
 Goal: a full human coding session happens inside Helm without opening VS

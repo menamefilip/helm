@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-12-28 19:51:34
+Generated: 2026-12-28 20:19:18
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -18,7 +18,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Detected Shape
 
-- Scanned files: 220
+- Scanned files: 221
 - API routes detected: 96
 - Frontend fetch calls detected: 221
 - DB/table hints detected: 29
@@ -52,7 +52,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `app/routes/__init__.py` — backend/api; 0 lines; no special notes
 - `app/routes/chats.py` — backend/api; 284 lines; defines API routes, calls API endpoints
 - `app/routes/context.py` — backend/api; 71 lines; defines API routes, calls API endpoints
-- `app/routes/core.py` — backend/api; 176 lines; defines API routes, calls API endpoints
+- `app/routes/core.py` — backend/api; 177 lines; defines API routes, calls API endpoints
 - `app/routes/everyday.py` — backend/api; 63 lines; defines API routes, calls API endpoints
 - `app/routes/goals.py` — backend/api; 103 lines; defines API routes, calls API endpoints
 - `app/routes/memory.py` — backend/api; 111 lines; defines API routes, calls API endpoints

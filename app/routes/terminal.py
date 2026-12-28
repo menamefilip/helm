@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisco
 
 from ..db import connect
 from ..source_sandbox import (
-    _source_root_sandbox_is_ready,
+    sandbox_ready_with_heal,
     _validate_source_root,
 )
 from ..terminal_session import MANAGER
@@ -32,7 +32,7 @@ def _require_session_source_root(request: Request, project_id: int) -> str:
     profile = getattr(request.app.state, "source_root_sandbox_profile", "")
     image = getattr(request.app.state, "source_root_sandbox_image", "")
     if ready is None:
-        ready = _source_root_sandbox_is_ready(profile, image)
+        ready = sandbox_ready_with_heal(profile, image)
     if not ready:
         raise HTTPException(
             status_code=409,

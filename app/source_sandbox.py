@@ -76,10 +76,61 @@ def _restore_profile_config(profile_name: str, original_text: str) -> None:
     _source_root_profile_config_path(profile_name).write_text(original_text, encoding="utf-8")
 
 
+def heal_source_root_sandbox_profile(profile_name: str, image: str) -> bool:
+    """Undo per-run terminal.* leftovers a killed runtime worker never restored.
+
+    The bridge writes run-specific docker_volumes/docker_env (and cwd) into
+    the sandbox profile for the duration of one run and restores the original
+    text afterwards — but a stop/kill or crash skips the restore, and the
+    readiness gate then 409s EVERY future run forever (field bug: run 27
+    stopped mid-run left HELM_RUN_ID=27 env in the profile). Only run-marked
+    values are healed; a non-run cwd the user configured stays untouched.
+    Returns True when a repair was applied.
+    """
+    values = _source_root_terminal_config(profile_name)
+    if not values:
+        return False
+    run_polluted = "/runs/" in values.get("docker_volumes", "") or "HELM_RUN_ID" in values.get("docker_env", "")
+    if not run_polluted:
+        return False
+    config_path = _source_root_profile_config_path(profile_name)
+    try:
+        lines = config_path.read_text(encoding="utf-8").splitlines(keepends=True)
+    except OSError:
+        return False
+    start = next((i for i, line in enumerate(lines) if line.rstrip() == "terminal:"), None)
+    if start is None:
+        return False
+    end = next((i for i in range(start + 1, len(lines)) if lines[i] and not lines[i][0].isspace()), len(lines))
+    block: list[str] = []
+    for line in lines[start + 1 : end]:
+        stripped = line.strip()
+        if stripped.startswith("docker_volumes:"):
+            continue  # per-run mount list must vanish entirely (gate: key absent)
+        if stripped.startswith("docker_env:"):
+            block.append("  docker_env: {}\n")
+            continue
+        if stripped.startswith("cwd:"):
+            block.append("  cwd: auto\n")
+            continue
+        block.append(line)
+    config_path.write_text("".join(lines[: start + 1] + block + lines[end:]), encoding="utf-8")
+    return True
+
+
+def sandbox_ready_with_heal(profile_name: str, image: str) -> bool:
+    """Readiness check that self-heals a profile polluted by a killed run."""
+    if _source_root_sandbox_is_ready(profile_name, image):
+        return True
+    if heal_source_root_sandbox_profile(profile_name, image):
+        return _source_root_sandbox_is_ready(profile_name, image)
+    return False
+
+
 def _source_root_terminal_config(profile_name: str) -> dict[str, str]:
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", profile_name):
         return {}
-    config_path = Path.home() / ".hermes" / "profiles" / profile_name / "config.yaml"
+    config_path = _source_root_profile_config_path(profile_name)
     values: dict[str, str] = {}
     try:
         with config_path.open("r", encoding="utf-8") as handle:

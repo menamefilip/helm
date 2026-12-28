@@ -6,6 +6,7 @@ Connection access goes through app.state.db_path (set by create_app)."""
 from __future__ import annotations
 
 import json
+import asyncio
 from datetime import date as dt_date
 from pathlib import Path
 

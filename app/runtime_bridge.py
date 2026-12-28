@@ -26,7 +26,7 @@ from .source_sandbox import (
     _restore_profile_config,
     _set_profile_terminal_config_values,
     _source_root_sandbox_environment,
-    _source_root_sandbox_is_ready,
+    sandbox_ready_with_heal,
     _validate_run_artifact_root,
     _validate_source_root,
 )
@@ -383,7 +383,7 @@ def _start_runtime_bridge_background(
         source_root = str(_validate_source_root(str(project["source_root"]), allowed_source_roots))
         ready = source_root_sandbox_ready
         if ready is None:
-            ready = _source_root_sandbox_is_ready(source_root_profile, source_root_image)
+            ready = sandbox_ready_with_heal(source_root_profile, source_root_image)
         if not ready:
             raise HTTPException(
                 status_code=409,

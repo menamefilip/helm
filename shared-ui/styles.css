@@ -204,6 +204,47 @@
       padding: 2px 6px;
       margin-bottom: 4px;
     }
+    .tree-search {
+      width: 100%;
+      box-sizing: border-box;
+      background: rgba(0,0,0,.4);
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 10px;
+      color: var(--text);
+      font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+      padding: 7px 9px;
+    }
+    .tree-search:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+    .tree-search-results {
+      max-height: 220px;
+      overflow: auto;
+      border: 1px solid rgba(255,255,255,.1);
+      border-radius: 10px;
+      background: rgba(0,0,0,.35);
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .tree-search-results[hidden] { display: none; }
+    .search-hit {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      text-align: left;
+      padding: 5px 6px;
+      border-radius: 8px;
+      cursor: pointer;
+      font: 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .search-hit:hover { background: rgba(94,194,255,.12); }
+    .search-hit:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+    .search-hit .hit-path { color: var(--blue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .search-hit .hit-line { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .search-empty { color: var(--muted); font-size: 11px; padding: 6px; }
     .git-chip {
       display: inline-block;
       max-width: 100%;

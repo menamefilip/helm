@@ -1739,6 +1739,65 @@
     }
   }
 
+  let searchRequestId = 0;
+  let searchDebounce = null;
+
+  // M-P1 G5: workspace search. Enter runs it immediately; typing debounces.
+  async function runTreeSearch(projectId, query) {
+    const results = document.querySelector('[data-tree-search-results]');
+    if (!results) return;
+    const q = String(query || '').trim();
+    if (!q) { results.hidden = true; results.replaceChildren(); return; }
+    const requestId = ++searchRequestId;
+    try {
+      const data = await apiFetch(
+        `/api/files/search?project_id=${encodeURIComponent(projectId)}&q=${encodeURIComponent(q)}&limit=40`
+      );
+      if (requestId !== searchRequestId) return;
+      results.hidden = false;
+      const hits = Array.isArray(data.results) ? data.results : [];
+      if (!hits.length) {
+        results.innerHTML = '<div class="search-empty">Žiadne zhody.</div>';
+        return;
+      }
+      results.replaceChildren(...hits.map(hit => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'search-hit';
+        btn.innerHTML = `<span class="hit-path"></span><span class="hit-line"></span>`;
+        btn.querySelector('.hit-path').textContent = `${hit.path}:${hit.line}`;
+        btn.querySelector('.hit-line').textContent = hit.text;
+        btn.addEventListener('click', () => openFileInViewer(hit.path, projectId, data.root));
+        return btn;
+      }));
+    } catch (error) {
+      if (requestId === searchRequestId) {
+        results.hidden = false;
+        results.innerHTML = `<div class="search-empty">Hľadanie zlyhalo: ${escapeHtml(error.message || 'error')}</div>`;
+      }
+    }
+  }
+
+  function initTreeSearch() {
+    const input = document.querySelector('[data-tree-search]');
+    if (!input || input.dataset.wired) return;
+    input.dataset.wired = '1';
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        clearTimeout(searchDebounce);
+        runTreeSearch(activeProject?.id, input.value);
+      } else if (event.key === 'Escape') {
+        input.value = '';
+        runTreeSearch(activeProject?.id, '');
+      }
+    });
+    input.addEventListener('input', () => {
+      clearTimeout(searchDebounce);
+      searchDebounce = setTimeout(() => runTreeSearch(activeProject?.id, input.value), 350);
+    });
+  }
+
   async function renderFolderTree(selectPath = null, projectId = null) {
     const box = document.querySelector('[data-folder-tree]');
     const pathLabel = document.querySelector('[data-folder-path]');
@@ -2615,6 +2674,7 @@ function monacoLanguageForPath(path) {
     initTierBadge();
     initComposerAttachments();
     attachTerminalSessionEvents();
+    initTreeSearch();
 
     // Nastav default a skus hydrataciu cez API. Pri file:// zostane staticky fallback.
     applyTheme(localStorage.getItem('helm.themeId') || 'helm-default');

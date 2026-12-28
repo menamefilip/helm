@@ -667,6 +667,7 @@
     initTierBadge();
     initComposerAttachments();
     attachTerminalSessionEvents();
+    initTreeSearch();
 
     // Nastav default a skus hydrataciu cez API. Pri file:// zostane staticky fallback.
     applyTheme(localStorage.getItem('helm.themeId') || 'helm-default');

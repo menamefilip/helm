@@ -302,9 +302,12 @@ tree; 3 tests) renders a chip under the tree root — `⑂ main · ~7`
 green when clean, yellow when dirty, full counts in tooltip. Roadmap
 #9/#10 display side now has a home in the UI.
 
-**G5. No search.** No workspace-wide search/grep surface. Agent can grep
-via shell; the human cannot. *Fix: reuse shell/`rg` behind
-`GET /api/search?q=` + results list opening into the G1 viewer.*
+**G5. No search.** DONE 2026-12-28: `GET /api/files/search?q=` runs
+literal grep inside the gated root (`rg` when on PATH, `grep -rIn`
+fallback, 5s timeout, path re-verified per hit, limit 1–200; 4 tests).
+UI: search box in the Open folder card — Enter runs, 350ms debounce
+while typing, Escape clears; hits render as `path:line + snippet` and
+each opens the G1 viewer. Verified end-to-end in Dev.
 
 **G6. Model/provider invisible.** UI never shows which model answered
 (tier D today). *Fix: chip in console subline from runtime metadata.*

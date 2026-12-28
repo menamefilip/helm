@@ -42,6 +42,9 @@ from ..schemas import (
     TeamWorkflowCreate,
 )
 from ..runtime_bridge import _record_run_event
+import shutil
+import subprocess
+
 from ..git_tools import _git_status_summary
 from ..source_sandbox import _validate_source_root
 
@@ -438,6 +441,61 @@ def project_git_status(project_id: int, request: Request = None):
         else:
             root = Path(request.app.state.workspace_root).resolve()
     return _git_status_summary(root)
+
+
+@router.get("/api/files/search")
+def search_files(project_id: int, q: str, limit: int = 50, request: Request = None):
+    # M-P1 G5: workspace grep. rg when available, grep -rIn fallback.
+    # The pattern is a literal substring regex; the root is gated like the
+    # viewer (source_root + path-escape), so results can never leave it.
+    if not q.strip():
+        raise HTTPException(status_code=400, detail="Missing query")
+    limit = max(1, min(int(limit or 50), 200))
+    with _conn(request) as conn:
+        project = _require_project(conn, project_id)
+        source_root = str(project.get("source_root") or "").strip()
+        if source_root:
+            root = _validate_source_root(source_root, request.app.state.allowed_source_roots)
+        elif project.get("root_path"):
+            root = Path(project["root_path"]).expanduser().resolve()
+        else:
+            root = Path(request.app.state.workspace_root).resolve()
+    rg = shutil.which("rg")
+    try:
+        if rg:
+            proc = subprocess.run(
+                [rg, "--line-number", "--no-heading", "--color", "never",
+                 "--max-count", "3", "--max-filesize", "1M", "-F", "-e", q],
+                cwd=str(root), capture_output=True, text=True, timeout=5, check=False,
+            )
+        else:
+            proc = subprocess.run(
+                ["grep", "-rIn", "--exclude-dir=.git", "--binary-files=without-match",
+                 "-F", "-e", q, "."],
+                cwd=str(root), capture_output=True, text=True, timeout=5, check=False,
+            )
+    except subprocess.TimeoutExpired:
+        raise HTTPException(status_code=504, detail="Search timed out")
+    results = []
+    for line in (proc.stdout or "").splitlines():
+        parts = line.split(":", 2)
+        if len(parts) < 3:
+            continue
+        path, lineno, text = parts
+        path = path[2:] if path.startswith("./") else path
+        try:
+            (root / path).resolve().relative_to(root)
+        except ValueError:
+            continue  # never surface a path outside the root
+        try:
+            ln = int(lineno)
+        except ValueError:
+            continue
+        results.append({"path": path, "line": ln, "text": text.strip()[:300]})
+        if len(results) >= limit:
+            break
+    return {"root": str(root), "query": q, "results": results,
+            "truncated": len(results) >= limit}
 
 
 @router.post("/api/projects/{project_id}/files", status_code=201)

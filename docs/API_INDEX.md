@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-12-28 07:43:31
+Generated: 2026-12-28 07:49:46
 Project: HELM
 
 ## Backend Routes Detected
@@ -78,6 +78,7 @@ Project: HELM
 - `GET /api/runs/{run_id}/token-refresh` — defined in `app/routes/runs.py`
 - `POST /api/runs/{run_id}/token-refresh/retry` — defined in `app/routes/runs.py`
 - `GET /health` — defined in `app/routes/settings.py`
+- `GET /api/runtime/model` — defined in `app/routes/settings.py`
 - `GET /api/settings` — defined in `app/routes/settings.py`
 - `PATCH /api/settings` — defined in `app/routes/settings.py`
 - `GET /api/telegram/sync` — defined in `app/routes/telegram.py`
@@ -161,6 +162,7 @@ Project: HELM
 - `/api/runs/{run_id}/token-refresh` — called from `app/routes/runs.py`
 - `/api/runs/{run_id}/token-refresh/retry` — called from `app/routes/runs.py`
 - `/api/runs/{run_id}/undo` — called from `app/routes/runs.py`
+- `/api/runtime/model` — called from `app/routes/settings.py`
 - `/api/settings` — called from `app/routes/settings.py`
 - `/api/telegram/inbox` — called from `app/routes/telegram.py`
 - `/api/telegram/inbox/{inbox_id}` — called from `app/routes/telegram.py`
@@ -179,6 +181,7 @@ Project: HELM
 - `/api/events/stream` — called from `shared-ui/app.js`
 - `/api/projects` — called from `shared-ui/app.js`
 - `/api/projects/open` — called from `shared-ui/app.js`
+- `/api/runtime/model` — called from `shared-ui/app.js`
 - `/api/settings` — called from `shared-ui/app.js`
 - `/api/telegram/inbox` — called from `shared-ui/app.js`
 - `/api/telegram/sync` — called from `shared-ui/app.js`
@@ -187,6 +190,7 @@ Project: HELM
 - `/api/events/stream` — called from `shared-ui/ui/boot.js`
 - `/api/projects` — called from `shared-ui/ui/boot.js`
 - `/api/projects/open` — called from `shared-ui/ui/boot.js`
+- `/api/runtime/model` — called from `shared-ui/ui/boot.js`
 - `/api/workspace/tree` — called from `shared-ui/ui/boot.js`
 - `/health` — called from `shared-ui/ui/boot.js`
 - `/api/context/classify` — called from `shared-ui/ui/composer.js`
@@ -288,6 +292,7 @@ Project: HELM
 - `/api/state` — called from `tests/test_run_continuity.py`
 - `/api/chats/{chat_id}/runs` — called from `tests/test_run_lifecycle.py`
 - `/api/runs/needs-attention` — called from `tests/test_run_lifecycle.py`
+- `/api/runtime/model` — called from `tests/test_runtime_model.py`
 - `/api/context/classify` — called from `tests/test_shared_ui_static.py`
 - `/api/workspace/tree?` — called from `tests/test_shared_ui_static.py`
 - `/api/chats/{chat_id}/runs` — called from `tests/test_terminal_panel.py`

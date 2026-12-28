@@ -179,7 +179,7 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `append_event` — def, line 1038, span 8
 - `slugify` — def, line 1048, span 5
 
-## `shared-ui/app.js` — 2,793 lines
+## `shared-ui/app.js` — 2,808 lines
 
 - `localIsoDate` — function, line 74, span 15
 - `normalizeMode` — function, line 89, span 4
@@ -317,8 +317,9 @@ Use this instead of `grep`/`sed -n` to locate code. Only files with
 - `setPanelHidden` — function, line 2251, span 10
 - `setAgentConsoleCollapsed` — function, line 2261, span 22
 - `initLayoutControls` — function, line 2283, span 200
-- `applyEnvBadge` — function, line 2483, span 217
-- `setupNotifications` — function, line 2700, span 11
-- `showBrowserNotification` — function, line 2711, span 7
-- `connectSSE` — function, line 2718, span 76
+- `refreshModelChip` — function, line 2483, span 14
+- `applyEnvBadge` — function, line 2497, span 218
+- `setupNotifications` — function, line 2715, span 11
+- `showBrowserNotification` — function, line 2726, span 7
+- `connectSSE` — function, line 2733, span 76
 

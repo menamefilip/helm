@@ -309,8 +309,14 @@ UI: search box in the Open folder card — Enter runs, 350ms debounce
 while typing, Escape clears; hits render as `path:line + snippet` and
 each opens the G1 viewer. Verified end-to-end in Dev.
 
-**G6. Model/provider invisible.** UI never shows which model answered
-(tier D today). *Fix: chip in console subline from runtime metadata.*
+**G6. Model/provider invisible.** PARTIAL 2026-12-28: `GET
+/api/runtime/model` reads `model.default`/`model.provider` from the
+helmdev profile (never keys/base_url; fail-soft; 3 tests) and a console
+chip shows `auto/best-free` with provider in the tooltip. Full answer
+does not exist yet: the child runtime never reports which concrete model
+actually served a run (runs.model/provider columns exist but are never
+written), so the chip shows the configured route, not the per-run model.
+Closing that needs the runtime to emit it — roadmap #15 remains open.
 
 **G7. Verification loop external.** Tests run inside the agent's sandbox
 or the user's shell — fine, but nothing ties "this run" to "these test

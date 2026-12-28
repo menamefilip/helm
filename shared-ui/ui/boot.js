@@ -473,6 +473,20 @@
     });
   }
 
+  async function refreshModelChip() {
+    const chip = document.querySelector('[data-status-model]');
+    if (!chip) return;
+    try {
+      const data = await apiFetch('/api/runtime/model');
+      if (!data || data.available !== true) { chip.hidden = true; return; }
+      chip.hidden = false;
+      chip.textContent = `${data.model}`.slice(0, 40);
+      chip.title = `Model: ${data.model} · Provider: ${data.provider}`;
+    } catch (_) {
+      chip.hidden = true;
+    }
+  }
+
   async function applyEnvBadge() {
     // Non-production instances get a visible marker in the topbar. Deliberately
     // fail-soft: a missing /health field must never block the UI from booting.
@@ -503,6 +517,7 @@
     // wrong one -- the same confusion that made the missing dev/prod split risky.
     if (window.location.protocol !== 'file:') {
       applyEnvBadge().catch(() => {});
+      refreshModelChip().catch(() => {});
     }
 
     // Pridaj click handlery na mode buttony

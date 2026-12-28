@@ -5,6 +5,7 @@ Connection access goes through app.state.db_path (set by create_app)."""
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
 
@@ -23,6 +24,27 @@ def health():
         "env": os.getenv("HELM_ENV", "live"),
         "label": os.getenv("HELM_ENV_LABEL", "Helm"),
     }
+
+
+@router.get("/api/runtime/model")
+def runtime_model():
+    # M-P1 G6: which model/provider the child runtime routes through.
+    # Reads the Hermes profile config (model + provider only - never keys,
+    # base_url or anything else). Fail-soft: any problem -> available:false.
+    path = Path(os.environ.get(
+        "HERMES_PROFILE_CONFIG",
+        str(Path.home() / ".hermes" / "profiles" / "helmdev" / "config.yaml"),
+    ))
+    try:
+        import yaml
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        model = ((data.get("model") or {}).get("default") or "").strip()
+        provider = ((data.get("model") or {}).get("provider") or "").strip()
+        if not model:
+            return {"available": False}
+        return {"available": True, "model": model, "provider": provider}
+    except Exception:
+        return {"available": False}
 
 
 @router.get("/api/settings")

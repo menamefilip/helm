@@ -473,12 +473,14 @@ def _run_runtime_bridge_worker(
 
 
 def _runtime_launcher_prompt(input_path: Path, source_root: str = "") -> str:
+    plan_path = input_path.parent / "plan.md"
     prompt = (
         "You are Bob running inside Helm. Before answering, read the complete Helm runtime input "
         f"from `HELM_INPUT_PATH` (`{input_path}`) and follow that file as the source of truth. "
         "It contains the user prompt, project context, context navigation maps (including HELM_SYSTEM_MAP), "
         "hybrid retrieved source chunks, file/API/UI indexes, token/chunking rules, workflow governance, runtime contracts, and policies. "
         "Append safe progress events to HELM_RUNTIME_EVENTS_JSONL (thought_summary/tool_activity/verification/result) when useful; never raw chain-of-thought. "
+        f"Plan: `{plan_path}` (sandbox `/run-artifacts/plan.md`) — tick `- [ ]` to `- [x]` as steps finish, live not at end; console renders it. "
         "Do not rely only on this launcher prompt."
     )
     if source_root:

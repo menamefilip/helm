@@ -465,6 +465,8 @@
     const lines = [];
     if (tail) lines.push(tail);
     resultEvents.forEach(e => lines.push(`✓ ${eventTitle(e.type)}`));
+    // Fire and forget, but never let one failed poll hide the plan: a transient
+    // fetch error keeps the last rendered checklist on screen.
     refreshPlanChecklist(run).catch(() => {});
     if (!running) { renderRunCompletionCard(run, box, lines.join('\n')); return; }
     box.textContent = lines.join('\n') || 'Run beží, zatiaľ bez výstupu…';
@@ -478,13 +480,14 @@
     const runId = run?.id;
     if (!holder || !runId) return;
     if (window.location.protocol === 'file:') { holder.hidden = true; return; }
-    let planText = '';
+    let planText = ''; // 404 = run bez plan.md → skryjeme; sieťová chyba nič nemení
     try {
-      const artifact = await apiFetch(`/api/runs/${runId}/artifacts/plan.md`);
-      planText = String(artifact?.content || '');
-    } catch (_) { /* legacy run without plan.md */ }
-    if (holder.dataset.runId !== String(runId)) holder.dataset.runId = String(runId);
+      const response = await fetch(`/api/runs/${runId}/artifacts/plan.md`, { cache: 'no-store' });
+      if (response.ok) planText = String((await response.json())?.content || '');
+      else planText = ''; // legacy run without plan.md
+    } catch (_) { return; } // transient fetch error: keep the last rendered checklist
     if (!activeRun || activeRun.id !== runId || !holder.isConnected) return;
+    holder.dataset.runId = String(runId);
     const items = parsePlanChecklist(planText);
     if (!items.length) { holder.hidden = true; holder.replaceChildren(); return; }
     holder.hidden = false;

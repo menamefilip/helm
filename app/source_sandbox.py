@@ -205,6 +205,13 @@ def _source_root_sandbox_environment(
         f"{source_root}:{SOURCE_ROOT_CONTAINER_PATH}:rw",
         f"{source_root}:{source_root}:rw",
     ]
+    # The UI mirror is part of the acceptance loop (sync_shared_ui.py): with
+    # HOME=/ inside the container Path.home() resolves to /, so the mirror is
+    # expected at /ObsidianVault/helm/ui — mount the real host mirror there,
+    # otherwise every runtime commit fails its sync step (field run 32).
+    host_mirror = Path.home() / "ObsidianVault" / "helm" / "ui"
+    if host_mirror.is_dir():
+        volumes.append(f"{host_mirror}:/ObsidianVault/helm/ui:rw")
     for relative, container_relative in ((".git", ".git"), ("data", "data")):
         host_path = source_root / relative
         if not host_path.exists():

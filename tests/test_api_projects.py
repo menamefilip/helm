@@ -284,12 +284,20 @@ def test_source_root_runtime_receives_scoped_docker_mounts(tmp_path, monkeypatch
     assert container_env["HELM_SOURCE_ROOT"] == "/workspace"
     assert container_env["HELM_ARTIFACT_CONTAINER_PATH"] == "/run-artifacts"
     assert container_env["HELM_INPUT_PATH"] == str(Path(artifact) / "input.md")
-    assert mounts == [
+    expected_mounts = [
         f"{source}:/workspace:rw",
         f"{source}:{source}:rw",
+    ]
+    host_mirror = Path.home() / "ObsidianVault" / "helm" / "ui"
+    if host_mirror.is_dir():
+        # UI mirror mount: lets the sandboxed run's sync step reach the
+        # mirror whose expected path under HOME=/ is /ObsidianVault/helm/ui.
+        expected_mounts.append(f"{host_mirror}:/ObsidianVault/helm/ui:rw")
+    expected_mounts += [
         f"{artifact}:/run-artifacts:rw",
         f"{artifact}:{artifact}:rw",
     ]
+    assert mounts == expected_mounts
     assert workspace_root / "runs" in Path(run["artifact_path"]).parents
 
 

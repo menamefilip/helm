@@ -250,12 +250,18 @@ class TerminalSessionManager:
             return False
         session.stop()
         # Best-effort container cleanup for the named Docker session.
-        subprocess.run(
-            ["docker", "rm", "-f", f"helm-terminal-{session_id}"],
-            capture_output=True,
-            timeout=15,
-            check=False,
-        )
+        # Must never raise: tests build sessions from a plain `bash` builder
+        # and the sandbox image has no docker CLI — the FileNotFoundError used
+        # to crash stop() and fail two tests inside the runtime sandbox.
+        try:
+            subprocess.run(
+                ["docker", "rm", "-f", f"helm-terminal-{session_id}"],
+                capture_output=True,
+                timeout=15,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            pass
         return True
 
     def stop_for_project(self, project_id: int) -> int:

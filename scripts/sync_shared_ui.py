@@ -11,12 +11,19 @@ from __future__ import annotations
 
 import argparse
 import filecmp
+import os
 import shutil
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TRACKED_ROOT = REPO_ROOT / "shared-ui"
-MIRROR_ROOT = Path.home() / "ObsidianVault" / "helm" / "ui"
+# The sandbox runs with HOME=/, so Path.home() resolves to / and the mirror
+# vanishes (the runtime agent's acceptance step then fails with
+# "Missing UI mirror target dir"). The runtime injects the host path.
+MIRROR_ROOT = Path(
+    os.environ.get("HELM_UI_MIRROR_ROOT")
+    or (Path.home() / "ObsidianVault" / "helm" / "ui")
+)
 SYNC_FILES = ["index.html", "styles.css", "app.js", "assets/helm-logo.png"]
 
 

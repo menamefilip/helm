@@ -1,6 +1,6 @@
 # HELM_CONTEXT
 
-Generated: 2026-12-29 13:05:33
+Generated: 2026-12-29 21:47:36
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -18,10 +18,10 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Detected Shape
 
-- Scanned files: 226
+- Scanned files: 227
 - API routes detected: 96
 - Frontend fetch calls detected: 222
-- DB/table hints detected: 29
+- DB/table hints detected: 30
 - Large files: 5
 
 ## Current Milestone / Routing Notes
@@ -57,7 +57,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `app/routes/goals.py` — backend/api; 103 lines; defines API routes, calls API endpoints
 - `app/routes/memory.py` — backend/api; 111 lines; defines API routes, calls API endpoints
 - `app/routes/projects.py` — backend/api; 750 lines; defines API routes, calls API endpoints
-- `app/routes/runs.py` — backend/api; 801 lines; defines API routes, calls API endpoints
+- `app/routes/runs.py` — backend/api; 855 lines; database-related, defines API routes, calls API endpoints
 - `app/routes/settings.py` — backend/api; 70 lines; defines API routes, calls API endpoints
 - `app/routes/telegram.py` — backend/api; 219 lines; database-related, defines API routes, calls API endpoints
 - `app/routes/terminal.py` — backend/api; 112 lines; defines API routes, calls API endpoints
@@ -66,19 +66,19 @@ Compact current-state context for agents working in this codebase. Read this bef
 - `app/db.py` — data/schema; 462 lines; database-related
 - `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — frontend/ui; 24 lines; no special notes
 - `/home/filip/ObsidianVault/helm/ui/index.html` — frontend/ui; 347 lines; no special notes
-- `shared-ui/app.js` — frontend/ui; 3257 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/app.js` — frontend/ui; 3273 lines; large-file: read by symbol/section/chunk, not whole, calls API endpoints
 - `shared-ui/index.html` — frontend/ui; 347 lines; no special notes
 - `shared-ui/styles.css` — frontend/ui; 2721 lines; large-file: read by symbol/section/chunk, not whole
 - `shared-ui/ui/boot.js` — frontend/ui; 813 lines; calls API endpoints
-- `shared-ui/ui/chat.js` — frontend/ui; 248 lines; no special notes
+- `shared-ui/ui/chat.js` — frontend/ui; 249 lines; no special notes
 - `shared-ui/ui/composer.js` — frontend/ui; 149 lines; calls API endpoints
-- `shared-ui/ui/console.js` — frontend/ui; 611 lines; no special notes
+- `shared-ui/ui/console.js` — frontend/ui; 624 lines; no special notes
 - `shared-ui/ui/events.js` — frontend/ui; 250 lines; no special notes
 - `shared-ui/ui/everyday.js` — frontend/ui; 87 lines; calls API endpoints
 - `shared-ui/ui/fileviewer.js` — frontend/ui; 166 lines; calls API endpoints
 - `shared-ui/ui/projects.js` — frontend/ui; 192 lines; no special notes
 - `shared-ui/ui/settings.js` — frontend/ui; 41 lines; calls API endpoints
-- `shared-ui/ui/state.js` — frontend/ui; 109 lines; no special notes
+- `shared-ui/ui/state.js` — frontend/ui; 111 lines; no special notes
 - `shared-ui/ui/tree.js` — frontend/ui; 395 lines; calls API endpoints
 - `shared-ui/ui/view.js` — frontend/ui; 94 lines; no special notes
 - `shared-ui/ui/workspace.js` — frontend/ui; 114 lines; no special notes
@@ -131,7 +131,7 @@ Compact current-state context for agents working in this codebase. Read this bef
 
 ## Large / Chunk-Only Files
 
-- `shared-ui/app.js` — 151656 bytes, 3257 lines
+- `shared-ui/app.js` — 152681 bytes, 3273 lines
 - `shared-ui/styles.css` — 88966 bytes, 2721 lines
 - `shared-ui/vendor/monaco/base/worker/workerMain.js` — 376515 bytes, 24 lines
 - `shared-ui/vendor/monaco/editor/editor.main.css` — 131858 bytes, 8 lines

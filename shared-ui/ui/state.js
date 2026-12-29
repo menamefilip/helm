@@ -57,6 +57,8 @@
   let activeArtifacts = [];
   let activeRunStages = [];
   let activeRunAttention = { needsAttention: false, reason: '', details: {} };
+  // C6: per-run token usage from /stages (null until a run is loaded)
+  let activeRunUsage = null;
   let activeTeamWorkflows = [];
   let selectedArtifact = null;
   let workspaceRoot = '';

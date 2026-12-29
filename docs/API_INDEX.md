@@ -1,6 +1,6 @@
 # API_INDEX
 
-Generated: 2026-12-29 13:05:33
+Generated: 2026-12-29 21:47:36
 Project: HELM
 
 ## Backend Routes Detected
@@ -355,6 +355,7 @@ Project: HELM
 - `projects` — referenced in `tests/test_api_projects.py`
 - `messages` — referenced in `tests/test_api_telegram.py`
 - `sessions` — referenced in `tests/test_api_telegram.py`
+- `sessions` — referenced in `tests/test_run_usage_cost.py`
 - `records` — referenced in `tests/test_sqlite_backup.py`
 - `messages` — referenced in `tests/test_tool_harvest_fix.py`
 - `sessions` — referenced in `tests/test_tool_harvest_fix.py`

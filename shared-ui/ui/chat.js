@@ -183,6 +183,7 @@
   function renderNoActiveRun(message = 'Žiadny aktívny run pre vybraný chat.') {
     activeRun = null; activeArtifacts = []; activeRunStages = [];
     activeRunAttention = { needsAttention: false, reason: '', details: {} };
+    activeRunUsage = null;
     activeTeamWorkflows = []; selectedArtifact = null;
     renderRunEvents([]); renderProgressPanel([], null);
   }

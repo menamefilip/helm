@@ -1,6 +1,6 @@
 # HELM_SYSTEM_MAP
 
-Generated: 2026-12-29 13:05:33
+Generated: 2026-12-29 21:47:36
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -22,7 +22,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 ## Safe Read Policy
 
 Never read whole by default:
-- `shared-ui/app.js` — 151656 bytes
+- `shared-ui/app.js` — 152681 bytes
 - `shared-ui/styles.css` — 88966 bytes
 - `shared-ui/vendor/monaco/base/worker/workerMain.js` — 376515 bytes
 - `shared-ui/vendor/monaco/editor/editor.main.css` — 131858 bytes

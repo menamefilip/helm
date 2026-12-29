@@ -494,13 +494,6 @@ renders Gate/Zlyhali/Zmenené rows plus a Schváliť button (approve →
 clears gate state, E2E verified in browser). Scope note: no automatic
 re-run on a clean HEAD — evidence only; approve stays human.
 
-**C2. Per-run model/provider truth (G6 half).** The chip shows the
-CONFIGURED route; `runs.model/provider` columns are never written.
-Emit the serving model from the runtime (it already reports
-`model=auto/best-free upstream=DeepInfra` in agent.log) into the run row
-→ console shows which model answered THIS run. Without it Helm looks
-opaque next to Claude Code's model picker.
-
 **C3. Plan-then-execute visibility — DONE 2026-12-29 (this commit).**
 Runs have `input→plan→execute→
 review→final_output` stages but the plan artifact is not shown as a
@@ -524,10 +517,18 @@ bridge forwards only `file,terminal`. Exposing MCP servers (issue
 trackers, browsers, databases) to the child would close the "no web,
 no skills" parity gap (P2.4) without writing integrations.
 
-**C6. Session cost dashboard.** Tokens are logged per API call but not
-surfaced: add per-run in/out/cached tokens + $ estimate to the
-completion card (G3). Users comparing tools always ask "what did this
-cost?" — Helm can answer today from agent.log, it just never shows it.
+**C6. Session cost dashboard — DONE 2026-12-29.** Tokens are logged per
+API call but never surfaced. Implemented: `GET /api/runs/{id}/stages`
+now carries a `usage` block read fail-soft from the runtime's own
+Hermes state.db sessions row (exact `cwd == artifact_path` match, same
+rule as the tool harvest; `app/routes/runs.py::_run_usage`), and the
+G3 completion card renders `Tokeny: in/out/cache`. A dollar figure is
+shown ONLY when Hermes priced the session (`cost_status` known) — every
+session today is `cost_status='unknown'` with `estimated_cost_usd=0.0`,
+so the card reports `cost_known:false` and invents no $ number.
+Verified: 6 focused tests + full suite 419→421 passed; live API for run
+33 returns the real counts (56.3k in / 45.7k out / 1550.3k cache) and
+the card shows them in the Dev browser.
 
 **C7. Non-negotiable for any public claim: auth (P0.4).** Still
 localhost+Tailscale only. Nothing else in C1–C6 matters for any

@@ -13,6 +13,7 @@
         reason: String(stageResponse.attention_reason || ''),
         details: stageResponse.attention_details || {},
       };
+      activeRunUsage = stageResponse.usage || null; // C6 token spend
     } catch (_) {}
     if (!activeChat || activeChat.id !== chatId) return null;
     try {
@@ -548,6 +549,18 @@
       if (Array.isArray(d.changed_files) && d.changed_files.length) {
         rows.push(`<div class="run-card-row run-card-evidence"><b>Zmenené:</b> ${escapeHtml(d.changed_files.join(', ')).slice(0, 300)}</div>`);
       }
+    }
+    // C6: real token spend for THIS run (usage from /stages; fail-soft).
+    // cost is shown ONLY when Hermes priced the session — no invented $.
+    const usage = activeRunUsage;
+    if (usage) {
+      const fmt = n => String(Number(n) >= 1000 ? `${(Number(n) / 1000).toFixed(1)}k` : Number(n));
+      let tokens = `in ${fmt(usage.input_tokens)} · out ${fmt(usage.output_tokens)}`;
+      if (usage.cache_read_tokens) tokens += ` · cache ${fmt(usage.cache_read_tokens)}`;
+      if (usage.cost_known && typeof usage.cost_usd === 'number') {
+        tokens += ` · $${usage.cost_usd.toFixed(4)}`;
+      }
+      rows.push(`<div class="run-card-row run-card-evidence" title="Tokeny použité týmto runom${usage.model ? ` · model ${escapeHtml(String(usage.model))}` : ''}"><b>Tokeny:</b> ${escapeHtml(tokens)}</div>`);
     }
     if (summary?.tests) rows.push(`<div class="run-card-row"><b>Testy:</b> ${escapeHtml(String(summary.tests)).slice(0, 400)}</div>`);
     if (summary?.changes) rows.push(`<div class="run-card-row"><b>Zmeny:</b> ${escapeHtml(String(summary.changes)).slice(0, 400)}</div>`);

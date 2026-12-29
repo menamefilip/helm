@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import sqlite3
 import subprocess
 from pathlib import Path
 
@@ -30,6 +31,7 @@ from ..runtime_bridge import (
     _is_token_exhaustion_error,
     _matched_token_pattern,
     _record_run_event,
+    _runtime_state_db_path,
     _scrub_secrets,
     _seconds_from_now_iso,
     _start_runtime_bridge_background,
@@ -413,6 +415,8 @@ def get_run_stages(run_id: int, request: Request = None):
         "needs_attention": bool(run.get("needs_attention")),
         "attention_reason": str(run.get("attention_reason") or ""),
         "attention_details": _parse_attention_details(run),
+        # C6: per-run token usage (fail-soft -> null when unknown)
+        "usage": _run_usage(str(run.get("artifact_path") or "")),
     }
 
 def _parse_attention_details(run: dict) -> dict:
@@ -429,6 +433,56 @@ def _parse_attention_details(run: dict) -> dict:
     except (TypeError, ValueError):
         return {}
     return parsed if isinstance(parsed, dict) else {}
+
+
+def _run_usage(artifact_path: str) -> dict | None:
+    """C6: token usage for THIS run, read from the runtime's Hermes state.db.
+
+    Matches the sessions row whose `cwd` is exactly the run's artifact dir —
+    the same rule `_harvest_runtime_tool_events` uses. Fail-soft by design:
+    a missing db, a foreign schema or no matching session all return None so
+    the console never shows another run's tokens or an invented cost.
+
+    A dollar figure is reported ONLY when Hermes priced the session
+    (`cost_status` not unknown); today every session is unpriced, so the
+    payload carries `cost_known: false` and no `cost_usd`.
+    """
+    if not artifact_path:
+        return None
+    state_db = _runtime_state_db_path()
+    if state_db is None:
+        return None
+    try:
+        source = sqlite3.connect(f"file:{state_db}?mode=ro", uri=True)
+        source.row_factory = sqlite3.Row
+    except sqlite3.Error:
+        return None
+    try:
+        row = source.execute(
+            "SELECT model, input_tokens, output_tokens, cache_read_tokens, "
+            "estimated_cost_usd, actual_cost_usd, cost_status "
+            "FROM sessions WHERE cwd = ? ORDER BY started_at DESC LIMIT 1",
+            (artifact_path,),
+        ).fetchone()
+    except sqlite3.Error:
+        return None
+    finally:
+        source.close()
+    if row is None:
+        return None
+    status = str(row["cost_status"] or "unknown")
+    priced = status not in ("unknown", "")
+    cost = row["actual_cost_usd"] if row["actual_cost_usd"] is not None else row["estimated_cost_usd"]
+    usage = {
+        "model": row["model"],
+        "input_tokens": int(row["input_tokens"] or 0),
+        "output_tokens": int(row["output_tokens"] or 0),
+        "cache_read_tokens": int(row["cache_read_tokens"] or 0),
+        "cost_known": bool(priced),
+    }
+    if priced and cost is not None:
+        usage["cost_usd"] = float(cost)
+    return usage
 
 
 @router.get("/api/runs/needs-attention")

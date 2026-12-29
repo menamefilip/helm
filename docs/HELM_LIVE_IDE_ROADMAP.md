@@ -403,6 +403,28 @@ prompt says so — consider auto-commit in the run contract (Filip's
 approval needed); `ui/*.js` below 400 lines stay out of the symbol
 index (only boot.js/console.js qualify).
 
+**G15. A/B benchmark vs Helm agent (2026-12-29) — task #20, FIXED parity.**
+Bob did roadmap #20 in 8m29s (15 API calls, 2.17M in / 8.5k out); the
+runtime agent did the same task in 5m42s (34 calls, 1.39M in / 11.9k
+out) with an equivalent design (same localStorage keys, same choke
+points) — but its commit failed one host test because the SANDBOX
+environment differed from CI:
+1. Image `m28-1` (2026-10-30) predated `pyyaml` + `pytest-asyncio` in
+   requirements → 5 tests failed in EVERY runtime run and tripped the
+   review gate on clean code. `scripts/sandbox/Dockerfile` now layers
+   `requirements*.txt` on the existing image; rebuilt in place.
+   Sandbox suite: 7 failed → **0 failed (394 passed)** (`c6abc56`).
+2. `TerminalSessionManager.stop()` ran `docker rm` unconditionally →
+   FileNotFoundError with no docker CLI in the sandbox. Fail-soft now.
+3. `sync_shared_ui.py` used `Path.home()` (=/ under the sandbox's HOME)
+   → mirror missing → run's sync step failed. Mirror path overridable
+   via `HELM_UI_MIRROR_ROOT` + runtime mounts the host mirror at the
+   HOME=-relative location.
+Verdict vs Claude Code class: architecture parity is real (context
+engine, sandbox, tests, CI), but Helm's edge is the live IDE + run
+telemetry; its gaps are review-loop ergonomics and per-run model
+visibility (G6 partial). See the competition gap list below.
+
 ### Milestone: "Skutočné používanie" (M-P1)
 
 Goal: a full human coding session happens inside Helm without opening VS
@@ -449,6 +471,64 @@ Ordered list — each item is its own slice with tests:
 Exit criteria (definition of done for M-P1): open repo, read any file,
 search a symbol, run the agent, see exact test results + diff + branch,
 commit via shell — all in Helm, zero forced VS Code detours for reading.
+
+## Competition gap list — "Helm vs Claude Code class" (2026-12-29, Bob)
+
+Where Helm already matches the big names: sandboxed execution, context
+engine with tiers + retrieval, test discipline (host + sandbox suite),
+CI gate with approval, live IDE surface (tree/editor/shell/diff/review).
+What a Claude Code / Cursor user gets that Helm does not, ordered by
+what unblocks "daily driver" first:
+
+**C1. Review gate ergonomics (biggest workflow hole).** A run that fails
+its own review sits in `review` with `needs_attention=1` and NO auto
+path — run 32 waited 31 minutes until a human clicked approve, and the
+reason text ("8 failing test(s)") cannot distinguish "my change broke
+it" from "environment differs from CI" (the G15 case). Smallest fix:
+run the same suite inside the sandbox BEFORE the gate (now green post-
+image rebuild), and when the gate still trips, attach the failing test
+names + base-commit comparison ("failed on clean HEAD too: yes/no") so
+approval is a one-click informed decision. Claude Code's model: diff →
+test output → you, always in one view.
+
+**C2. Per-run model/provider truth (G6 half).** The chip shows the
+CONFIGURED route; `runs.model/provider` columns are never written.
+Emit the serving model from the runtime (it already reports
+`model=auto/best-free upstream=DeepInfra` in agent.log) into the run row
+→ console shows which model answered THIS run. Without it Helm looks
+opaque next to Claude Code's model picker.
+
+**C3. Plan-then-execute visibility.** Runs have `input→plan→execute→
+review→final_output` stages but the plan artifact is not shown as a
+live checklist (Claude Code shows todo checkpoints as it works). Wire
+`plan.md` into the console's progress box as checkboxes updated per
+stage — turns "trust me, working" into inspectable progress.
+
+**C4. Sub-agents / parallel work.** One runtime process does everything.
+Claude Code spawns subagents for parallel exploration; Helm's token
+profile showed 2.17M input tokens for a single-context session. A
+read-only "scout" child (retrieval questions, returns file+line
+answers) keeps the main context small and is the natural next step of
+the existing hybrid retriever.
+
+**C5. MCP/tool extensibility.** Hermes has native MCP; the runtime
+bridge forwards only `file,terminal`. Exposing MCP servers (issue
+trackers, browsers, databases) to the child would close the "no web,
+no skills" parity gap (P2.4) without writing integrations.
+
+**C6. Session cost dashboard.** Tokens are logged per API call but not
+surfaced: add per-run in/out/cached tokens + $ estimate to the
+completion card (G3). Users comparing tools always ask "what did this
+cost?" — Helm can answer today from agent.log, it just never shows it.
+
+**C7. Non-negotiable for any public claim: auth (P0.4).** Still
+localhost+Tailscale only. Nothing else in C1–C6 matters for any
+exposure beyond Filip's tailnet.
+
+Do-not-do list (parity traps): no web IDE multi-user story, no cloud
+sync, no plugin marketplace — the differentiator is ONE person's full
+loop (Telegram + live IDE + runtime) working reliably, which C1–C3
+finish.
 
 ## Execution rule
 

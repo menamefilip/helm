@@ -641,7 +641,7 @@ def approve_run(run_id: int, body: StageAdvanceRequest, request: Request = None)
             updates["current_stage"] = "final_output"
             updates["stage_status"] = "active"
             conn.execute(
-                "UPDATE runs SET status = ?, current_stage = ?, stage_status = ? WHERE id = ?",
+                "UPDATE runs SET status = ?, current_stage = ?, stage_status = ?, needs_attention = 0, attention_reason = '', attention_details = '' WHERE id = ?",
                 (updates["status"], updates["current_stage"], updates["stage_status"], run_id),
             )
             _record_run_event(
@@ -659,7 +659,10 @@ def approve_run(run_id: int, body: StageAdvanceRequest, request: Request = None)
                 run["artifact_path"],
             )
         else:
-            conn.execute("UPDATE runs SET status = ? WHERE id = ?", ("approved", run_id))
+            conn.execute(
+                "UPDATE runs SET status = ?, needs_attention = 0, attention_reason = '', attention_details = '' WHERE id = ?",
+                ("approved", run_id),
+            )
         _record_run_event(conn, run_id, "approved", {"note": body.note}, run["artifact_path"])
         row = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
         return row_to_dict(row)

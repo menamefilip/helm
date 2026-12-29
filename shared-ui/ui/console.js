@@ -437,6 +437,8 @@
     if (!run) {
       badge.textContent = 'idle'; badge.classList.remove('is-running');
       if (stageEl) stageEl.innerHTML = '';
+      const holder = document.querySelector('[data-plan-checklist]');
+      if (holder) { holder.hidden = true; holder.replaceChildren(); }
       box.textContent = 'Zatiaľ žiadny bežiaci run.';
       return;
     }
@@ -463,8 +465,62 @@
     const lines = [];
     if (tail) lines.push(tail);
     resultEvents.forEach(e => lines.push(`✓ ${eventTitle(e.type)}`));
+    refreshPlanChecklist(run).catch(() => {});
     if (!running) { renderRunCompletionCard(run, box, lines.join('\n')); return; }
     box.textContent = lines.join('\n') || 'Run beží, zatiaľ bez výstupu…';
+  }
+
+  // C3: plan.md rendered as a live checklist in the console progress box.
+  // The run ticks `- [x]` in plan.md as it works; we re-read on every
+  // refreshLatestRun (2.5 s while running), guarded by run id + isConnected.
+  async function refreshPlanChecklist(run) {
+    const holder = document.querySelector('[data-plan-checklist]');
+    const runId = run?.id;
+    if (!holder || !runId) return;
+    if (window.location.protocol === 'file:') { holder.hidden = true; return; }
+    let planText = '';
+    try {
+      const artifact = await apiFetch(`/api/runs/${runId}/artifacts/plan.md`);
+      planText = String(artifact?.content || '');
+    } catch (_) { /* legacy run without plan.md */ }
+    if (holder.dataset.runId !== String(runId)) holder.dataset.runId = String(runId);
+    if (!activeRun || activeRun.id !== runId || !holder.isConnected) return;
+    const items = parsePlanChecklist(planText);
+    if (!items.length) { holder.hidden = true; holder.replaceChildren(); return; }
+    holder.hidden = false;
+    const done = items.filter(item => item.done).length;
+    const frag = document.createDocumentFragment();
+    const title = document.createElement('div');
+    title.className = 'plan-checklist-title';
+    title.textContent = `Plán ${done}/${items.length}`;
+    frag.appendChild(title);
+    for (const item of items) {
+      const row = document.createElement('div');
+      row.className = 'plan-checklist-item' + (item.done ? ' is-done' : '');
+      const mark = document.createElement('span');
+      mark.className = 'plan-checklist-mark';
+      mark.textContent = item.done ? '✓' : '○';
+      mark.setAttribute('aria-hidden', 'true');
+      const label = document.createElement('span');
+      label.className = 'plan-checklist-label';
+      label.textContent = item.label;
+      row.append(mark, label);
+      frag.appendChild(row);
+    }
+    holder.replaceChildren(frag);
+  }
+
+  // Markdown checkbox lines ("- [ ] item" / "- [x] item"), ignoring headings
+  // and prose so a seeded instruction line never renders as a task.
+  function parsePlanChecklist(text) {
+    const items = [];
+    for (const line of String(text || '').split('\n')) {
+      const match = /^\s*[-*]\s+\[( |x|X)\]\s+(.+)$/.exec(line);
+      if (!match) continue;
+      items.push({ done: match[1] !== ' ', label: match[2].trim().slice(0, 160) });
+      if (items.length >= 40) break;
+    }
+    return items;
   }
 
   // G3: first-class completion card — status, error, tests, changed files.

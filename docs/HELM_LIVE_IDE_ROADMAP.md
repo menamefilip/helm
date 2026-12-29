@@ -480,16 +480,19 @@ CI gate with approval, live IDE surface (tree/editor/shell/diff/review).
 What a Claude Code / Cursor user gets that Helm does not, ordered by
 what unblocks "daily driver" first:
 
-**C1. Review gate ergonomics (biggest workflow hole).** A run that fails
+**C1. Review gate ergonomics (biggest workflow hole) — DONE 2026-12-29
+(`d00488a`).** A run that fails
 its own review sits in `review` with `needs_attention=1` and NO auto
 path — run 32 waited 31 minutes until a human clicked approve, and the
 reason text ("8 failing test(s)") cannot distinguish "my change broke
-it" from "environment differs from CI" (the G15 case). Smallest fix:
-run the same suite inside the sandbox BEFORE the gate (now green post-
-image rebuild), and when the gate still trips, attach the failing test
-names + base-commit comparison ("failed on clean HEAD too: yes/no") so
-approval is a one-click informed decision. Claude Code's model: diff →
-test output → you, always in one view.
+it" from "environment differs from CI" (the G15 case). Implemented:
+gate attaches `attention_details` (failing test names from pytest's
+short summary, run-scoped changed files, `failures_look_preexisting`
+verdict — deterministic regex+git, conservative when unknown) served by
+`/stages` + `/api/runs/needs-attention` + SSE; the G3 completion card
+renders Gate/Zlyhali/Zmenené rows plus a Schváliť button (approve →
+clears gate state, E2E verified in browser). Scope note: no automatic
+re-run on a clean HEAD — evidence only; approve stays human.
 
 **C2. Per-run model/provider truth (G6 half).** The chip shows the
 CONFIGURED route; `runs.model/provider` columns are never written.
@@ -498,11 +501,16 @@ Emit the serving model from the runtime (it already reports
 → console shows which model answered THIS run. Without it Helm looks
 opaque next to Claude Code's model picker.
 
-**C3. Plan-then-execute visibility.** Runs have `input→plan→execute→
+**C3. Plan-then-execute visibility — DONE 2026-12-29 (this commit).**
+Runs have `input→plan→execute→
 review→final_output` stages but the plan artifact is not shown as a
-live checklist (Claude Code shows todo checkpoints as it works). Wire
-`plan.md` into the console's progress box as checkboxes updated per
-stage — turns "trust me, working" into inspectable progress.
+live checklist (Claude Code shows todo checkpoints as it works).
+Implemented: `plan.md` seeds as a checkbox template with instructions to
+tick `- [x]` live; the console progress panel re-reads the artifact on
+every refresh (2.5 s, run-id staleness guarded) and renders
+`Plán n/m` with ✓/○ rows; proven end-to-end in the Dev browser
+(2/4 rendering, ticking respected). Turns "trust me, working" into
+inspectable progress.
 
 **C4. Sub-agents / parallel work.** One runtime process does everything.
 Claude Code spawns subagents for parallel exploration; Helm's token

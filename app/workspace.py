@@ -257,7 +257,15 @@ def create_run_artifacts(
         f"{header}{body}\nPrompt:\n\n{prompt}\n", encoding="utf-8"
     )
     (run_dir / "run-contract.md").write_text(render_run_contract(prompt, mode, project_context), encoding="utf-8")
-    (run_dir / "plan.md").write_text("# Plan\n\n_TODO: Bob navrhne ďalší krok._\n", encoding="utf-8")
+    (run_dir / "plan.md").write_text(
+        "# Plan\n\n"
+        "Checkpointy píš ako markdown checkboxy; Helm ich zobrazuje ako živý checklist v konzole.\n"
+        "Označ hotové položky prepísaním `- [ ]` na `- [x]` priebežne, nie až na konci.\n\n"
+        "- [ ] Preskúmať zadanie a relevantné súbory\n"
+        "- [ ] Implementovať zmenu\n"
+        "- [ ] Overiť (testy/smoke) a zapísať výsledok\n",
+        encoding="utf-8",
+    )
     (run_dir / "output.md").write_text("# Output\n\n_TODO: výstup stage._\n", encoding="utf-8")
     (run_dir / "review.md").write_text("# Review\n\n_TODO: review gate._\n", encoding="utf-8")
     append_event(

@@ -1,6 +1,6 @@
 # FILE_INDEX
 
-Generated: 2026-12-29 11:03:26
+Generated: 2026-12-29 11:20:31
 Project: HELM
 Root: `/home/filip/ObsidianVault/helm/dev`
 
@@ -22,7 +22,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `app/routes/goals.py` — 103 lines; 4996 bytes; symbols: def list_goal_visions, def create_goal_vision, def update_goal_vision, def get_daily_plan, def upsert_daily_plan, def create_daily_plan_item, def update_daily_plan_item; routes: GET /api/goals/visions, POST /api/goals/visions, PATCH /api/goals/visions/{vision_id}, GET /api/daily-plan/{date}, PUT /api/daily-plan/{date}, POST /api/daily-plan/{date}/items, PATCH /api/daily-plan/items/{item_id}; notes: defines API routes, calls API endpoints
 - `app/routes/memory.py` — 111 lines; 4962 bytes; symbols: def list_memory, def create_memory_item, def update_memory_item, def _require_memory_item, def _validate_memory_links; routes: GET /api/memory, POST /api/memory, PATCH /api/memory/{memory_id}; notes: defines API routes, calls API endpoints
 - `app/routes/projects.py` — 750 lines; 35623 bytes; symbols: def _require_chat, def _conn, def _require_project, def _unique_project_slug, def _require_run_with_artifacts, def _validated_stage, def _workspace_entries, def create_project, def update_project_source_root, def create_chat, def delete_chat, def delete_project; routes: POST /api/projects, PUT /api/projects/{project_id}/source-root, POST /api/projects/{project_id}/chats, DELETE /api/projects/{project_id}/chats/{chat_id}, DELETE /api/projects/{project_id}, POST /api/projects/open, GET /api/projects/{project_id}/workspace, PUT /api/projects/{project_id}/context, POST /api/projects/{project_id}/goals, PATCH /api/projects/{project_id}/goals/{goal_id}, POST /api/projects/{project_id}/tasks, PATCH /api/projects/{project_id}/tasks/{task_id}; notes: defines API routes, calls API endpoints
-- `app/routes/runs.py` — 798 lines; 36200 bytes; symbols: def _build_run_telegram_report, def _read_stdout_tail, def _safe_artifact_path, def _safe_artifact_version_path, def _stage_progress, def create_run_team_workflow_template, def get_run_live_progress, def get_run_diff, def undo_run_changes, def revert_run_file, def list_run_events, def create_run_telegram_report; routes: POST /api/runs/{run_id}/team-workflow-template, GET /api/runs/{run_id}/live, GET /api/runs/{run_id}/diff, POST /api/runs/{run_id}/undo, POST /api/runs/{run_id}/revert-file, GET /api/runs/{run_id}/events, POST /api/runs/{run_id}/telegram-report, GET /api/runs/{run_id}/stages, GET /api/runs/needs-attention, GET /api/runs/{run_id}/terminal, POST /api/runs/{run_id}/advance-stage, POST /api/runs/{run_id}/summary; notes: defines API routes, calls API endpoints
+- `app/routes/runs.py` — 801 lines; 36383 bytes; symbols: def _build_run_telegram_report, def _read_stdout_tail, def _safe_artifact_path, def _safe_artifact_version_path, def _stage_progress, def create_run_team_workflow_template, def get_run_live_progress, def get_run_diff, def undo_run_changes, def revert_run_file, def list_run_events, def create_run_telegram_report; routes: POST /api/runs/{run_id}/team-workflow-template, GET /api/runs/{run_id}/live, GET /api/runs/{run_id}/diff, POST /api/runs/{run_id}/undo, POST /api/runs/{run_id}/revert-file, GET /api/runs/{run_id}/events, POST /api/runs/{run_id}/telegram-report, GET /api/runs/{run_id}/stages, GET /api/runs/needs-attention, GET /api/runs/{run_id}/terminal, POST /api/runs/{run_id}/advance-stage, POST /api/runs/{run_id}/summary; notes: defines API routes, calls API endpoints
 - `app/routes/settings.py` — 70 lines; 2538 bytes; symbols: def health, def runtime_model, def get_settings, def update_settings; routes: GET /health, GET /api/runtime/model, GET /api/settings, PATCH /api/settings; notes: defines API routes, calls API endpoints
 - `app/routes/telegram.py` — 219 lines; 10537 bytes; symbols: def telegram_sync_snapshot, def update_telegram_sync_settings, def list_telegram_inbox, def create_telegram_inbox_item, def update_telegram_inbox_item, def capture_telegram_inbox_item, def list_telegram_outbox, def create_telegram_outbox_draft, def update_telegram_outbox_draft, def _require_telegram_inbox, def _require_telegram_outbox; routes: GET /api/telegram/sync, PATCH /api/telegram/sync/settings, GET /api/telegram/inbox, POST /api/telegram/inbox, PATCH /api/telegram/inbox/{inbox_id}, POST /api/telegram/inbox/{inbox_id}/capture, GET /api/telegram/outbox, POST /api/telegram/outbox, PATCH /api/telegram/outbox/{outbox_id}; notes: database-related, defines API routes, calls API endpoints
 - `app/routes/terminal.py` — 112 lines; 4023 bytes; symbols: def _require_session_source_root, def start_terminal_session, def stop_terminal_session, async def terminal_socket; routes: POST /api/projects/{project_id}/terminal/sessions, POST /api/terminal/sessions/{session_id}/stop, WEBSOCKET /api/terminal/sessions/{session_id}; notes: defines API routes, calls API endpoints
@@ -42,11 +42,11 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `HELM_ROADMAP.md` — 12 lines; 595 bytes
 - `README.md` — 69 lines; 3000 bytes; notes: database-related
 - `docs/ARCHITECTURE.md` — 37 lines; 1679 bytes; notes: database-related
-- `docs/CODE_INDEX.md` — 396 lines; 19573 bytes
+- `docs/CODE_INDEX.md` — 400 lines; 19800 bytes
 - `docs/DEV_LIVE_SPLIT.md` — 67 lines; 3612 bytes; notes: database-related
 - `docs/DEV_VERIFICATION_WORKFLOW.md` — 54 lines; 3166 bytes
 - `docs/HELM_GLOSSARY.md` — 37 lines; 3449 bytes; notes: database-related
-- `docs/HELM_LIVE_IDE_ROADMAP.md` — 536 lines; 40422 bytes; notes: database-related
+- `docs/HELM_LIVE_IDE_ROADMAP.md` — 544 lines; 40872 bytes; notes: database-related
 - `docs/HELM_TASK_LEDGER_TEMPLATE.md` — 49 lines; 1339 bytes
 - `docs/M10-M15-plan.md` — 282 lines; 10619 bytes
 - `docs/M13-light-brief.md` — 278 lines; 7298 bytes
@@ -63,14 +63,14 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 ## frontend/ui
 
 - `/home/filip/ObsidianVault/helm/ui/helm-roadmap.html` — 24 lines; 1240 bytes
-- `/home/filip/ObsidianVault/helm/ui/index.html` — 350 lines; 19911 bytes
-- `shared-ui/app.js` — 3198 lines; 148748 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
-- `shared-ui/index.html` — 350 lines; 19911 bytes
-- `shared-ui/styles.css` — 2723 lines; 87679 bytes; notes: large-file: read by symbol/section/chunk, not whole
+- `/home/filip/ObsidianVault/helm/ui/index.html` — 351 lines; 19981 bytes
+- `shared-ui/app.js` — 3254 lines; 151345 bytes; notes: large-file: read by symbol/section/chunk, not whole, calls API endpoints
+- `shared-ui/index.html` — 351 lines; 19981 bytes
+- `shared-ui/styles.css` — 2730 lines; 88326 bytes; notes: large-file: read by symbol/section/chunk, not whole
 - `shared-ui/ui/boot.js` — 813 lines; 37985 bytes; notes: calls API endpoints
 - `shared-ui/ui/chat.js` — 248 lines; 9702 bytes
 - `shared-ui/ui/composer.js` — 149 lines; 6499 bytes; notes: calls API endpoints
-- `shared-ui/ui/console.js` — 552 lines; 26852 bytes
+- `shared-ui/ui/console.js` — 608 lines; 29449 bytes
 - `shared-ui/ui/events.js` — 250 lines; 15023 bytes
 - `shared-ui/ui/everyday.js` — 87 lines; 4258 bytes; notes: calls API endpoints
 - `shared-ui/ui/fileviewer.js` — 166 lines; 6618 bytes; notes: calls API endpoints
@@ -187,7 +187,7 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `app/source_sandbox.py` — 272 lines; 12286 bytes; symbols: def _validate_source_root, def _source_root_runtime_command, def _source_root_profile_config_path, def _set_profile_terminal_config_values, def _restore_profile_config, def heal_source_root_sandbox_profile, def sandbox_ready_with_heal, def _source_root_terminal_config, def _source_root_sandbox_is_ready, def _validate_run_artifact_root, def _source_root_sandbox_environment
 - `app/sse.py` — 97 lines; 3286 bytes; symbols: class SSEBroadcaster
 - `app/terminal_session.py` — 286 lines; 10166 bytes; symbols: class TerminalSession, class TerminalSessionManager
-- `app/workspace.py` — 1069 lines; 49172 bytes; symbols: def bootstrap_workspace, def ensure_file, def workspace_tree, def create_project_workspace, def render_recent_run_summaries, def render_chat_history, def _trim_to_budget, def create_run_artifacts, def _stem_hits, def _normalise_words, def classify_context_tier, def project_docs_fallback_root
+- `app/workspace.py` — 1077 lines; 49525 bytes; symbols: def bootstrap_workspace, def ensure_file, def workspace_tree, def create_project_workspace, def render_recent_run_summaries, def render_chat_history, def _trim_to_budget, def create_run_artifacts, def _stem_hits, def _normalise_words, def classify_context_tier, def project_docs_fallback_root
 - `scripts/backfill_tool_harvest.py` — 165 lines; 5989 bytes; symbols: def _tool_count, def _has_summary, def _stdout_for, def main
 - `scripts/backup_sqlite_db.py` — 67 lines; 2128 bytes; symbols: def backup_database, def main; notes: database-related
 - `scripts/build_app_js.py` — 68 lines; 2123 bytes; symbols: def concatenated_text, def main
@@ -238,8 +238,9 @@ Root: `/home/filip/ObsidianVault/helm/dev`
 - `tests/test_git_actions.py` — 90 lines; 3619 bytes; symbols: def _repo_with_remote, def _project, def test_commit_push_sends_changes_to_remote, def test_commit_push_requires_message_and_changes, def test_restore_reverts_tracked_but_keeps_untracked, def test_unknown_action_is_400; notes: calls API endpoints
 - `tests/test_git_status_chip.py` — 65 lines; 2392 bytes; symbols: def _project, def _git, def test_reports_branch_and_dirty_counts, def test_clean_repo_reports_not_dirty, def test_non_repo_root_is_unavailable; notes: calls API endpoints
 - `tests/test_helm_snapshot.py` — 22 lines; 728 bytes; symbols: def test_snapshot_includes_roadmap_scripts_and_tracked_ui_source, def test_snapshot_manifest_labels_use_current_helm_roots
+- `tests/test_plan_checklist.py` — 70 lines; 3214 bytes; symbols: def test_console_has_plan_checklist_renderer, def test_markdown_checkbox_parser_only_takes_checkbox_lines, def test_index_holder_and_css_exist, def test_seeded_plan_md_is_a_checkbox_template, def test_seeded_plan_renders_and_ignores_prose
 - `tests/test_revert_file.py` — 59 lines; 2573 bytes; symbols: def _setup, def test_reverts_only_the_named_file, def test_untracked_file_is_409, def test_traversal_is_400; notes: calls API endpoints
-- `tests/test_review_gate_evidence.py` — 149 lines; 6177 bytes; symbols: def _git, def _repo, class TestFailureDetailsEvidence, class TestAttentionDetailsApi; notes: calls API endpoints
+- `tests/test_review_gate_evidence.py` — 160 lines; 6784 bytes; symbols: def _git, def _repo, class TestFailureDetailsEvidence, class TestAttentionDetailsApi; notes: calls API endpoints
 - `tests/test_run27_regressions.py` — 117 lines; 5322 bytes; symbols: class TestLivePollingBodyExists, class TestRetrievalServesSourcesNotBundle, class TestPidFallbackForStop; notes: calls API endpoints
 - `tests/test_run_continuity.py` — 71 lines; 2893 bytes; symbols: def test_followup_run_input_includes_bounded_chat_transcript, def test_transcript_is_dropped_from_xs_tier, def test_first_turn_has_no_transcript_section; notes: calls API endpoints
 - `tests/test_run_lifecycle.py` — 100 lines; 4785 bytes; symbols: def _run_to_completion, class TestGreenRunsSelfComplete, class TestSafetyGate, class TestStuckRunRecovery; notes: calls API endpoints

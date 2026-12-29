@@ -131,6 +131,17 @@ class TestAttentionDetailsApi:
             "tests/test_z.py::test_q"
         ]
 
+    def test_approve_clears_gate_state(self, tmp_path):
+        """Approving must clear reason+details — the card would otherwise keep
+        showing a gate the run already passed."""
+        client, _ = make_client(tmp_path)
+        run = _run_to_completion(client, tmp_path, "flaky4", "print('1 failed')")
+        client.post(f"/api/runs/{run['id']}/approve", json={"note": "checked"})
+        stages = client.get(f"/api/runs/{run['id']}/stages").json()
+        assert stages["needs_attention"] is False
+        assert stages["attention_reason"] == ""
+        assert stages["attention_details"] == {}
+
     def test_malformed_json_degrades_to_empty_dict(self, tmp_path):
         from app.db import connect
         from app.routes.runs import _parse_attention_details

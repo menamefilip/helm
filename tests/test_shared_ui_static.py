@@ -317,3 +317,46 @@ def test_chat_creation_is_single_flight_and_locks_plus_chat_action():
     assert "|| isCreatingChatForPrompt) return null;" in create_body
     assert "|| isCreatingChatForPrompt) return;" in new_chat_body
     assert "newChatButton.disabled = isCreatingChatForPrompt;" in availability_body
+
+
+# ── P3.20: persist mode + project across reloads ─────────────────────────
+
+def test_mode_and_project_persistence_keys_are_written():
+    """P3.20: choosing a mode or project must survive a reload.
+
+    The boot path used to hardcode `setMode('sideprojekt')`, so the user lost
+    their place on every refresh. Both selections now go to localStorage.
+    """
+    js = APP_JS.read_text(encoding="utf-8")
+
+    assert "'helm.uiMode'" in js, "mode persistence key missing"
+    assert "'helm.activeProjectSlug'" in js, "project persistence key missing"
+    assert "localStorage.setItem(HELM_UI_MODE_KEY, mode)" in js
+    assert "localStorage.setItem(HELM_ACTIVE_PROJECT_KEY" in js
+
+    # Writes happen at the selection choke points, not scattered per caller.
+    set_mode_start = js.index("function setMode(mode)")
+    set_mode_body = js[set_mode_start:js.index("function renderProject(", set_mode_start)]
+    assert "HELM_UI_MODE_KEY" in set_mode_body, "setMode does not persist the mode"
+
+    select_start = js.index("function selectProject(project)")
+    select_body = js[select_start:js.index("function selectChat(", select_start)]
+    assert "HELM_ACTIVE_PROJECT_KEY" in select_body, "selectProject does not persist the project"
+
+
+def test_boot_restores_saved_mode_and_project_with_validation():
+    """P3.20: boot reads the saved values, validates the mode against the known
+    set, and hands the slug to hydrateState as the preferred project."""
+    js = APP_JS.read_text(encoding="utf-8")
+
+    mode_start = js.index("function savedUiMode()")
+    mode_body = js[mode_start:js.index("function savedProjectSlug()", mode_start)]
+    assert "HELM_KNOWN_MODES.includes(stored)" in mode_body, "saved mode not validated against known modes"
+    assert "return 'sideprojekt';" in mode_body, "no safe default when the stored mode is invalid/missing"
+
+    boot_start = js.index("const bootMode = savedUiMode();")
+    boot_end = js.index("hydrateWorkspaceTree()", boot_start)
+    boot_body = js[boot_start:boot_end]
+    assert "setMode(bootMode);" in boot_body, "boot still hardcodes setMode"
+    assert "setMode('sideprojekt');" not in boot_body, "boot hardcodes the sideprojekt default again"
+    assert "hydrateState(bootMode, bootProjectSlug)" in boot_body, "boot does not pass the saved project to hydration"

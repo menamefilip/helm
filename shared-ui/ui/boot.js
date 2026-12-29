@@ -693,11 +693,14 @@
     document.querySelector('[data-file-viewer-save]')?.addEventListener('click', saveOpenFile);
 
     // Nastav default a skus hydrataciu cez API. Pri file:// zostane staticky fallback.
+    // P3.20: obnov posledný uložený mód a projekt namiesto hardcodovaného sideprojekt.
+    const bootMode = savedUiMode();
+    const bootProjectSlug = savedProjectSlug();
     applyTheme(localStorage.getItem('helm.themeId') || 'helm-default');
     setWorkspaceView('chat');
-    setMode('sideprojekt');
+    setMode(bootMode);
     if (window.location.protocol !== 'file:') {
-      hydrateState('sideprojekt').catch(() => {});
+      hydrateState(bootMode, bootProjectSlug).catch(() => {});
       hydrateWorkspaceTree().catch(() => {});
       renderFolderTree().catch(() => {});
       refreshTelegramSyncPanel().catch(() => {});

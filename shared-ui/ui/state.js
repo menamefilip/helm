@@ -28,6 +28,25 @@
     sideprojekt: 'sideproject'
   };
 
+  // P3.20: reload must restore the last chosen mode/project, not a hardcoded default.
+  const HELM_UI_MODE_KEY = 'helm.uiMode';
+  const HELM_ACTIVE_PROJECT_KEY = 'helm.activeProjectSlug';
+  const HELM_KNOWN_MODES = ['praca', 'ucenie', 'sideprojekt'];
+  function savedUiMode() {
+    try {
+      const stored = localStorage.getItem(HELM_UI_MODE_KEY);
+      if (HELM_KNOWN_MODES.includes(stored)) return stored;
+    } catch (_) {}
+    return 'sideprojekt';
+  }
+  function savedProjectSlug() {
+    try {
+      const stored = localStorage.getItem(HELM_ACTIVE_PROJECT_KEY);
+      if (stored) return stored;
+    } catch (_) {}
+    return null;
+  }
+
   let activeProject = null;
   let activeChat = null;
   let activeRun = null;

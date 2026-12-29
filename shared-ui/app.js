@@ -28,6 +28,25 @@
     sideprojekt: 'sideproject'
   };
 
+  // P3.20: reload must restore the last chosen mode/project, not a hardcoded default.
+  const HELM_UI_MODE_KEY = 'helm.uiMode';
+  const HELM_ACTIVE_PROJECT_KEY = 'helm.activeProjectSlug';
+  const HELM_KNOWN_MODES = ['praca', 'ucenie', 'sideprojekt'];
+  function savedUiMode() {
+    try {
+      const stored = localStorage.getItem(HELM_UI_MODE_KEY);
+      if (HELM_KNOWN_MODES.includes(stored)) return stored;
+    } catch (_) {}
+    return 'sideprojekt';
+  }
+  function savedProjectSlug() {
+    try {
+      const stored = localStorage.getItem(HELM_ACTIVE_PROJECT_KEY);
+      if (stored) return stored;
+    } catch (_) {}
+    return null;
+  }
+
   let activeProject = null;
   let activeChat = null;
   let activeRun = null;
@@ -112,6 +131,10 @@
   function setMode(mode) {
     mode = normalizeMode(mode);
     currentUiMode = mode;
+    // P3.20: remember the explicit mode choice across reloads.
+    if (HELM_KNOWN_MODES.includes(mode)) {
+      try { localStorage.setItem(HELM_UI_MODE_KEY, mode); } catch (_) {}
+    }
 
     // Odstran vsetky mode triedy
     document.body.classList.remove('mode-praca', 'mode-ucenie', 'mode-sideprojekt');
@@ -216,6 +239,10 @@
       if (switchingProject) { try { localStorage.removeItem('helm.activeChatId'); } catch (_) {} }
     }
     activeProject = project;
+    // P3.20: remember the chosen project so a reload lands back on it.
+    if (project.slug) {
+      try { localStorage.setItem(HELM_ACTIVE_PROJECT_KEY, String(project.slug)); } catch (_) {}
+    }
     document.querySelectorAll('[data-project-list] .project').forEach(node => node.classList.remove('active'));
     const activeName = document.querySelector('[data-active-project-name]');
     if (activeName) activeName.textContent = project.name || project.slug;
@@ -3015,11 +3042,14 @@ function monacoLanguageForPath(path) {
     document.querySelector('[data-file-viewer-save]')?.addEventListener('click', saveOpenFile);
 
     // Nastav default a skus hydrataciu cez API. Pri file:// zostane staticky fallback.
+    // P3.20: obnov posledný uložený mód a projekt namiesto hardcodovaného sideprojekt.
+    const bootMode = savedUiMode();
+    const bootProjectSlug = savedProjectSlug();
     applyTheme(localStorage.getItem('helm.themeId') || 'helm-default');
     setWorkspaceView('chat');
-    setMode('sideprojekt');
+    setMode(bootMode);
     if (window.location.protocol !== 'file:') {
-      hydrateState('sideprojekt').catch(() => {});
+      hydrateState(bootMode, bootProjectSlug).catch(() => {});
       hydrateWorkspaceTree().catch(() => {});
       renderFolderTree().catch(() => {});
       refreshTelegramSyncPanel().catch(() => {});

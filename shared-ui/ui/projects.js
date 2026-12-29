@@ -24,6 +24,10 @@
   function setMode(mode) {
     mode = normalizeMode(mode);
     currentUiMode = mode;
+    // P3.20: remember the explicit mode choice across reloads.
+    if (HELM_KNOWN_MODES.includes(mode)) {
+      try { localStorage.setItem(HELM_UI_MODE_KEY, mode); } catch (_) {}
+    }
 
     // Odstran vsetky mode triedy
     document.body.classList.remove('mode-praca', 'mode-ucenie', 'mode-sideprojekt');
@@ -128,6 +132,10 @@
       if (switchingProject) { try { localStorage.removeItem('helm.activeChatId'); } catch (_) {} }
     }
     activeProject = project;
+    // P3.20: remember the chosen project so a reload lands back on it.
+    if (project.slug) {
+      try { localStorage.setItem(HELM_ACTIVE_PROJECT_KEY, String(project.slug)); } catch (_) {}
+    }
     document.querySelectorAll('[data-project-list] .project').forEach(node => node.classList.remove('active'));
     const activeName = document.querySelector('[data-active-project-name]');
     if (activeName) activeName.textContent = project.name || project.slug;

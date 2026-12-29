@@ -108,7 +108,12 @@
     composer as a fenced block (12k-char cap, language-tagged, no upload
     endpoint, no storage). Drag-and-drop and real attachment storage are
     still open if needed.
-20. **Persist workspace selection and mode.** Keep `Helm Dev` selected across reloads and allow an intentional chat/project mode choice; today the project is `sideproject` and the state API defaults to the first project in the selected mode.
+20. **Persist workspace selection and mode.** DONE 2026-12-29: mode and
+    project now persist in localStorage (`helm.uiMode`,
+    `helm.activeProjectSlug`); boot restores the saved mode (validated
+    against the known mode set, default `sideprojekt`) and passes the saved
+    slug to `hydrateState` as the preferred project. Static tests pin the
+    write and restore paths (`test_shared_ui_static.py`).
 21. **Add a functional codebase map.** The current MAP tab is a static preview, not a repository explorer.
 23. **Tiling panel manager (phase 2 — deferred by Filip 2026-12-27).**
     SHELL is a dedicated workspace view (tab beside CHAT) after today's

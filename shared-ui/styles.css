@@ -1782,29 +1782,6 @@
       outline: 0;
     }
     .theme-select option { background: #0d1320; color: var(--text); }
-    .console-mode-toggle {
-      display: inline-flex;
-      border: 1px solid rgba(255,255,255,.10);
-      border-radius: 999px;
-      padding: 2px;
-      background: rgba(255,255,255,.04);
-      gap: 2px;
-    }
-    .console-mode-toggle button {
-      border: 0;
-      border-radius: 999px;
-      background: transparent;
-      color: var(--muted);
-      padding: 5px 7px;
-      cursor: pointer;
-      font-size: 10px;
-      font-weight: 900;
-      letter-spacing: .04em;
-    }
-    .console-mode-toggle button.is-active {
-      background: color-mix(in srgb, var(--accent1) 28%, rgba(255,255,255,.08));
-      color: var(--text);
-    }
     [data-console-basic-only].is-hidden,
     [data-console-expert-only].is-hidden,
     [data-stop-run].is-hidden { display: none !important; }

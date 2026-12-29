@@ -92,9 +92,11 @@ def test_agent_console_m26_uses_activity_tabs_and_single_progress_panel(tmp_path
     js = client.get("/app.js").text
     css = client.get("/styles.css").text
 
-    # Basic console mode removed; console is permanently Expert.
+    # Basic console mode removed; Expert toggle also removed — console is
+    # permanently Expert and the header no longer shows a mode switch.
     assert 'data-console-mode="basic"' not in html
-    assert 'data-console-mode="expert"' in html
+    assert 'data-console-mode' not in html
+    assert 'Expert</button>' not in html
     assert 'data-edit-source-root' in html
     assert 'data-console-activity-tab="thinking"' in html
     assert 'data-console-activity-tab="diff"' in html

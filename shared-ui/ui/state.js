@@ -56,6 +56,7 @@
   let isCreatingChatForPrompt = false;
   let activeArtifacts = [];
   let activeRunStages = [];
+  let activeRunAttention = { needsAttention: false, reason: '', details: {} };
   let activeTeamWorkflows = [];
   let selectedArtifact = null;
   let workspaceRoot = '';

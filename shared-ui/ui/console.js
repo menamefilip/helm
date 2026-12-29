@@ -8,6 +8,11 @@
       const stageResponse = await apiFetch(`/api/runs/${latest.run.id}/stages`);
       activeRunStages = stageResponse.stages || [];
       if (stageResponse.run) latest.run = stageResponse.run;
+      activeRunAttention = {
+        needsAttention: Boolean(stageResponse.needs_attention),
+        reason: String(stageResponse.attention_reason || ''),
+        details: stageResponse.attention_details || {},
+      };
     } catch (_) {}
     if (!activeChat || activeChat.id !== chatId) return null;
     try {
@@ -473,12 +478,41 @@
     const rows = [];
     rows.push(`<span class="run-card-status ${failed ? 'is-failed' : 'is-ok'}">${failed ? '✗' : '✓'} ${escapeHtml(String(run.status))}</span>`);
     if (run.error) rows.push(`<div class="run-card-row"><b>Chyba:</b> ${escapeHtml(String(run.error)).slice(0, 300)}</div>`);
+    // C1: review-gate evidence — why this run waits, with names attached.
+    const attention = activeRunAttention || { needsAttention: false, reason: '', details: {} };
+    if (attention.needsAttention) {
+      const d = attention.details || {};
+      rows.push(`<div class="run-card-row run-card-attention"><b>Gate:</b> ${escapeHtml(String(attention.reason)).slice(0, 300)}</div>`);
+      if (Array.isArray(d.failing_tests) && d.failing_tests.length) {
+        rows.push(`<div class="run-card-row run-card-evidence"><b>Zlyhali:</b> ${escapeHtml(d.failing_tests.map(t => String(t).split('::').pop()).join(', ')).slice(0, 300)}</div>`);
+      }
+      if (Array.isArray(d.changed_files) && d.changed_files.length) {
+        rows.push(`<div class="run-card-row run-card-evidence"><b>Zmenené:</b> ${escapeHtml(d.changed_files.join(', ')).slice(0, 300)}</div>`);
+      }
+    }
     if (summary?.tests) rows.push(`<div class="run-card-row"><b>Testy:</b> ${escapeHtml(String(summary.tests)).slice(0, 400)}</div>`);
     if (summary?.changes) rows.push(`<div class="run-card-row"><b>Zmeny:</b> ${escapeHtml(String(summary.changes)).slice(0, 400)}</div>`);
     if (summary?.summary) rows.push(`<div class="run-card-row run-card-summary">${escapeHtml(String(summary.summary)).slice(0, 600)}</div>`);
-    rows.push(`<div class="run-card-actions"><button type="button" class="mini-action" data-run-card-diff="${Number(runId)}">Diff ▸</button></div>`);
+    const canApprove = String(run.status) === 'review';
+    const actions = [`<button type="button" class="mini-action" data-run-card-diff="${Number(runId)}">Diff ▸</button>`];
+    if (canApprove) actions.push(`<button type="button" class="mini-action" data-run-card-approve="${Number(runId)}">Schváliť</button>`);
+    rows.push(`<div class="run-card-actions">${actions.join('')}</div>`);
     box.innerHTML = `<div class="run-card">${rows.join('')}</div>`;
     box.querySelector('[data-run-card-diff]')?.addEventListener('click', () => setConsoleActivityTab('diff'));
+    box.querySelector('[data-run-card-approve]')?.addEventListener('click', async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        await apiFetch(`/api/runs/${Number(runId)}/approve`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ note: 'approved from run card' }),
+        });
+        await refreshLatestRun();
+      } catch (_) {
+        button.disabled = false;
+      }
+    });
   }
 
   async function refreshDiffOutput() {

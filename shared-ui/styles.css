@@ -1279,6 +1279,9 @@
     .run-card-status.is-failed { color: #ff8b94; }
     .run-card-row b { color: var(--muted); font-weight: 700; }
     .run-card-summary { color: var(--muted); }
+    .run-card-attention { color: #ffb46b; }
+    .run-card-attention b { color: #ffb46b; }
+    .run-card-evidence { color: var(--muted); font-family: var(--mono, monospace); font-size: 11px; }
     .run-card-actions { display: flex; gap: 6px; }
     .run-card-actions .mini-action { font-size: 11px; }
 

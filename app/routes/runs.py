@@ -412,7 +412,24 @@ def get_run_stages(run_id: int, request: Request = None):
         "stages": _stage_progress(run),
         "needs_attention": bool(run.get("needs_attention")),
         "attention_reason": str(run.get("attention_reason") or ""),
+        "attention_details": _parse_attention_details(run),
     }
+
+def _parse_attention_details(run: dict) -> dict:
+    """Gate evidence (failing test names, changed files, pre-existing verdict).
+
+    Stored as JSON text; malformed/absent data degrades to {} — the UI shows
+    the plain reason either way.
+    """
+    raw = str(run.get("attention_details") or "").strip()
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError):
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
 
 @router.get("/api/runs/needs-attention")
 def runs_needing_attention(limit: int = 20, request: Request = None):
@@ -420,13 +437,16 @@ def runs_needing_attention(limit: int = 20, request: Request = None):
     or external actions. Distinguishes 'waiting for you' from 'done'."""
     with _conn(request) as conn:
         rows = conn.execute(
-            """SELECT id, chat_id, status, current_stage, prompt, attention_reason, started_at
+            """SELECT id, chat_id, status, current_stage, prompt, attention_reason,
+                      attention_details, started_at
                FROM runs
                WHERE needs_attention = 1 AND status NOT IN ('approved', 'completed')
                ORDER BY id DESC LIMIT ?""",
             (max(1, min(limit, 100)),),
         ).fetchall()
     runs = [row_to_dict(row) for row in rows]
+    for run in runs:
+        run["attention_details"] = _parse_attention_details(run)
     return {"count": len(runs), "runs": runs}
 
 @router.get("/api/runs/{run_id}/terminal")

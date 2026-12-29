@@ -215,6 +215,9 @@ _SUMMARY_NEXT_HINTS = re.compile(
 
 _TEST_FAILURE_RE = re.compile(r"\b(\d+)\s+failed\b", re.IGNORECASE)
 
+# pytest short summary lines: "FAILED tests/test_x.py::test_y - AssertionError"
+_FAILED_LINE_RE = re.compile(r"^FAILED\s+(\S+)", re.MULTILINE)
+
 
 _ERROR_MARKERS = re.compile(
     r"(?i)\b(traceback \(most recent call last\)|fatal error|unhandled exception)\b"
@@ -788,11 +791,45 @@ def _auto_run_summary(conn, run: dict, result: dict[str, object]) -> None:
         logger.warning("auto run summary failed for run %s: %s", run_id, exc)
 
 
-def _assess_run_completion(result: dict[str, object]) -> dict[str, object]:
+def _failure_details(blob: str, run: dict | None = None, source_root: Path | None = None) -> dict:
+    """Evidence behind a failing-tests gate: which tests failed and whether the
+    failures plausibly belong to this run's diff.
+
+    Deterministic (regex + git), never LLM: `failing_tests` from pytest's short
+    summary, `changed_files` from the run-scoped git diff (M20), and
+    `failures_look_preexisting` = no failing test maps to a file this run
+    touched, i.e. the same failures would appear on a clean HEAD too.
+    """
+    failing_tests: list[str] = _FAILED_LINE_RE.findall(blob)[:10]
+    details: dict[str, object] = {"failing_tests": failing_tests}
+    changed: list[str] | None = None
+    if run is not None:
+        try:
+            changed = _run_scoped_changed_files(run.get("base_commit"), repo=source_root)
+        except OSError:
+            changed = None
+    if changed:
+        details["changed_files"] = changed[:12]
+        failing = [t.split("::")[0] for t in failing_tests]
+        # Conservative: a failing test whose FILE this run edited = caused by
+        # the run; otherwise (unknown linkage) assume caused-by-run and keep
+        # the run in review for a human.
+        details["failures_look_preexisting"] = bool(failing) and not any(
+            name and any(name in c for c in changed) for name in failing
+        )
+    return details
+
+
+def _assess_run_completion(
+    result: dict[str, object],
+    run: dict | None = None,
+    source_root: Path | None = None,
+) -> dict[str, object]:
     """Decide whether a finished run is safe to auto-complete.
 
-    Returns {"auto_complete": bool, "needs_attention": bool, "reason": str}.
-    Conservative by design: anything ambiguous stays in review for a human.
+    Returns {"auto_complete": bool, "needs_attention": bool, "reason": str,
+    "details": dict}. Conservative by design: anything ambiguous stays in
+    review for a human.
     """
     stdout = str(result.get("stdout") or "")
     stderr = str(result.get("stderr") or "")
@@ -800,24 +837,38 @@ def _assess_run_completion(result: dict[str, object]) -> dict[str, object]:
 
     failures = _TEST_FAILURE_RE.search(blob)
     if failures and failures.group(1) != "0":
+        details = _failure_details(blob, run, source_root)
+        reason = f"{failures.group(1)} failing test(s)"
+        if details.get("failures_look_preexisting") is True:
+            reason += " — failing files this run never touched (likely pre-existing)"
+        else:
+            reason += " — needs your review"
         return {
             "auto_complete": False,
             "needs_attention": True,
-            "reason": f"{failures.group(1)} failing test(s) — needs your review",
+            "reason": reason,
+            "details": details,
         }
     if _ERROR_MARKERS.search(blob):
         return {
             "auto_complete": False,
             "needs_attention": True,
             "reason": "error/traceback in runtime output",
+            "details": {},
         }
     if _EXTERNAL_ACTION_RE.search(blob):
         return {
             "auto_complete": False,
             "needs_attention": True,
             "reason": "external action detected — approval required",
+            "details": {},
         }
-    return {"auto_complete": True, "needs_attention": False, "reason": "clean run, no failures detected"}
+    return {
+        "auto_complete": True,
+        "needs_attention": False,
+        "reason": "clean run, no failures detected",
+        "details": {},
+    }
 
 
 def _finalize_runtime_bridge(conn, run: dict, result: dict[str, object]) -> None:
@@ -866,10 +917,12 @@ def _finalize_runtime_bridge(conn, run: dict, result: dict[str, object]) -> None
         # M18: a clean run must finish on its own. Previously every run parked
         # in `review` waiting for a manual approve that never came (live DB had
         # 16/18 stuck there, 0 ever reaching final_output).
-        assessment = _assess_run_completion(result)
+        assessment = _assess_run_completion(
+            result, run=run, source_root=_run_source_root(conn, run)
+        )
         if assessment["auto_complete"]:
             conn.execute(
-                "UPDATE runs SET status = ?, current_stage = ?, stage_status = ?, needs_attention = 0, attention_reason = '' WHERE id = ?",
+                "UPDATE runs SET status = ?, current_stage = ?, stage_status = ?, needs_attention = 0, attention_reason = '', attention_details = '' WHERE id = ?",
                 ("completed", "final_output", "done", run_id),
             )
             _record_run_event(
@@ -891,18 +944,23 @@ def _finalize_runtime_bridge(conn, run: dict, result: dict[str, object]) -> None
             })
         else:
             conn.execute(
-                "UPDATE runs SET needs_attention = 1, attention_reason = ? WHERE id = ?",
-                (str(assessment["reason"]), run_id),
+                "UPDATE runs SET needs_attention = 1, attention_reason = ?, attention_details = ? WHERE id = ?",
+                (
+                    str(assessment["reason"]),
+                    json.dumps(assessment.get("details") or {}, ensure_ascii=False),
+                    run_id,
+                ),
             )
             _record_run_event(
                 conn,
                 run_id,
                 "run_needs_attention",
-                {"reason": assessment["reason"]},
+                {"reason": assessment["reason"], "details": assessment.get("details") or {}},
                 str(artifact_path),
             )
             sse_broadcaster.broadcast_sync("run_needs_attention", {
                 "run_id": run_id, "reason": assessment["reason"],
+                "details": assessment.get("details") or {},
             })
     elif result.get("cancelled"):
         conn.execute(
